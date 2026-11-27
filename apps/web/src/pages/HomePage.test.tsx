@@ -108,3 +108,47 @@ test("selecting a list fetches only its todos", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Work" }));
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/todos?listId=l1", expect.anything()));
 });
+
+test("a todo with no note shows no note block", async () => {
+  setup([todo({})]);
+  await screen.findByTestId("todo-item");
+  expect(screen.queryByTestId("todo-note")).toBeNull();
+});
+
+test("a note renders as Markdown", async () => {
+  setup([todo({ note: "**bold**" })]);
+  expect((await screen.findByText("bold")).tagName).toBe("STRONG");
+  expect(screen.getByTestId("todo-note")).toBeTruthy();
+});
+
+test("editing and saving a note PATCHes it; Clear sends null", async () => {
+  const fetchMock = setup([todo({ note: "old" })]);
+  await userEvent.click(await screen.findByTestId("todo-note-edit"));
+  const input = screen.getByTestId("todo-note-input");
+  await userEvent.clear(input);
+  await userEvent.type(input, "new");
+  await userEvent.click(screen.getByTestId("todo-note-save"));
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1",
+    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ note: "new" }) }),
+  );
+  await userEvent.click(await screen.findByTestId("todo-note-clear"));
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1",
+    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ note: null }) }),
+  );
+});
+
+test("the add form sends the note when given", async () => {
+  const fetchMock = setup([]);
+  await screen.findByText("No todos yet");
+  await userEvent.type(screen.getByTestId("todo-input"), "A");
+  await userEvent.type(screen.getByTestId("new-todo-note"), "hello");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/todos",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "A", note: "hello" }) }),
+    ),
+  );
+});

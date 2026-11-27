@@ -31,3 +31,30 @@ test("lists shared lists with owner email and opens one read-only", async () => 
   expect(screen.queryByTestId("todo-move")).toBeNull();
   expect(screen.queryByTestId("todo-due-date")).toBeNull();
 });
+
+test("shows a shared todo's note rendered and read-only", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(async (p: string) => {
+      const body =
+        p === "/api/shared-lists"
+          ? [{ id: "s1", name: "Groceries", ownerEmail: "owner@test.dev" }]
+          : [
+              { id: "t1", title: "Milk", done: false, createdAt: "x", dueDate: null, note: "**fresh**" },
+              { id: "t2", title: "Eggs", done: false, createdAt: "x", dueDate: null, note: null },
+            ];
+      return new Response(JSON.stringify(body), { status: 200 });
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <SharedWithMePage />
+    </QueryClientProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Groceries" }));
+  await screen.findByText("Milk");
+  expect(screen.getAllByTestId("todo-note")).toHaveLength(1);
+  expect(screen.getByText("fresh").tagName).toBe("STRONG");
+  expect(screen.queryByTestId("todo-note-edit")).toBeNull();
+  expect(screen.queryByTestId("todo-note-input")).toBeNull();
+});

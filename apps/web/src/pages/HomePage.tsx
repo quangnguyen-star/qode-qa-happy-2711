@@ -3,10 +3,83 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Note } from "@/components/Note";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 
 const TODOS_KEY = ["todos"] as const;
+const NOTE_MAX = 2000;
+
+function NoteEditor({
+  todo,
+  onSave,
+}: {
+  todo: Todo;
+  onSave: (note: string | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(todo.note ?? "");
+
+  function save(note: string | null) {
+    onSave(note);
+    setEditing(false);
+  }
+
+  return (
+    <div className="space-y-2">
+      {todo.note && <Note source={todo.note} />}
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          data-testid="todo-note-edit"
+          aria-label={`${todo.note ? "Edit" : "Add"} note for "${todo.title}"`}
+          onClick={() => {
+            setDraft(todo.note ?? "");
+            setEditing(!editing);
+          }}
+        >
+          {todo.note ? "Edit note" : "Add note"}
+        </Button>
+        {todo.note && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-testid="todo-note-clear"
+            aria-label={`Clear note for "${todo.title}"`}
+            onClick={() => save(null)}
+          >
+            Clear
+          </Button>
+        )}
+      </div>
+      {editing && (
+        <div className="space-y-2">
+          <textarea
+            data-testid="todo-note-input"
+            aria-label={`Note for "${todo.title}"`}
+            className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+            rows={4}
+            maxLength={NOTE_MAX}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <Button
+            type="button"
+            size="sm"
+            data-testid="todo-note-save"
+            aria-label={`Save note for "${todo.title}"`}
+            onClick={() => save(draft.trim() === "" ? null : draft)}
+          >
+            Save
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function localToday(): string {
   const d = new Date();
@@ -18,6 +91,7 @@ export default function HomePage() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const [selectedList, setSelectedList] = useState<string | null>(null);
@@ -32,10 +106,12 @@ export default function HomePage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: TODOS_KEY });
 
   const add = useMutation({
-    mutationFn: (v: { title: string; dueDate?: string }) => api.addTodo(v.title, v.dueDate),
+    mutationFn: (v: { title: string; dueDate?: string; note?: string }) =>
+      api.addTodo(v.title, v.dueDate, v.note),
     onSuccess: () => {
       setTitle("");
       setDueDate("");
+      setNote("");
       return refresh();
     },
     onError,
@@ -47,6 +123,11 @@ export default function HomePage() {
   });
   const setDue = useMutation({
     mutationFn: (v: { id: string; dueDate: string | null }) => api.setTodoDueDate(v.id, v.dueDate),
+    onSuccess: refresh,
+    onError,
+  });
+  const saveNote = useMutation({
+    mutationFn: (v: { id: string; note: string | null }) => api.setTodoNote(v.id, v.note),
     onSuccess: refresh,
     onError,
   });
@@ -65,7 +146,7 @@ export default function HomePage() {
       setError("Title is required");
       return;
     }
-    add.mutate({ title: trimmed, dueDate: dueDate || undefined });
+    add.mutate({ title: trimmed, dueDate: dueDate || undefined, note: note.trim() ? note : undefined });
   }
 
   const items = todos.data ?? [];
@@ -76,7 +157,7 @@ export default function HomePage() {
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">Todos</h1>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
-        <form onSubmit={onSubmit} className="flex gap-2">
+        <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
           <Input
             data-testid="todo-input"
             aria-label="New todo"
@@ -91,6 +172,16 @@ export default function HomePage() {
             aria-label="New todo due date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
+          />
+          <textarea
+            data-testid="new-todo-note"
+            aria-label="New todo note"
+            placeholder="Note (Markdown supported)"
+            className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+            rows={2}
+            maxLength={NOTE_MAX}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
           />
           <Button type="submit" disabled={add.isPending}>
             Add
@@ -115,7 +206,7 @@ export default function HomePage() {
             {items.map((t) => {
               const overdue = !t.done && !!t.dueDate && t.dueDate < today;
               return (
-              <li key={t.id} data-testid="todo-item" className="flex items-center gap-3">
+              <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3">
                 <input
                   type="checkbox"
                   data-testid="todo-done"
@@ -174,6 +265,13 @@ export default function HomePage() {
                 >
                   Delete
                 </Button>
+                <div className="w-full">
+                  <NoteEditor
+                    key={`${t.id}:${t.note ?? ""}`}
+                    todo={t}
+                    onSave={(n) => saveNote.mutate({ id: t.id, note: n })}
+                  />
+                </div>
               </li>
               );
             })}

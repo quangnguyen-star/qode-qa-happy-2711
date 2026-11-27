@@ -45,7 +45,7 @@ function unwrapUser(body: User | { user: User }): User {
 
 // Matches the frozen contract; replace with the shared User once it carries displayName.
 // Matches the frozen contract; replace with the shared Todo once it carries dueDate.
-export type DueTodo = Todo & { dueDate: string | null; listId?: string | null };
+export type DueTodo = Todo & { dueDate: string | null; listId?: string | null; note?: string | null };
 
 // Local copies of the frozen lists contract until the shared types land on main.
 export type List = { id: string; name: string; createdAt: string; shareCount: number };
@@ -82,8 +82,13 @@ export const api = {
     request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
-  addTodo: (title: string, dueDate?: string) =>
-    request<DueTodo>("/api/todos", json("POST", dueDate ? { title, dueDate } : { title })),
+  addTodo: (title: string, dueDate?: string, note?: string) =>
+    request<DueTodo>(
+      "/api/todos",
+      json("POST", { title, ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}) }),
+    ),
+  setTodoNote: (id: string, note: string | null) =>
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", { note })),
   setTodoDone: (id: string, done: boolean) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { done })),
   setTodoDueDate: (id: string, dueDate: string | null) =>
