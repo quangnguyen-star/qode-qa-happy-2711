@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-8-profile",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-8-profile",
+    "email": "qa+qh2-8-profile@gomu.ai",
+    "tag": "QA RUN qh2-8-profile"
+  },
+  "scenarios": [
+    {
+      "name": "A signed-out visitor opening /profile is sent to sign in",
+      "tags": ["happy-path", "auth", "profile"],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /profile while signed out",
+          "url": "/profile"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the visitor lands on the sign-in page",
+          "expected": { "kind": "url_contains", "url": "/login" }
+        }
+      ]
+    },
+    {
+      "name": "A signed-in person sees their email and changes their display name",
+      "tags": ["happy-path", "profile"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /profile, signed in by QA_LOGIN_CMD",
+          "url": "/profile"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the session landed us on the profile page",
+          "expected": { "kind": "url_contains", "url": "/profile" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the profile page shows the signed-in email",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "testid", "name": "profile-email" }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the display name field is editable",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "testid", "name": "profile-display-name" }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a new display name tagged with our run",
+          "target": { "by": "testid", "name": "profile-display-name" },
+          "value": "QA RUN {{run_id}} name"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the display name",
+          "target": { "by": "testid", "name": "profile-save" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header shows the new name without a reload",
+          "expected": { "kind": "text_present", "text": "QA RUN {{run_id}} name" }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload /profile to read persisted state",
+          "url": "/profile"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the field still holds the new name after reload",
+          "expected": {
+            "kind": "value_equals",
+            "target": { "by": "testid", "name": "profile-display-name" },
+            "value": "QA RUN {{run_id}} name"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header still shows the new name after reload",
+          "expected": { "kind": "text_present", "text": "QA RUN {{run_id}} name" }
+        }
+      ]
+    }
+  ]
+}
