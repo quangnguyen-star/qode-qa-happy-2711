@@ -1,0 +1,1194 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-107-design",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-107-design",
+    "email": "qa+qh2-107-design@gomu.ai",
+    "tag": "QA RUN qh2-107-design"
+  },
+  "scenarios": [
+    {
+      "name": "Every page shows the same header and marks where I am",
+      "tags": [
+        "happy-path",
+        "nav"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared Primary navigation is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "Primary",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header shows where I am",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "breadcrumb"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List is highlighted as the current page",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "List",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "600"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Board from the shared nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Board",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on Board",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/board"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the same Primary navigation is on Board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "Primary",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Board is highlighted as the current page",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Board",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "600"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List is no longer highlighted",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "List",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "400"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Timeline from the shared nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Timeline",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on Timeline",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/timeline"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the same Primary navigation is on Timeline",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "Primary",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Timeline is highlighted as the current page",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Timeline",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "600"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List is no longer highlighted",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "List",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "400"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Progress from the shared nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Progress",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on Progress",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/progress"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the same Primary navigation is on Progress",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "Primary",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Progress is highlighted as the current page",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Progress",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "600"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List is no longer highlighted",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "List",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "400"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Profile from the shared nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Profile",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on Profile",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/profile"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the same Primary navigation is on Profile",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "Primary",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Profile is highlighted as the current page",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Profile",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "600"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List is no longer highlighted",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "List",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "400"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Settings from the shared nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Settings",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on Settings",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/settings"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the same Primary navigation is on Settings",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "Primary",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Settings is highlighted as the current page",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Settings",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "600"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List is no longer highlighted",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "List",
+              "exact": true,
+              "nth": 0
+            },
+            "styles": {
+              "font-weight": "400"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty views explain what to do and offer one button",
+      "tags": [
+        "happy-path",
+        "empty",
+        "loading"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-2@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an empty list explains itself",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "No todos yet",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty state offers its one primary button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Add a todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no skeleton is left once the list has loaded",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "status",
+              "name": "Loading todos",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press the empty state's button",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add a todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the add form is ready",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} first todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add it",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} first todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty state is gone once a todo exists",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "No todos yet",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Board",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Board",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on the board",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/board"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no skeleton is left on the board",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "status",
+              "name": "Loading board",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an empty column explains itself",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "No todos",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an empty column offers its button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Add a todo",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deleting asks once, Undo restores it, otherwise the delete persists",
+      "tags": [
+        "happy-path",
+        "delete",
+        "undo"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-3@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} undo me"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add it",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} undo me"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} let go"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add it",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} let go"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete QA RUN {{run_id}} undo me",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete \"QA RUN {{run_id}} undo me\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the inline confirmation asks once",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "group",
+              "name": "Confirm action",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the toast says what was deleted",
+          "expected": {
+            "kind": "text_present",
+            "text": "\"QA RUN {{run_id}} undo me\" deleted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the toast offers Undo",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Undo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press Undo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Undo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is back after Undo",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} undo me"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read how many todos carry that title",
+          "script": "design_probe.sh",
+          "args": [
+            "todo-count",
+            "qa+{{run_id}}-3@gomu.ai",
+            "Qa-{{run_id}}-pw1",
+            "QA RUN {{run_id}} undo me",
+            "now"
+          ],
+          "capture": {
+            "after_undo": "$.count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "with Undo the todo is still on the server",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "after_undo",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete QA RUN {{run_id}} let go",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete \"QA RUN {{run_id}} let go\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the inline confirmation asks once",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "group",
+              "name": "Confirm action",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the toast says what was deleted",
+          "expected": {
+            "kind": "text_present",
+            "text": "\"QA RUN {{run_id}} let go\" deleted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the toast offers Undo for the second delete",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Undo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "wait out the 5 s window, then read the title count",
+          "script": "design_probe.sh",
+          "args": [
+            "todo-count",
+            "qa+{{run_id}}-3@gomu.ai",
+            "Qa-{{run_id}}-pw1",
+            "QA RUN {{run_id}} let go",
+            "gone"
+          ],
+          "capture": {
+            "after_wait": "$.count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "without Undo the todo is gone on the server",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "after_wait",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list loaded again",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the deleted todo stays gone after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} let go",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the undone todo is still listed after reload",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} undo me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Form fields have visible labels",
+      "tags": [
+        "happy-path",
+        "forms"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup signed out",
+          "url": "/signup"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the email field has a visible label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Email",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the password field has a visible label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Password",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "label",
+            "name": "Email",
+            "exact": true
+          },
+          "value": "qa+{{run_id}}-4@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "label",
+            "name": "Password",
+            "exact": true
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the profile page",
+          "url": "/profile"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the display name field has a visible label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Display name",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a display name",
+          "target": {
+            "by": "label",
+            "name": "Display name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} name"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save",
+          "target": {
+            "by": "testid",
+            "name": "profile-save"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page confirms the save",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "profile-saved"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the profile",
+          "url": "/profile"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the name persisted",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Display name",
+              "exact": true
+            },
+            "value": "QA RUN {{run_id}} name"
+          }
+        }
+      ]
+    }
+  ]
+}
