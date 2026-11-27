@@ -41,10 +41,16 @@ function cookieOptions() {
   };
 }
 
-async function startSession(store: Store, res: Response, userId: string) {
+/** Creates a session row and returns the cookie value the app hands to the browser. */
+export async function issueSession(store: Store, userId: string): Promise<{ token: string; expiresAt: Date }> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_MS);
   await store.createSession(hashToken(token), userId, expiresAt);
+  return { token, expiresAt };
+}
+
+async function startSession(store: Store, res: Response, userId: string) {
+  const { token, expiresAt } = await issueSession(store, userId);
   res.cookie(COOKIE_NAME, token, { ...cookieOptions(), expires: expiresAt });
 }
 
