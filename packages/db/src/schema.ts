@@ -1,6 +1,6 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { sql } from "drizzle-orm";
-import { boolean, customType, date, index, integer, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -66,6 +66,7 @@ export const todos = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     dueDate: date("due_date"),
     startDate: date("start_date"),
+    effortHours: numeric("effort_hours", { precision: 4, scale: 1 }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     note: text("note"),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),

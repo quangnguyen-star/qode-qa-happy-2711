@@ -79,7 +79,7 @@ function memoryStore() {
     async listTags(userId) {
       return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate) {
+    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate, effortHours) {
       if (listId && !owns(userId, listId)) return null;
       const t = {
         id: randomUUID(),
@@ -92,10 +92,13 @@ function memoryStore() {
         createdAt: new Date().toISOString(),
         dueDate: dueDate ?? null,
         startDate: startDate ?? null,
+        effortHours: effortHours ?? null,
+        endDate: null,
         listId: listId ?? null,
         note: note ?? null,
         tags: tags ?? [],
       };
+      if (t.done) t.endDate = t.completedAt?.toISOString().slice(0, 10) ?? null;
       todos.push(t);
       return withAtts(t);
     },
@@ -114,7 +117,9 @@ function memoryStore() {
         else if (!t.done) t.completedAt = new Date();
         t.status = target;
         t.done = target === "done";
+        t.endDate = t.done ? (t.completedAt?.toISOString().slice(0, 10) ?? null) : null;
       }
+      if (patch.effortHours !== undefined) t.effortHours = patch.effortHours;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.startDate !== undefined) t.startDate = patch.startDate;
       if (patch.note !== undefined) t.note = patch.note;
@@ -129,6 +134,7 @@ function memoryStore() {
         else if (!t.done) t.completedAt = new Date();
         t.status = status;
         t.done = status === "done";
+        t.endDate = t.done ? (t.completedAt?.toISOString().slice(0, 10) ?? null) : null;
         t.position = i;
         return withAtts(t);
       });
@@ -154,6 +160,11 @@ function memoryStore() {
         },
         completionPercent: mine.length === 0 ? 0 : Math.round((done / mine.length) * 100),
         overdue: mine.filter((t) => !t.done && t.dueDate !== null && t.dueDate < today).length,
+        effort: {
+          planned: mine.reduce((n, t) => n + (t.effortHours ?? 0), 0),
+          done: mine.filter((t) => t.done).reduce((n, t) => n + (t.effortHours ?? 0), 0),
+        },
+        lateCount: mine.filter((t) => t.done && t.dueDate !== null && t.endDate !== null && t.endDate > t.dueDate).length,
         completedPerDay: Array.from({ length: 14 }, (_, i) => {
           const date = new Date(Date.parse(today) - (13 - i) * 86_400_000).toISOString().slice(0, 10);
           return { date, count: mine.filter((t) => t.done && t.completedAt?.toISOString().slice(0, 10) === date).length };
@@ -380,6 +391,64 @@ describe("todo due dates", () => {
       const res = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send(body);
       expect(res.status).toBe(400);
     }
+  });
+});
+
+describe("todo effort and end date", () => {
+  const post = (app: ReturnType<typeof createApp>, cookie: string, body: object) =>
+    request(app).post("/api/todos").set("Cookie", cookie).send(body);
+
+  it("accepts 0, 999 and one decimal, rejects the rest, and clears with null", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    for (const effortHours of [0, 999, 0.3, 12.5]) {
+      const res = await post(app, cookie, { title: "x", effortHours });
+      expect(res.status).toBe(201);
+      expect(res.body.effortHours).toBe(effortHours);
+    }
+    expect((await post(app, cookie, { title: "none" })).body.effortHours).toBeNull();
+    const made = await post(app, cookie, { title: "y", effortHours: 2 });
+    for (const effortHours of [-1, 1000, "abc", 1.25]) {
+      for (const res of [
+        await post(app, cookie, { title: "z", effortHours }),
+        await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ effortHours }),
+      ]) {
+        expect(res.status).toBe(400);
+        expect(res.body).toEqual({ error: "Effort must be between 0 and 999 hours" });
+      }
+    }
+    const patched = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ effortHours: 7.5 });
+    expect(patched.body.effortHours).toBe(7.5);
+    const cleared = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ effortHours: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.effortHours).toBeNull();
+  });
+
+  it("sets endDate when done, clears it on reopen, and ignores a written endDate", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    const today = new Date().toISOString().slice(0, 10);
+    const made = await post(app, cookie, { title: "x", endDate: "2000-01-01" });
+    expect(made.body.endDate).toBeNull();
+    const url = `/api/todos/${made.body.id}`;
+    const done = await request(app).patch(url).set("Cookie", cookie).send({ done: true, endDate: "2000-01-01" });
+    expect(done.body.endDate).toBe(today);
+    const listed = await request(app).get("/api/todos").set("Cookie", cookie);
+    expect(listed.body.find((t: Todo) => t.id === made.body.id).endDate).toBe(today);
+    const reopened = await request(app).patch(url).set("Cookie", cookie).send({ done: false });
+    expect(reopened.body.endDate).toBeNull();
+  });
+
+  it("reports late todos and summed effort in the stats", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    await post(app, cookie, { title: "late", dueDate: "2000-01-01", status: "done", effortHours: 2.5 });
+    await post(app, cookie, { title: "on time", dueDate: "2999-01-01", status: "done", effortHours: 1 });
+    await post(app, cookie, { title: "no due", status: "done" });
+    await post(app, cookie, { title: "open", effortHours: 4 });
+    const stats = (await request(app).get("/api/todos/stats").set("Cookie", cookie)).body as TodoStats;
+    expect(stats.lateCount).toBe(1);
+    expect(stats.effort).toEqual({ planned: 7.5, done: 3.5 });
   });
 });
 

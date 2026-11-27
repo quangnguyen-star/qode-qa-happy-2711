@@ -88,7 +88,7 @@ components:
       items: { $ref: "#/components/schemas/Attachment" }
     TodoStats:
       type: object
-      required: [counts, completionPercent, overdue, completedPerDay]
+      required: [counts, completionPercent, overdue, completedPerDay, effort, lateCount]
       properties:
         counts:
           type: object
@@ -109,3 +109,11 @@ components:
             properties:
               date: { type: string, format: date }
               count: { type: integer }
+        effort:
+          type: object
+          description: Hours summed over the user's todos; null effort counts as 0
+          required: [planned, done]
+          properties:
+            planned: { type: number }
+            done: { type: number }
+        lateCount: { type: integer, description: Done todos whose UTC completion date is after their dueDate; no dueDate is never late }

@@ -42,12 +42,13 @@ export interface Store {
     tags?: string[],
     status?: TodoStatus,
     startDate?: string | null,
+    effortHours?: number | null,
   ): Promise<Todo | null>;
   /** Null when the todo, or a target `listId`, is not the user's; "start_after_due" when the merged dates are out of order. */
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus },
+    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus },
   ): Promise<Todo | "start_after_due" | null>;
   /** Sets `status` and position=index for each id, atomically. Null (and no change) when any id is not the user's. */
   moveTodos(userId: string, status: TodoStatus, orderedIds: string[]): Promise<Todo[] | null>;
@@ -99,6 +100,10 @@ export const STATS_DAYS = 14;
 const completedAtFor = (status: TodoStatus) =>
   status === "done" ? sql`case when ${todos.done} then ${todos.completedAt} else now() end` : null;
 
+/** Effort as a typed numeric parameter; Postgres stores numeric(4,1) and hands it back as a string. */
+const effortParam = (hours: number | null | undefined) =>
+  hours == null ? hours : sql`${hours.toFixed(1)}::numeric(4,1)`;
+
 /** Column predicate matching `statusOf`. */
 const inColumn = (status: TodoStatus) =>
   status === "done"
@@ -115,6 +120,8 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     createdAt: (row.createdAt ?? new Date()).toISOString(),
     dueDate: row.dueDate ?? null,
     startDate: row.startDate ?? null,
+    effortHours: row.effortHours == null ? null : Number(row.effortHours),
+    endDate: row.done && row.completedAt ? row.completedAt.toISOString().slice(0, 10) : null,
     listId: row.listId ?? null,
     note: row.note ?? null,
     tags: row.tags ?? [],
@@ -244,7 +251,7 @@ export function createDbStore(): Store {
         .where(eq(todos.userId, userId));
       return rows.map((r) => r.tag).sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate) {
+    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate, effortHours) {
       if (listId && !(await ownsList(userId, listId))) return null;
       const position = await nextPosition(db, userId, status);
       const [row] = await db
@@ -255,6 +262,7 @@ export function createDbStore(): Store {
           title,
           dueDate: dueDate ?? null,
           startDate: startDate ?? null,
+          effortHours: effortParam(effortHours) ?? null,
           listId: listId ?? null,
           note: note ?? null,
           tags: tags ?? [],
@@ -268,7 +276,7 @@ export function createDbStore(): Store {
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
       const target: TodoStatus | undefined = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
-      const set = { dueDate: patch.dueDate, startDate: patch.startDate, listId: patch.listId, note: patch.note, tags: patch.tags };
+      const set = { dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags };
       if (!target && Object.values(set).every((v) => v === undefined)) {
         const [row] = await db
           .select()
@@ -340,6 +348,9 @@ export function createDbStore(): Store {
           done: sql<number>`count(*) filter (where ${todos.done})::int`,
           total: sql<number>`count(*)::int`,
           overdue: sql<number>`count(*) filter (where not ${todos.done} and ${todos.dueDate} < ${today}::date)::int`,
+          plannedEffort: sql<number>`coalesce(sum(${todos.effortHours}), 0)::float8`,
+          doneEffort: sql<number>`coalesce(sum(${todos.effortHours}) filter (where ${todos.done}), 0)::float8`,
+          lateCount: sql<number>`count(*) filter (where ${todos.done} and ${todos.completedAt} is not null and (${todos.completedAt} at time zone 'UTC')::date > ${todos.dueDate})::int`,
         })
         .from(todos)
         .where(eq(todos.userId, userId));
@@ -367,6 +378,8 @@ export function createDbStore(): Store {
         completionPercent: row.total === 0 ? 0 : Math.round((row.done / row.total) * 100),
         overdue: row.overdue,
         completedPerDay,
+        effort: { planned: row.plannedEffort, done: row.doneEffort },
+        lateCount: row.lateCount,
       };
     },
     async addAttachment(userId, todoId, contentType, data) {

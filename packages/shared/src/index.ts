@@ -55,6 +55,8 @@ export const TodoSchema = z.object({
   createdAt: z.string(),
   dueDate: DueDate.nullable(),
   startDate: DueDate.nullable(),
+  effortHours: z.number().nullable(),
+  endDate: DueDate.nullable(),
   listId: z.string().nullable(),
   note: NoteSchema.nullable(),
   tags: z.array(z.string()).default([]),
@@ -67,10 +69,21 @@ export const TodoStatsSchema = z.object({
   completionPercent: z.number().int(),
   overdue: z.number().int(),
   completedPerDay: z.array(z.object({ date: z.string(), count: z.number().int() })),
+  effort: z.object({ planned: z.number(), done: z.number() }),
+  lateCount: z.number().int(),
 });
 export type TodoStats = z.infer<typeof TodoStatsSchema>;
 
-export const START_AFTER_DUE = "Start date must not be after due date";
+export const START_AFTER_DUE = "Expected end must not be before start date";
+export const EFFORT_INVALID = "Effort must be between 0 and 999 hours";
+
+/** 0-999 with at most one decimal; checked on the tenths so floating point (0.3 is not a multiple of 0.1 in binary) cannot reject valid input. */
+export const EffortHours = z
+  .number()
+  .min(0)
+  .max(999)
+  .refine((n) => Math.abs(n * 10 - Math.round(n * 10)) < 1e-6, "At most one decimal");
+
 const startNotAfterDue = (v: { startDate?: string | null; dueDate?: string | null }) =>
   !v.startDate || !v.dueDate || v.startDate <= v.dueDate;
 
@@ -79,6 +92,7 @@ export const CreateTodoSchema = z
     title: z.string().trim().min(1).max(200),
     dueDate: DueDate.nullable().optional(),
     startDate: DueDate.nullable().optional(),
+    effortHours: EffortHours.nullable().optional(),
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
@@ -92,14 +106,15 @@ export const UpdateTodoSchema = z
     done: z.boolean().optional(),
     dueDate: DueDate.nullable().optional(),
     startDate: DueDate.nullable().optional(),
+    effortHours: EffortHours.nullable().optional(),
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
     status: TodoStatusSchema.optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.status !== undefined,
-    "Provide done, dueDate, startDate, listId, note, tags and/or status",
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.status !== undefined,
+    "Provide done, dueDate, startDate, effortHours, listId, note, tags and/or status",
   )
   .refine(startNotAfterDue, START_AFTER_DUE);
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;

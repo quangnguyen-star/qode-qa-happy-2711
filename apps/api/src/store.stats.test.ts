@@ -11,9 +11,9 @@ const schemaReady = await (async () => {
   try {
     const { rows } = await getPool().query(
       `select count(*)::int as n from information_schema.columns
-       where table_name = 'todos' and column_name in ('in_progress', 'position', 'start_date', 'completed_at')`,
+       where table_name = 'todos' and column_name in ('in_progress', 'position', 'start_date', 'completed_at', 'effort_hours')`,
     );
-    return rows[0].n === 4;
+    return rows[0].n === 5;
   } catch {
     return false;
   }
@@ -59,5 +59,52 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
     expect(stats.completionPercent).toBe(25);
     expect(stats.overdue).toBe(1);
     expect(stats.completedPerDay[STATS_DAYS - 1]).toEqual({ date: today(), count: 1 });
+  });
+
+  it("sums effort as numbers with null counted as zero", async () => {
+    const id = await newUser();
+    await store.createTodo(id, "open", null, null, null, [], "todo", null, 4.5);
+    await store.createTodo(id, "no effort");
+    await store.createTodo(id, "finished", null, null, null, [], "done", null, 0.3);
+    const doneLater = await store.createTodo(id, "finished later", null, null, null, [], "in_progress", null, 0.2);
+    if (!doneLater) throw new Error("todo not created");
+    await store.updateTodo(id, doneLater.id, { done: true });
+    const stats = await store.getTodoStats(id);
+    expect(stats.effort).toEqual({ planned: 5, done: 0.5 });
+    expect(typeof stats.effort.planned).toBe("number");
+  });
+
+  it("returns zero effort for a user whose todos carry none", async () => {
+    const id = await newUser();
+    await store.createTodo(id, "plain");
+    expect((await store.getTodoStats(id)).effort).toEqual({ planned: 0, done: 0 });
+  });
+
+  it("counts a done todo as late only when it has a due date before its end date", async () => {
+    const id = await newUser();
+    await store.createTodo(id, "late", "2000-01-01", null, null, [], "done");
+    await store.createTodo(id, "on time", "2999-01-01", null, null, [], "done");
+    await store.createTodo(id, "due today", today(), null, null, [], "done");
+    await store.createTodo(id, "no due date", null, null, null, [], "done");
+    await store.createTodo(id, "open and overdue", "2000-01-01");
+    const stats = await store.getTodoStats(id);
+    expect(stats.lateCount).toBe(1);
+    expect(stats.overdue).toBe(1);
+  });
+
+  it("round-trips effortHours as a number and exposes endDate only while done", async () => {
+    const id = await newUser();
+    const made = await store.createTodo(id, "x", null, null, null, [], "todo", null, 12.5);
+    if (!made) throw new Error("todo not created");
+    expect(made.effortHours).toBe(12.5);
+    expect(made.endDate).toBeNull();
+    const done = await store.updateTodo(id, made.id, { done: true, effortHours: 999 });
+    if (!done || done === "start_after_due") throw new Error("todo not updated");
+    expect(done.effortHours).toBe(999);
+    expect(done.endDate).toBe(today());
+    const reopened = await store.updateTodo(id, made.id, { done: false, effortHours: null });
+    if (!reopened || reopened === "start_after_due") throw new Error("todo not updated");
+    expect(reopened.effortHours).toBeNull();
+    expect(reopened.endDate).toBeNull();
   });
 });
