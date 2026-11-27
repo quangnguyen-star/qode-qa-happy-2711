@@ -1,0 +1,1216 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-96-mcp-parity",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-96-mcp-parity",
+    "email": "qa+qh2-96-mcp-parity@gomu.ai",
+    "tag": "QA RUN qh2-96-mcp-parity"
+  },
+  "scenarios": [
+    {
+      "setup": [],
+      "name": "Lists and tags through MCP show in the app",
+      "tags": [
+        "happy-path",
+        "mcp",
+        "lists",
+        "tags"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwa"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: create and rename a list, create a todo, move it into the list, tag it, filter and search",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "lists-a",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} a"
+          ],
+          "capture": {
+            "list_id": "$.list_id",
+            "owned_has_renamed": "$.owned_has_renamed",
+            "shared_is_array": "$.shared_is_array",
+            "list_of_todo": "$.list_of_todo",
+            "tag_listed": "$.tag_listed",
+            "tag_filtered": "$.tag_filtered",
+            "search_found": "$.search_found"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_lists owned shows the renamed list",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "owned_has_renamed",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_lists has a shared array",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "shared_is_array",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo sits in the list",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "list_of_todo",
+            "value": "{{list_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_tags shows the tag",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tag_listed",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tag filter finds the todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tag_filtered",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "title search finds the todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "search_found",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the side panel for the MCP-made todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} a todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the activity shows the tag added",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Added tag",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the activity shows the list change",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Moved from list",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the activity is marked via Claude",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "via Claude",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: remove the tag, move the todo out of the list, delete the list, rename a list that is not mine",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "lists-b",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} a"
+          ],
+          "capture": {
+            "tag_left": "$.tag_left",
+            "todo_list_cleared": "$.todo_list_cleared",
+            "delete_result": "$.delete_result",
+            "list_gone": "$.list_gone",
+            "foreign_list_status": "$.foreign_list_status",
+            "foreign_list_error": "$.foreign_list_error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tag is gone",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tag_left",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is out of the list",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "todo_list_cleared",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_list answers deleted true",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "delete_result",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list is deleted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "list_gone",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "changing a list that is not mine is a 404",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "foreign_list_status",
+            "value": "404"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the 404 says not found",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "foreign_list_error",
+            "value": "not found"
+          }
+        }
+      ]
+    },
+    {
+      "setup": [],
+      "name": "Attachments, planning fields and progress through MCP",
+      "tags": [
+        "happy-path",
+        "mcp",
+        "attachments",
+        "progress"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwb"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: create a todo",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "seed",
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} b"
+          ],
+          "capture": {
+            "todo_id": "$.todo_id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: attach a PNG, list attachments, fetch the download link",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "attach-a",
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} b"
+          ],
+          "capture": {
+            "attach_count": "$.attach_count",
+            "name": "$.name",
+            "size": "$.size",
+            "content_type": "$.content_type",
+            "expires_at": "$.expires_at",
+            "link_shape": "$.link_shape",
+            "download_status": "$.download_status",
+            "download_type": "$.download_type",
+            "download_same_bytes": "$.download_same_bytes"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one attachment listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "attach_count",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the attachment has its generated name",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "name",
+            "value": "image-1.png"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the attachment is a PNG",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "content_type",
+            "value": "image/png"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the listing carries a download link of the dl shape",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "link_shape",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the download link answers 200",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "download_status",
+            "value": "200"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the download link serves a PNG",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "download_type",
+            "value": "image/png"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the download returns the uploaded bytes",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "download_same_bytes",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the side panel for the MCP-made todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} b todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the activity shows the attachment added",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Added attachment",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the activity is marked via Claude",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "via Claude",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: delete the attachment, set planning fields, compare get_progress to /api/todos/stats",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "attach-b",
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} b"
+          ],
+          "capture": {
+            "delete_result": "$.delete_result",
+            "attach_left": "$.attach_left",
+            "effort_hours": "$.effort_hours",
+            "start_date": "$.start_date",
+            "due_date": "$.due_date",
+            "progress_matches": "$.progress_matches"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_attachment answers deleted true",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "delete_result",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the attachment is deleted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "attach_left",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "effortHours saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "effort_hours",
+            "value": "5"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "startDate saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "start_date",
+            "value": "2030-01-10"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "dueDate saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "due_date",
+            "value": "2030-01-20"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "get_progress equals the dashboard numbers",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "progress_matches",
+            "value": "true"
+          }
+        }
+      ]
+    },
+    {
+      "setup": [],
+      "name": "Stages, annotations and delete_todo through MCP",
+      "tags": [
+        "happy-path",
+        "mcp",
+        "stages"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-c@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwc"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: create the todo this journey works on",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "seed",
+            "qa+{{run_id}}-c@gomu.ai",
+            "Qa-{{run_id}}-pwc",
+            "QA RUN {{run_id}} c"
+          ],
+          "capture": {
+            "todo_id": "$.todo_id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: create, rename and delete a stage with moveTo, set allowed moves, update and delete an annotation, delete the todo",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "workflow",
+            "qa+{{run_id}}-c@gomu.ai",
+            "Qa-{{run_id}}-pwc",
+            "QA RUN {{run_id}} c"
+          ],
+          "capture": {
+            "stage_listed": "$.stage_listed",
+            "stage_renamed": "$.stage_renamed",
+            "allowed_next_empty": "$.allowed_next_empty",
+            "stage_after_delete": "$.stage_after_delete",
+            "delete_stage_result": "$.delete_stage_result",
+            "moved_todo_stage_ok": "$.moved_todo_stage_ok",
+            "annotation_listed": "$.annotation_listed",
+            "annotation_body": "$.annotation_body",
+            "annotation_source": "$.annotation_source",
+            "annotation_delete_result": "$.annotation_delete_result",
+            "annotations_left": "$.annotations_left",
+            "delete_todo_result": "$.delete_todo_result",
+            "todo_left": "$.todo_left"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "create_stage made one stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stage_listed",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "update_stage renamed it",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stage_renamed",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "set_allowed_moves with an empty list allows none",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "allowed_next_empty",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the deleted stage is gone",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stage_after_delete",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_stage answers deleted true",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "delete_stage_result",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "its todo moved to the target stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "moved_todo_stage_ok",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one annotation listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "annotation_listed",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the annotation carries the body",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "annotation_body",
+            "value": "QA RUN {{run_id}} c annotation"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the annotation is written by Claude",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "annotation_source",
+            "value": "claude"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_annotation answers deleted true",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "annotation_delete_result",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the annotation is deleted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "annotations_left",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_todo answers deleted true",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "delete_todo_result",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is deleted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "todo_left",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the deleted todo is gone from the app",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} c todo",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "setup": [],
+      "name": "MCP errors, tools list and Settings Tools section",
+      "tags": [
+        "happy-path",
+        "mcp",
+        "errors",
+        "settings"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-d@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwd"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: create the todo the error checks use",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "seed",
+            "qa+{{run_id}}-d@gomu.ai",
+            "Qa-{{run_id}}-pwd",
+            "QA RUN {{run_id}} d"
+          ],
+          "capture": {
+            "todo_id": "$.todo_id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "through MCP: invalid effort, someone else's todo, bad key, revoked key, tools/list, activity source",
+          "script": "mcp_parity_probe.sh",
+          "args": [
+            "errors",
+            "qa+{{run_id}}-d@gomu.ai",
+            "Qa-{{run_id}}-pwd",
+            "QA RUN {{run_id}} d"
+          ],
+          "capture": {
+            "bad_status": "$.bad_status",
+            "bad_field": "$.bad_field",
+            "bad_error": "$.bad_error",
+            "foreign_status": "$.foreign_status",
+            "activity_via_claude": "$.activity_via_claude",
+            "forbidden_tools": "$.forbidden_tools",
+            "missing_tools": "$.missing_tools",
+            "tools_without_description": "$.tools_without_description",
+            "bad_key_http": "$.bad_key_http",
+            "revoked_http": "$.revoked_http"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "invalid input is a 400",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_status",
+            "value": "400"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the 400 names effortHours",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_field",
+            "value": "effortHours"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the 400 carries the app's message",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_error",
+            "value": "Effort must be between 0 and 999 hours"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a todo that is not mine is a 404",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "foreign_status",
+            "value": "404"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a bad key is HTTP 401",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_key_http",
+            "value": "401"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a revoked key is HTTP 401",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "revoked_http",
+            "value": "401"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no sign-in, sign-up, profile, password, key or share tool is listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "forbidden_tools",
+            "value": "none"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every parity tool is listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "missing_tools",
+            "value": "none"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every listed tool has a description and an object schema",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tools_without_description",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the MCP change is marked via Claude in the activity",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "activity_via_claude",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Tools section is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tools"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tools are not still loading",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tools-loading"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tools list has no error",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tools-error"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tools list is not empty",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tools-empty"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_stage is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-delete_stage"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_stage shows its name",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-name-delete_stage"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_stage shows its description",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-description-delete_stage"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "delete_stage shows its parameters",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-params-delete_stage"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add_attachment shows its parameters",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-params-add_attachment"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "set_allowed_moves is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-set_allowed_moves"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "get_progress is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-get_progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no sign-in tool is listed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-sign_in"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no share tool is listed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-share_list"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
