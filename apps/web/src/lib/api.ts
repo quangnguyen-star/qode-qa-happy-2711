@@ -116,6 +116,8 @@ export type TodoStats = {
   completionPercent: number;
   overdue: number;
   completedPerDay: { date: string; count: number }[];
+  effort: { planned: number; done: number };
+  lateCount: number;
 };
 
 export type ProfileUser = User & { displayName?: string | null };

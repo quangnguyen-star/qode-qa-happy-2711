@@ -16,11 +16,16 @@ export function recentlyCompleted(todos: DueTodo[]): DueTodo[] {
     .slice(0, RECENT_COUNT);
 }
 
+const formatHours = (h: number) => String(Math.round(h * 10) / 10);
+
 const TILES = [
   { testId: "progress-tile-todo", label: "To do" },
   { testId: "progress-tile-in-progress", label: "In progress" },
   { testId: "progress-tile-done", label: "Done" },
   { testId: "progress-tile-overdue", label: "Overdue" },
+  { testId: "progress-tile-effort-planned", label: "Planned effort (h)" },
+  { testId: "progress-tile-effort-done", label: "Effort done (h)" },
+  { testId: "progress-tile-late", label: "Finished late" },
 ] as const;
 
 export default function ProgressPage() {
@@ -47,8 +52,16 @@ export default function ProgressPage() {
     );
   }
 
-  const { counts, completionPercent, overdue, completedPerDay } = stats.data;
-  const values = [counts.todo, counts.inProgress, counts.done, overdue];
+  const { counts, completionPercent, overdue, completedPerDay, effort, lateCount } = stats.data;
+  const values = [
+    counts.todo,
+    counts.inProgress,
+    counts.done,
+    overdue,
+    formatHours(effort?.planned ?? 0),
+    formatHours(effort?.done ?? 0),
+    lateCount ?? 0,
+  ];
   const percent = Math.max(0, Math.min(100, Math.round(completionPercent)));
 
   return (
@@ -60,7 +73,7 @@ export default function ProgressPage() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {TILES.map((tile, i) => (
               <div key={tile.testId} data-testid={tile.testId} className="rounded-md border p-3">
                 <div className="text-xs text-[var(--color-muted-foreground)]">{tile.label}</div>

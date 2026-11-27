@@ -21,6 +21,8 @@ const stats = (over: Partial<TodoStats> = {}): TodoStats => ({
   completionPercent: 50,
   overdue: 1,
   completedPerDay: days,
+  effort: { planned: 12.34, done: 4 },
+  lateCount: 2,
   ...over,
 });
 
@@ -84,6 +86,9 @@ test("renders tiles, percent and a readable per-day list", async () => {
   expect(screen.getByTestId("progress-tile-in-progress").textContent).toContain("2");
   expect(screen.getByTestId("progress-tile-done").textContent).toContain("5");
   expect(screen.getByTestId("progress-tile-overdue").textContent).toContain("1");
+  expect(screen.getByTestId("progress-tile-effort-planned").textContent).toContain("12.3");
+  expect(screen.getByTestId("progress-tile-effort-done").textContent).toContain("4");
+  expect(screen.getByTestId("progress-tile-late").textContent).toContain("2");
   expect(screen.getByTestId("progress-percent").textContent).toBe("50%");
   expect(screen.getByTestId("progress-chart")).toBeTruthy();
   expect(within(screen.getByLabelText("Completed per day")).getAllByRole("listitem")).toHaveLength(14);
@@ -98,6 +103,14 @@ test("shows the empty state when there are no todos", async () => {
   setup();
   expect(await screen.findByText(/No todos yet/)).toBeTruthy();
   expect(screen.queryByTestId("progress-chart")).toBeNull();
+});
+
+test("shows zero effort and late tiles when there is no effort", async () => {
+  mocks.getTodoStats.mockResolvedValue(stats({ effort: { planned: 0, done: 0 }, lateCount: 0 }));
+  setup();
+  expect((await screen.findByTestId("progress-tile-effort-planned")).textContent).toContain("0");
+  expect(screen.getByTestId("progress-tile-effort-done").textContent).toContain("0");
+  expect(screen.getByTestId("progress-tile-late").textContent).toContain("0");
 });
 
 test("shows loading, then an alert on failure", async () => {
