@@ -58,7 +58,7 @@ function renderBlocks(source: string): ReactNode[] {
       blocks.push(
         <ul key={blocks.length}>
           {items.map((item, i) => (
-            <li key={i}>{renderInline(item)}</li>
+            <li key={i} data-testid="todo-note-item">{renderInline(item)}</li>
           ))}
         </ul>,
       );

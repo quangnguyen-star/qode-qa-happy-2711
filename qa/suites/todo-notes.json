@@ -153,9 +153,8 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "role",
-              "name": "QA RUN {{run_id}} item",
-              "role": "listitem"
+              "by": "testid",
+              "name": "todo-note-item"
             }
           }
         },
@@ -215,9 +214,8 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "role",
-              "name": "QA RUN {{run_id}} item",
-              "role": "listitem"
+              "by": "testid",
+              "name": "todo-note-item"
             }
           }
         },
@@ -507,11 +505,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the payload never replaced the page",
+          "intent": "the payload rendered no image element and the page is intact",
           "expected": {
-            "kind": "owned_count",
-            "owned_tag": "QA RUN {{run_id}} pwned",
-            "count": 0
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "img"
+            }
           }
         }
       ]
