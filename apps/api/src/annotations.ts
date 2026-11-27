@@ -31,7 +31,7 @@ export function annotationsRouter(store: Store): Router {
       res.status(400).json({ error: "Body must be between 1 and 500 characters" });
       return;
     }
-    const annotation = await store.upsertAnnotation(user(res.locals).id, req.params.todoId, view.data, body.data);
+    const annotation = await store.upsertAnnotation(user(res.locals).id, req.params.todoId, view.data, body.data, "user");
     if (!annotation) {
       res.status(404).json({ error: "Todo not found" });
       return;

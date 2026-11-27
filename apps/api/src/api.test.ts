@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Annotation, Attachment, List, Todo, TodoStats } from "@scaffold/shared";
+import type { Annotation, ApiKey, Attachment, List, TodoNote, Todo, TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
+import { hashToken } from "./auth";
 import type { Store, UserRecord } from "./store";
 
 // Generated per run so no credential-shaped literal lives in the file.
@@ -16,6 +17,8 @@ function memoryStore() {
   const sessions = new Map<string, { userId: string; expiresAt: Date }>();
   const todos: StoredTodo[] = [];
   const lists: { id: string; userId: string; name: string; createdAt: string }[] = [];
+  const apiKeys: (ApiKey & { userId: string; tokenHash: string; revoked: boolean })[] = [];
+  const notes: (TodoNote & { todoId: string })[] = [];
   const annotations: Annotation[] = [];
   const annotationOwners = new Map<string, string>();
   const findAnnotation = (userId: string, todoId: string, view: string) =>
@@ -122,6 +125,7 @@ function memoryStore() {
       if (patch.effortHours !== undefined) t.effortHours = patch.effortHours;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.startDate !== undefined) t.startDate = patch.startDate;
+      if (patch.title !== undefined) t.title = patch.title;
       if (patch.note !== undefined) t.note = patch.note;
       if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
@@ -191,16 +195,17 @@ function memoryStore() {
     async listAnnotations(userId, view) {
       return annotations.filter((a) => annotationOwners.get(a.id) === userId && a.view === view);
     },
-    async upsertAnnotation(userId, todoId, view, body) {
+    async upsertAnnotation(userId, todoId, view, body, source = "user") {
       if (!todos.some((x) => x.id === todoId && x.userId === userId)) return null;
       const now = new Date().toISOString();
       const existing = annotations[findAnnotation(userId, todoId, view)];
       if (existing) {
         existing.body = body;
+        existing.source = source;
         existing.updatedAt = now;
         return existing;
       }
-      const created: Annotation = { id: randomUUID(), todoId, view, body, createdAt: now, updatedAt: now };
+      const created: Annotation = { id: randomUUID(), todoId, view, body, source, createdAt: now, updatedAt: now };
       annotations.push(created);
       annotationOwners.set(created.id, userId);
       return created;
@@ -210,6 +215,36 @@ function memoryStore() {
       if (i < 0) return false;
       annotations.splice(i, 1);
       return true;
+    },
+    async createApiKey(userId, name, tokenHash, prefix) {
+      const key = { id: randomUUID(), name, prefix, createdAt: new Date().toISOString(), lastUsedAt: null };
+      apiKeys.push({ ...key, userId, tokenHash, revoked: false });
+      return key;
+    },
+    async listApiKeys(userId) {
+      return apiKeys
+        .filter((k) => k.userId === userId && !k.revoked)
+        .map(({ id, name, prefix, createdAt, lastUsedAt }) => ({ id, name, prefix, createdAt, lastUsedAt }))
+        .reverse();
+    },
+    async revokeApiKey(userId, id) {
+      const k = apiKeys.find((x) => x.id === id && x.userId === userId && !x.revoked);
+      if (!k) return false;
+      k.revoked = true;
+      return true;
+    },
+    async findApiKeyUser(tokenHash) {
+      const k = apiKeys.find((x) => x.tokenHash === tokenHash && !x.revoked);
+      const u = k && users.find((x) => x.id === k.userId);
+      if (!k || !u) return null;
+      k.lastUsedAt = new Date().toISOString();
+      return { id: u.id, email: u.email, displayName: u.displayName };
+    },
+    async addTodoNote(userId, todoId, body, source) {
+      if (!todos.some((x) => x.id === todoId && x.userId === userId)) return null;
+      const note = { id: randomUUID(), todoId, body, source, createdAt: new Date().toISOString() };
+      notes.push(note);
+      return { id: note.id, body, source, createdAt: note.createdAt };
     },
     async listLists(userId) {
       return lists.filter((l) => l.userId === userId).map(asList);
@@ -266,7 +301,7 @@ function memoryStore() {
       return todos.filter((t) => t.listId === listId).map((t) => ({ ...strip(t), tags: [] }));
     },
   };
-  return { store, users, sessions, atts };
+  return { store, users, sessions, atts, apiKeys, notes };
 }
 
 async function signup(app: ReturnType<typeof createApp>, email: string, password = validPassword) {
@@ -958,5 +993,77 @@ describe("annotations", () => {
     await put(app, a.cookie, todo.id, "list", "gone soon");
     await request(app).delete(`/api/todos/${todo.id}`).set("Cookie", a.cookie);
     expect((await request(app).get("/api/annotations?view=list").set("Cookie", a.cookie)).body).toEqual([]);
+  });
+});
+
+describe("api keys", () => {
+  it("returns the key once, lists without secrets, and revokes", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const a = await signup(app, "keya@example.com");
+    const created = await request(app).post("/api/keys").set("Cookie", a.cookie).send({ name: " laptop " });
+    expect(created.status).toBe(201);
+    expect(created.body.key).toMatch(/^tdk_[A-Za-z0-9_-]{43}$/);
+    expect(created.body.name).toBe("laptop");
+    expect(created.body.prefix).toBe(created.body.key.slice(0, 8));
+
+    const list = await request(app).get("/api/keys").set("Cookie", a.cookie);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0].lastUsedAt).toBeNull();
+    expect(JSON.stringify(list.body)).not.toContain(created.body.key);
+    expect(list.body[0]).not.toHaveProperty("key");
+    expect(list.body[0]).not.toHaveProperty("tokenHash");
+
+    expect((await request(app).delete(`/api/keys/${created.body.id}`).set("Cookie", a.cookie)).status).toBe(204);
+    expect((await request(app).delete(`/api/keys/${created.body.id}`).set("Cookie", a.cookie)).status).toBe(404);
+    expect((await request(app).get("/api/keys").set("Cookie", a.cookie)).body).toEqual([]);
+  });
+
+  it("rejects bad names and unauthenticated or key-authenticated callers", async () => {
+    const app = createApp(memoryStore().store);
+    const a = await signup(app, "keyb@example.com");
+    for (const name of ["", "   ", "x".repeat(61), 5]) {
+      expect((await request(app).post("/api/keys").set("Cookie", a.cookie).send({ name })).status).toBe(400);
+    }
+    expect((await request(app).get("/api/keys")).status).toBe(401);
+    const created = await request(app).post("/api/keys").set("Cookie", a.cookie).send({ name: "k" });
+    const viaBearer = await request(app).get("/api/keys").set("Authorization", `Bearer ${created.body.key}`);
+    expect(viaBearer.status).toBe(401);
+  });
+
+  it("does not let another user list or revoke a key", async () => {
+    const app = createApp(memoryStore().store);
+    const a = await signup(app, "keyc@example.com");
+    const b = await signup(app, "keyd@example.com", otherPassword);
+    const created = await request(app).post("/api/keys").set("Cookie", a.cookie).send({ name: "k" });
+    expect((await request(app).get("/api/keys").set("Cookie", b.cookie)).body).toEqual([]);
+    expect((await request(app).delete(`/api/keys/${created.body.id}`).set("Cookie", b.cookie)).status).toBe(404);
+    expect((await request(app).get("/api/keys").set("Cookie", a.cookie)).body).toHaveLength(1);
+  });
+
+  it("resolves a key to its user until it is revoked", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const a = await signup(app, "keye@example.com");
+    const created = await request(app).post("/api/keys").set("Cookie", a.cookie).send({ name: "k" });
+    const hash = hashToken(created.body.key);
+    expect((await store.findApiKeyUser(hash))?.email).toBe("keye@example.com");
+    expect((await request(app).get("/api/keys").set("Cookie", a.cookie)).body[0].lastUsedAt).not.toBeNull();
+    await request(app).delete(`/api/keys/${created.body.id}`).set("Cookie", a.cookie);
+    expect(await store.findApiKeyUser(hash)).toBeNull();
+  });
+
+  it("only adds notes to the user's own todos and stamps manual annotations as user", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const a = await signup(app, "keyf@example.com");
+    const b = await signup(app, "keyg@example.com", otherPassword);
+    const todo = (await request(app).post("/api/todos").set("Cookie", a.cookie).send({ title: "t" })).body as Todo;
+    const aId = (await request(app).get("/api/auth/me").set("Cookie", a.cookie)).body.id as string;
+    const bId = (await request(app).get("/api/auth/me").set("Cookie", b.cookie)).body.id as string;
+    expect(await store.addTodoNote(bId, todo.id, "hi", "claude")).toBeNull();
+    expect(await store.addTodoNote(aId, todo.id, "hi", "claude")).toMatchObject({ body: "hi", source: "claude" });
+    const put = await request(app).put(`/api/annotations/${todo.id}/list`).set("Cookie", a.cookie).send({ body: "mine" });
+    expect(put.body.source).toBe("user");
   });
 });

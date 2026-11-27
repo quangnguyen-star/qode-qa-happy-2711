@@ -46,6 +46,17 @@ export type Attachment = z.infer<typeof AttachmentSchema>;
 export const TodoStatusSchema = z.enum(["todo", "in_progress", "done"]);
 export type TodoStatus = z.infer<typeof TodoStatusSchema>;
 
+export const NoteSourceSchema = z.enum(["user", "claude"]);
+export type NoteSource = z.infer<typeof NoteSourceSchema>;
+
+export const TodoNoteSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  source: NoteSourceSchema,
+  createdAt: z.string(),
+});
+export type TodoNote = z.infer<typeof TodoNoteSchema>;
+
 export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -61,6 +72,7 @@ export const TodoSchema = z.object({
   note: NoteSchema.nullable(),
   tags: z.array(z.string()).default([]),
   attachments: z.array(AttachmentSchema).optional(),
+  notes: z.array(TodoNoteSchema).optional(),
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
@@ -156,9 +168,22 @@ export const AnnotationSchema = z.object({
   todoId: z.string(),
   view: AnnotationViewSchema,
   body: z.string(),
+  source: NoteSourceSchema.default("user"),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type Annotation = z.infer<typeof AnnotationSchema>;
 
 export const AnnotationBodySchema = z.string().trim().min(1).max(500);
+
+export const ApiKeySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  prefix: z.string(),
+  createdAt: z.string(),
+  lastUsedAt: z.string().nullable(),
+});
+export type ApiKey = z.infer<typeof ApiKeySchema>;
+
+export const CreateApiKeySchema = z.object({ name: z.string().trim().min(1).max(60) });
+export type CreateApiKey = z.infer<typeof CreateApiKeySchema>;

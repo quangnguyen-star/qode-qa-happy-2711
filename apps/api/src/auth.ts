@@ -28,7 +28,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -79,6 +79,20 @@ export function requireUser(store: Store): RequestHandler {
       return;
     }
     res.locals.user = session.user satisfies User;
+    next();
+  };
+}
+
+/** Authenticates a `Authorization: Bearer tdk_...` personal API key; never reads the cookie. */
+export function requireApiKey(store: Store): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const match = /^Bearer (tdk_\S+)$/.exec(req.headers.authorization ?? "");
+    const user = match ? await store.findApiKeyUser(hashToken(match[1])) : null;
+    if (!user) {
+      res.status(401).json({ error: "Not authenticated" });
+      return;
+    }
+    res.locals.user = user satisfies User;
     next();
   };
 }

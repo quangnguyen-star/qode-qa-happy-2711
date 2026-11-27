@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, arrayContains, count, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
-import { db, listShares, lists, sessions, todoAnnotations, todoAttachments, todos, users } from "@scaffold/db";
-import type { Annotation, AnnotationView, Attachment, List, ListShare, SharedList, Todo, TodoStats, TodoStatus, User } from "@scaffold/shared";
+import { and, arrayContains, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
+import { apiKeys, db, listShares, lists, sessions, todoAnnotations, todoNotes, todoAttachments, todos, users } from "@scaffold/db";
+import type { Annotation, AnnotationView, ApiKey, Attachment, NoteSource, TodoNote, List, ListShare, SharedList, Todo, TodoStats, TodoStatus, User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -48,7 +48,7 @@ export interface Store {
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus },
+    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus; title?: string },
   ): Promise<Todo | "start_after_due" | null>;
   /** Sets `status` and position=index for each id, atomically. Null (and no change) when any id is not the user's. */
   moveTodos(userId: string, status: TodoStatus, orderedIds: string[]): Promise<Todo[] | null>;
@@ -72,8 +72,18 @@ export interface Store {
   /** The user's own annotations for one view. */
   listAnnotations(userId: string, view: AnnotationView): Promise<Annotation[]>;
   /** Creates or updates the single annotation for (user, todo, view). Null unless the todo is the user's. */
-  upsertAnnotation(userId: string, todoId: string, view: AnnotationView, body: string): Promise<Annotation | null>;
+  upsertAnnotation(userId: string, todoId: string, view: AnnotationView, body: string, source?: NoteSource): Promise<Annotation | null>;
   deleteAnnotation(userId: string, todoId: string, view: AnnotationView): Promise<boolean>;
+  /** Stores only the hash; the caller keeps the plaintext token. */
+  createApiKey(userId: string, name: string, tokenHash: string, prefix: string): Promise<ApiKey>;
+  /** Active keys only, newest first. */
+  listApiKeys(userId: string): Promise<ApiKey[]>;
+  /** False when the key is not the user's or is already revoked. */
+  revokeApiKey(userId: string, id: string): Promise<boolean>;
+  /** Null for an unknown or revoked key; stamps last_used_at. */
+  findApiKeyUser(tokenHash: string): Promise<User | null>;
+  /** Null unless the todo is the user's. */
+  addTodoNote(userId: string, todoId: string, body: string, source: NoteSource): Promise<TodoNote | null>;
   listLists(userId: string): Promise<List[]>;
   createList(userId: string, name: string): Promise<List>;
   renameList(userId: string, id: string, name: string): Promise<List | null>;
@@ -151,10 +161,21 @@ async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Tod
     .from(todoAttachments)
     .where(inArray(todoAttachments.todoId, rows.map((r) => r.id)))
     .orderBy(todoAttachments.createdAt);
+  const ids = rows.map((r) => r.id);
+  const notes = await db.select().from(todoNotes).where(inArray(todoNotes.todoId, ids)).orderBy(todoNotes.createdAt);
   return rows.map((row) => ({
     ...toTodo(row),
     attachments: atts.filter((a) => a.todoId === row.id).map(toAttachment),
+    notes: notes.filter((n) => n.todoId === row.id).map(toTodoNote),
   }));
+}
+
+function toTodoNote(row: typeof todoNotes.$inferSelect): TodoNote {
+  return { id: row.id, body: row.body, source: row.source as NoteSource, createdAt: row.createdAt.toISOString() };
+}
+
+function toApiKey(row: typeof apiKeys.$inferSelect): ApiKey {
+  return { id: row.id, name: row.name, prefix: row.prefix, createdAt: row.createdAt.toISOString(), lastUsedAt: row.lastUsedAt?.toISOString() ?? null };
 }
 
 function toAnnotation(row: typeof todoAnnotations.$inferSelect): Annotation {
@@ -163,6 +184,7 @@ function toAnnotation(row: typeof todoAnnotations.$inferSelect): Annotation {
     todoId: row.todoId,
     view: row.view as AnnotationView,
     body: row.body,
+    source: row.source as NoteSource,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -276,7 +298,7 @@ export function createDbStore(): Store {
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
       const target: TodoStatus | undefined = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
-      const set = { dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags };
+      const set = { title: patch.title, dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags };
       if (!target && Object.values(set).every((v) => v === undefined)) {
         const [row] = await db
           .select()
@@ -427,7 +449,7 @@ export function createDbStore(): Store {
         .orderBy(todoAnnotations.createdAt, todoAnnotations.id);
       return rows.map(toAnnotation);
     },
-    async upsertAnnotation(userId, todoId, view, body) {
+    async upsertAnnotation(userId, todoId, view, body, source = "user") {
       const [todo] = await db
         .select({ id: todos.id })
         .from(todos)
@@ -437,10 +459,10 @@ export function createDbStore(): Store {
       try {
         const [row] = await db
           .insert(todoAnnotations)
-          .values({ id: randomUUID(), userId, todoId, view, body })
+          .values({ id: randomUUID(), userId, todoId, view, body, source })
           .onConflictDoUpdate({
             target: [todoAnnotations.userId, todoAnnotations.todoId, todoAnnotations.view],
-            set: { body, updatedAt: sql`now()` },
+            set: { body, source, updatedAt: sql`now()` },
           })
           .returning();
         return toAnnotation(row);
@@ -456,6 +478,51 @@ export function createDbStore(): Store {
         .where(and(eq(todoAnnotations.userId, userId), eq(todoAnnotations.todoId, todoId), eq(todoAnnotations.view, view)))
         .returning({ id: todoAnnotations.id });
       return rows.length > 0;
+    },
+    async createApiKey(userId, name, tokenHash, prefix) {
+      const [row] = await db.insert(apiKeys).values({ id: randomUUID(), userId, name, tokenHash, prefix }).returning();
+      return toApiKey(row);
+    },
+    async listApiKeys(userId) {
+      const rows = await db
+        .select()
+        .from(apiKeys)
+        .where(and(eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt)))
+        .orderBy(desc(apiKeys.createdAt));
+      return rows.map(toApiKey);
+    },
+    async revokeApiKey(userId, id) {
+      const rows = await db
+        .update(apiKeys)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt)))
+        .returning({ id: apiKeys.id });
+      return rows.length > 0;
+    },
+    async findApiKeyUser(tokenHash) {
+      const [key] = await db
+        .update(apiKeys)
+        .set({ lastUsedAt: new Date() })
+        .where(and(eq(apiKeys.tokenHash, tokenHash), isNull(apiKeys.revokedAt)))
+        .returning({ userId: apiKeys.userId });
+      if (!key) return null;
+      const [row] = await db.select().from(users).where(eq(users.id, key.userId)).limit(1);
+      return row ? { id: row.id, email: row.email, displayName: row.displayName } : null;
+    },
+    async addTodoNote(userId, todoId, body, source) {
+      const [todo] = await db
+        .select({ id: todos.id })
+        .from(todos)
+        .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+        .limit(1);
+      if (!todo) return null;
+      try {
+        const [row] = await db.insert(todoNotes).values({ id: randomUUID(), todoId, userId, body, source }).returning();
+        return toTodoNote(row);
+      } catch (err) {
+        if ((err as { code?: string }).code === FOREIGN_KEY_VIOLATION) return null;
+        throw err;
+      }
     },
     async listLists(userId) {
       const rows = await db.select().from(lists).where(eq(lists.userId, userId)).orderBy(desc(lists.createdAt));

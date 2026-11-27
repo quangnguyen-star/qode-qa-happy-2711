@@ -106,10 +106,47 @@ export const todoAnnotations = pgTable(
       .references(() => todos.id, { onDelete: "cascade" }),
     view: text("view").notNull(),
     body: text("body").notNull(),
+    source: text("source").notNull().default("user"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("todo_annotations_user_todo_view_uniq").on(t.userId, t.todoId, t.view), index("todo_annotations_user_view_idx").on(t.userId, t.view)],
+);
+
+/** A personal API key; only the sha256 of the token is stored, `prefix` is its first 8 characters. */
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    prefix: text("prefix").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("api_keys_user_id_idx").on(t.userId)],
+);
+
+/** A note added to a todo by its owner or on their behalf (`source` "claude" for MCP). */
+export const todoNotes = pgTable(
+  "todo_notes",
+  {
+    id: text("id").primaryKey(),
+    todoId: text("todo_id")
+      .notNull()
+      .references(() => todos.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    source: text("source").notNull().default("claude"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("todo_notes_todo_id_idx").on(t.todoId)],
 );
 
 // Zod schemas derived from the tables — keeps DB and validation in lockstep.
