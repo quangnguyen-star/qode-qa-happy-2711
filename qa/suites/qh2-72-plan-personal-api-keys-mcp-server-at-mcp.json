@@ -135,10 +135,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "key row lists the name",
+          "intent": "new key banner is shown",
           "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} ui key"
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "api-key-created"
+            }
           }
         },
         {
@@ -163,7 +166,7 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "key row still listed",
+          "intent": "key row lists the name once the banner is gone",
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} ui key"
