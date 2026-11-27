@@ -93,7 +93,8 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} planned todo\""
+              "name": "Start date for \"QA RUN {{run_id}} planned todo\"",
+              "exact": true
             },
             "value": "2026-11-20"
           }
@@ -106,7 +107,8 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} planned todo\""
+              "name": "Due date for \"QA RUN {{run_id}} planned todo\"",
+              "exact": true
             },
             "value": "2026-12-10"
           }
@@ -333,7 +335,8 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} moving todo\""
+              "name": "Start date for \"QA RUN {{run_id}} moving todo\"",
+              "exact": true
             },
             "value": "2026-11-20"
           }
@@ -346,7 +349,8 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} moving todo\""
+              "name": "Due date for \"QA RUN {{run_id}} moving todo\"",
+              "exact": true
             },
             "value": "2026-12-11"
           }
@@ -424,20 +428,11 @@
         {
           "kind": "action",
           "op": "fill",
-          "intent": "set its start date in the aside",
+          "intent": "set its due date in the aside (the todo then leaves the aside)",
           "target": {
             "by": "label",
-            "name": "Start date for \"QA RUN {{run_id}} undated todo\""
-          },
-          "value": "2026-11-25"
-        },
-        {
-          "kind": "action",
-          "op": "fill",
-          "intent": "set its due date in the aside",
-          "target": {
-            "by": "label",
-            "name": "Due date for \"QA RUN {{run_id}} undated todo\""
+            "name": "Due date for \"QA RUN {{run_id}} undated todo\"",
+            "exact": true
           },
           "value": "2026-12-05"
         },
@@ -467,6 +462,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set its start date on the list row",
+          "target": {
+            "by": "label",
+            "name": "Start date for \"QA RUN {{run_id}} undated todo\"",
+            "exact": true
+          },
+          "value": "2026-11-25"
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the start date is kept",
@@ -474,7 +480,8 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} undated todo\""
+              "name": "Start date for \"QA RUN {{run_id}} undated todo\"",
+              "exact": true
             },
             "value": "2026-11-25"
           }
@@ -487,7 +494,8 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} undated todo\""
+              "name": "Due date for \"QA RUN {{run_id}} undated todo\"",
+              "exact": true
             },
             "value": "2026-12-05"
           }
