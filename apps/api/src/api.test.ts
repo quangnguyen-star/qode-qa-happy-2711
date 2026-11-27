@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Todo } from "@scaffold/shared";
+import type { List, Todo } from "@scaffold/shared";
 import { createApp } from "./app";
 import type { Store, UserRecord } from "./store";
 
@@ -15,6 +15,15 @@ function memoryStore() {
   const users: UserRecord[] = [];
   const sessions = new Map<string, { userId: string; expiresAt: Date }>();
   const todos: StoredTodo[] = [];
+  const lists: { id: string; userId: string; name: string; createdAt: string }[] = [];
+  let shares: { listId: string; userId: string }[] = [];
+  const owns = (userId: string, id: string) => lists.some((l) => l.id === id && l.userId === userId);
+  const asList = (l: (typeof lists)[number]): List => ({
+    id: l.id,
+    name: l.name,
+    createdAt: l.createdAt,
+    shareCount: shares.filter((x) => x.listId === l.id).length,
+  });
   const strip = ({ userId: _userId, ...todo }: StoredTodo): Todo => todo;
   const store: Store = {
     async createUser(email, passwordHash) {
@@ -43,13 +52,14 @@ function memoryStore() {
       u.displayName = displayName;
       return { id: u.id, email: u.email, displayName: u.displayName };
     },
-    async listTodos(userId) {
+    async listTodos(userId, listId) {
       return todos
-        .filter((t) => t.userId === userId)
+        .filter((t) => t.userId === userId && (listId === undefined || t.listId === listId))
         .reverse()
         .map(strip);
     },
-    async createTodo(userId, title, dueDate) {
+    async createTodo(userId, title, dueDate, listId) {
+      if (listId && !owns(userId, listId)) return null;
       const t = {
         id: randomUUID(),
         userId,
@@ -57,6 +67,7 @@ function memoryStore() {
         done: false,
         createdAt: new Date().toISOString(),
         dueDate: dueDate ?? null,
+        listId: listId ?? null,
       };
       todos.push(t);
       return strip(t);
@@ -64,6 +75,8 @@ function memoryStore() {
     async updateTodo(userId, id, patch) {
       const t = todos.find((x) => x.id === id && x.userId === userId);
       if (!t) return null;
+      if (patch.listId && !owns(userId, patch.listId)) return null;
+      if (patch.listId !== undefined) t.listId = patch.listId;
       if (patch.done !== undefined) t.done = patch.done;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       return strip(t);
@@ -73,6 +86,60 @@ function memoryStore() {
       if (i < 0) return false;
       todos.splice(i, 1);
       return true;
+    },
+    async listLists(userId) {
+      return lists.filter((l) => l.userId === userId).map(asList);
+    },
+    async createList(userId, name) {
+      const l = { id: randomUUID(), userId, name, createdAt: new Date().toISOString() };
+      lists.push(l);
+      return asList(l);
+    },
+    async renameList(userId, id, name) {
+      const l = lists.find((x) => x.id === id && x.userId === userId);
+      if (!l) return null;
+      l.name = name;
+      return asList(l);
+    },
+    async deleteList(userId, id) {
+      const i = lists.findIndex((x) => x.id === id && x.userId === userId);
+      if (i < 0) return false;
+      lists.splice(i, 1);
+      shares = shares.filter((x) => x.listId !== id);
+      for (const t of todos) if (t.listId === id) t.listId = null;
+      return true;
+    },
+    async listShares(userId, listId) {
+      if (!owns(userId, listId)) return null;
+      return shares
+        .filter((x) => x.listId === listId)
+        .map((x) => ({ userId: x.userId, email: users.find((u) => u.id === x.userId)?.email ?? "" }));
+    },
+    async addShare(userId, listId, recipientId) {
+      if (!owns(userId, listId)) return false;
+      if (!shares.some((x) => x.listId === listId && x.userId === recipientId)) {
+        shares.push({ listId, userId: recipientId });
+      }
+      return true;
+    },
+    async removeShare(userId, listId, recipientId) {
+      if (!owns(userId, listId)) return false;
+      const before = shares.length;
+      shares = shares.filter((x) => !(x.listId === listId && x.userId === recipientId));
+      return shares.length < before;
+    },
+    async listSharedLists(userId) {
+      return shares
+        .filter((x) => x.userId === userId)
+        .flatMap((x) => {
+          const l = lists.find((y) => y.id === x.listId);
+          const owner = l && users.find((u) => u.id === l.userId);
+          return l && owner ? [{ id: l.id, name: l.name, ownerEmail: owner.email }] : [];
+        });
+    },
+    async listSharedTodos(userId, listId) {
+      if (!shares.some((x) => x.listId === listId && x.userId === userId)) return null;
+      return todos.filter((t) => t.listId === listId).map(strip);
     },
   };
   return { store, users, sessions };
@@ -237,5 +304,114 @@ describe("profile", () => {
     await request(app).patch("/api/auth/profile").set("Cookie", a.cookie).send({ displayName: "Alice", id: b.res.body.id });
     expect((await request(app).get("/api/auth/me").set("Cookie", b.cookie)).body.displayName).toBeNull();
     expect((await request(app).get("/api/auth/me").set("Cookie", a.cookie)).body.displayName).toBe("Alice");
+  });
+});
+
+describe("lists and sharing", () => {
+  async function setup() {
+    const app = createApp(memoryStore().store);
+    const owner = await signup(app, "owner@example.com");
+    const rec = await signup(app, "rec@example.com");
+    const other = await signup(app, "other@example.com");
+    const list = (await request(app).post("/api/lists").set("Cookie", owner.cookie).send({ name: "Groceries" })).body;
+    return { app, owner, rec, other, list };
+  }
+  const share = (app: ReturnType<typeof createApp>, cookie: string, id: string, email: string) =>
+    request(app).post(`/api/lists/${id}/shares`).set("Cookie", cookie).send({ email });
+
+  it("creates a list that appears in GET and requires sign-in", async () => {
+    const { app, owner, list } = await setup();
+    expect(list).toMatchObject({ name: "Groceries", shareCount: 0 });
+    const res = await request(app).get("/api/lists").set("Cookie", owner.cookie);
+    expect(res.body.map((l: List) => l.id)).toEqual([list.id]);
+    expect((await request(app).get("/api/lists")).status).toBe(401);
+    expect((await request(app).post("/api/lists").set("Cookie", owner.cookie).send({ name: " " })).status).toBe(400);
+  });
+
+  it("moves a todo into an own list and filters by listId, but not into another user's list", async () => {
+    const { app, owner, other, list } = await setup();
+    const todo = (await request(app).post("/api/todos").set("Cookie", owner.cookie).send({ title: "milk" })).body;
+    expect(todo.listId).toBeNull();
+    const moved = await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", owner.cookie).send({ listId: list.id });
+    expect(moved.body.listId).toBe(list.id);
+    const filtered = await request(app).get(`/api/todos?listId=${list.id}`).set("Cookie", owner.cookie);
+    expect(filtered.body).toHaveLength(1);
+
+    const theirs = (await request(app).post("/api/lists").set("Cookie", other.cookie).send({ name: "Theirs" })).body;
+    const bad = await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", owner.cookie).send({ listId: theirs.id });
+    expect(bad.status).toBe(404);
+    const after = await request(app).get("/api/todos").set("Cookie", owner.cookie);
+    expect(after.body[0].listId).toBe(list.id);
+  });
+
+  it("gives a recipient read-only access and nothing else", async () => {
+    const { app, owner, rec, list } = await setup();
+    const todo = (
+      await request(app).post("/api/todos").set("Cookie", owner.cookie).send({ title: "milk", listId: list.id })
+    ).body;
+    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(201);
+
+    const shared = await request(app).get("/api/shared-lists").set("Cookie", rec.cookie);
+    expect(shared.body).toEqual([{ id: list.id, name: "Groceries", ownerEmail: "owner@example.com" }]);
+    const todos = await request(app).get(`/api/shared-lists/${list.id}/todos`).set("Cookie", rec.cookie);
+    expect(todos.body.map((t: Todo) => t.id)).toEqual([todo.id]);
+    expect((await request(app).get("/api/todos").set("Cookie", rec.cookie)).body).toEqual([]);
+
+    const c = { Cookie: rec.cookie };
+    expect((await request(app).patch(`/api/todos/${todo.id}`).set(c).send({ done: true })).status).toBe(404);
+    expect((await request(app).delete(`/api/todos/${todo.id}`).set(c)).status).toBe(404);
+    expect((await request(app).patch(`/api/lists/${list.id}`).set(c).send({ name: "x" })).status).toBe(404);
+    expect((await request(app).delete(`/api/lists/${list.id}`).set(c)).status).toBe(404);
+    expect((await request(app).get(`/api/lists/${list.id}/shares`).set(c)).status).toBe(404);
+    expect((await share(app, rec.cookie, list.id, "other@example.com")).status).toBe(404);
+    expect((await request(app).delete(`/api/lists/${list.id}/shares/${rec.res.body.id}`).set(c)).status).toBe(404);
+    const unchanged = await request(app).get("/api/todos").set("Cookie", owner.cookie);
+    expect(unchanged.body[0]).toMatchObject({ done: false });
+  });
+
+  it("returns 404 to a recipient straight after unsharing", async () => {
+    const { app, owner, rec, list } = await setup();
+    await share(app, owner.cookie, list.id, "rec@example.com");
+    const shares = await request(app).get(`/api/lists/${list.id}/shares`).set("Cookie", owner.cookie);
+    expect(shares.body).toEqual([{ userId: rec.res.body.id, email: "rec@example.com" }]);
+    const del = await request(app).delete(`/api/lists/${list.id}/shares/${rec.res.body.id}`).set("Cookie", owner.cookie);
+    expect(del.status).toBe(204);
+    expect((await request(app).get(`/api/shared-lists/${list.id}/todos`).set("Cookie", rec.cookie)).status).toBe(404);
+    expect((await request(app).get("/api/shared-lists").set("Cookie", rec.cookie)).body).toEqual([]);
+  });
+
+  it("hides the list from a third user entirely", async () => {
+    const { app, owner, other, list } = await setup();
+    await share(app, owner.cookie, list.id, "rec@example.com");
+    const c = { Cookie: other.cookie };
+    expect((await request(app).get(`/api/shared-lists/${list.id}/todos`).set(c)).status).toBe(404);
+    expect((await request(app).get(`/api/lists/${list.id}/shares`).set(c)).status).toBe(404);
+    expect((await request(app).patch(`/api/lists/${list.id}`).set(c).send({ name: "x" })).status).toBe(404);
+    expect((await request(app).delete(`/api/lists/${list.id}`).set(c)).status).toBe(404);
+    expect((await share(app, other.cookie, list.id, "rec@example.com")).status).toBe(404);
+    expect((await request(app).get("/api/lists").set(c)).body).toEqual([]);
+  });
+
+  it("handles unknown email, self and duplicate shares", async () => {
+    const { app, owner, list } = await setup();
+    const unknown = await share(app, owner.cookie, list.id, "nobody@example.com");
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({ error: "No registered user with that email" });
+    expect((await share(app, owner.cookie, list.id, "owner@example.com")).status).toBe(400);
+    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(201);
+    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(200);
+    const lists = await request(app).get("/api/lists").set("Cookie", owner.cookie);
+    expect(lists.body[0].shareCount).toBe(1);
+  });
+
+  it("deleting a list keeps its todos with listId null and drops its shares", async () => {
+    const { app, owner, rec, list } = await setup();
+    await request(app).post("/api/todos").set("Cookie", owner.cookie).send({ title: "milk", listId: list.id });
+    await share(app, owner.cookie, list.id, "rec@example.com");
+    expect((await request(app).delete(`/api/lists/${list.id}`).set("Cookie", owner.cookie)).status).toBe(204);
+    const todos = await request(app).get("/api/todos").set("Cookie", owner.cookie);
+    expect(todos.body).toHaveLength(1);
+    expect(todos.body[0].listId).toBeNull();
+    expect((await request(app).get("/api/shared-lists").set("Cookie", rec.cookie)).body).toEqual([]);
   });
 });

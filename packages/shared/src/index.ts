@@ -33,16 +33,45 @@ export const TodoSchema = z.object({
   done: z.boolean(),
   createdAt: z.string(),
   dueDate: DueDate.nullable(),
+  listId: z.string().nullable(),
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
 export const CreateTodoSchema = z.object({
   title: z.string().trim().min(1).max(200),
   dueDate: DueDate.nullable().optional(),
+  listId: z.string().nullable().optional(),
 });
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
 export const UpdateTodoSchema = z
-  .object({ done: z.boolean().optional(), dueDate: DueDate.nullable().optional() })
-  .refine((v) => v.done !== undefined || v.dueDate !== undefined, "Provide done and/or dueDate");
+  .object({
+    done: z.boolean().optional(),
+    dueDate: DueDate.nullable().optional(),
+    listId: z.string().nullable().optional(),
+  })
+  .refine(
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined,
+    "Provide done, dueDate and/or listId",
+  );
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
+
+export const ListSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+  shareCount: z.number().int(),
+});
+export type List = z.infer<typeof ListSchema>;
+
+export const SharedListSchema = z.object({ id: z.string(), name: z.string(), ownerEmail: z.string() });
+export type SharedList = z.infer<typeof SharedListSchema>;
+
+export const CreateListSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export type CreateList = z.infer<typeof CreateListSchema>;
+
+export const ShareListSchema = z.object({ email: z.string().trim().toLowerCase().email() });
+export type ShareList = z.infer<typeof ShareListSchema>;
+
+export const ListShareSchema = z.object({ userId: z.string(), email: z.string() });
+export type ListShare = z.infer<typeof ListShareSchema>;
