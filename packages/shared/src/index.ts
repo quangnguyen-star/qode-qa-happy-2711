@@ -29,6 +29,12 @@ export const DueDate = z
 
 export const NoteSchema = z.string().max(2000);
 
+export const TagSchema = z.string().trim().toLowerCase().min(1).max(30);
+export const TagsSchema = z
+  .array(TagSchema)
+  .max(10)
+  .transform((tags) => [...new Set(tags)]);
+
 export const AttachmentSchema = z.object({
   id: z.string(),
   contentType: z.enum(["image/png", "image/jpeg"]),
@@ -45,6 +51,7 @@ export const TodoSchema = z.object({
   dueDate: DueDate.nullable(),
   listId: z.string().nullable(),
   note: NoteSchema.nullable(),
+  tags: z.array(z.string()).default([]),
   attachments: z.array(AttachmentSchema).optional(),
 });
 export type Todo = z.infer<typeof TodoSchema>;
@@ -54,6 +61,7 @@ export const CreateTodoSchema = z.object({
   dueDate: DueDate.nullable().optional(),
   listId: z.string().nullable().optional(),
   note: NoteSchema.nullable().optional(),
+  tags: TagsSchema.optional(),
 });
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
@@ -63,10 +71,11 @@ export const UpdateTodoSchema = z
     dueDate: DueDate.nullable().optional(),
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
+    tags: TagsSchema.optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined || v.note !== undefined,
-    "Provide done, dueDate, listId and/or note",
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined,
+    "Provide done, dueDate, listId, note and/or tags",
   );
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
 

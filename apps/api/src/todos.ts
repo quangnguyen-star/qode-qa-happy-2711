@@ -1,5 +1,5 @@
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import { CreateTodoSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
+import { CreateTodoSchema, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
 import { requireUser } from "./auth";
 import type { Store } from "./store";
 
@@ -40,6 +40,44 @@ function imageBody(req: Request, res: Response, next: NextFunction) {
   });
 }
 
+const MAX_QUERY_LENGTH = 200;
+
+/** Parses listId/tags/q from the query string; a string error means a 400 with that message. */
+function parseTodoFilter(query: Request["query"]): { listId?: string; tags?: string[]; q?: string } | string {
+  const { listId, tags, q } = query;
+  if (Object.keys(query).some((k) => /^(listId|tags|q)(\[|\.)/.test(k))) {
+    return "listId, tags and q must each be given at most once as plain text";
+  }
+  for (const v of [listId, tags, q]) {
+    if (v !== undefined && typeof v !== "string") return "listId, tags and q must each be given at most once as plain text";
+  }
+  if (typeof listId === "string" && listId.length > MAX_QUERY_LENGTH) return "listId is too long";
+  if (typeof q === "string" && q.length > MAX_QUERY_LENGTH) return "q must be at most 200 characters";
+  if (typeof tags === "string" && tags.length > MAX_QUERY_LENGTH) return "tags is too long";
+  let parsedTags: string[] | undefined;
+  if (typeof tags === "string" && tags.trim() !== "") {
+    const raw = tags.split(",").filter((t) => t.trim() !== "");
+    const parsed = TagsSchema.safeParse(raw);
+    if (!parsed.success) return "tags must be at most 10 comma-separated tags of 1 to 30 characters";
+    parsedTags = parsed.data;
+  }
+  const trimmedQ = typeof q === "string" ? q.trim() : "";
+  return {
+    listId: typeof listId === "string" && listId ? listId : undefined,
+    tags: parsedTags,
+    q: trimmedQ || undefined,
+  };
+}
+
+export function tagsRouter(store: Store): Router {
+  const router = Router();
+  router.use(requireUser(store));
+  router.get("/", async (_req, res) => {
+    res.json(await store.listTags((res.locals.user as User).id));
+  });
+  return router;
+}
+
 export function todosRouter(store: Store): Router {
   const router = Router();
   router.use(requireUser(store));
@@ -47,14 +85,18 @@ export function todosRouter(store: Store): Router {
   const userId = (locals: Record<string, unknown>) => (locals.user as User).id;
 
   router.get("/", async (req, res) => {
-    const listId = typeof req.query.listId === "string" && req.query.listId ? req.query.listId : undefined;
-    res.json(await store.listTodos(userId(res.locals), listId));
+    const filter = parseTodoFilter(req.query);
+    if (typeof filter === "string") {
+      res.status(400).json({ error: filter });
+      return;
+    }
+    res.json(await store.listTodos(userId(res.locals), filter));
   });
 
   router.post("/", async (req, res) => {
     const parsed = CreateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Title must be between 1 and 200 characters and note at most 2000 characters" });
+      res.status(400).json({ error: "Title must be between 1 and 200 characters and note at most 2000 characters, and tags at most 10 of 1 to 30 characters each" });
       return;
     }
     const todo = await store.createTodo(
@@ -63,6 +105,7 @@ export function todosRouter(store: Store): Router {
       parsed.data.dueDate,
       parsed.data.listId,
       normalizeNote(parsed.data.note),
+      parsed.data.tags,
     );
     if (!todo) {
       res.status(404).json({ error: "List not found" });
@@ -74,7 +117,7 @@ export function todosRouter(store: Store): Router {
   router.patch("/:id", async (req, res) => {
     const parsed = UpdateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Provide done (boolean), dueDate (YYYY-MM-DD or null) listId (string or null) and/or note (string up to 2000 characters or null)" });
+      res.status(400).json({ error: "Provide done (boolean), dueDate (YYYY-MM-DD or null) listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
@@ -82,6 +125,7 @@ export function todosRouter(store: Store): Router {
       dueDate: parsed.data.dueDate,
       listId: parsed.data.listId,
       note: normalizeNote(parsed.data.note),
+      tags: parsed.data.tags,
     });
     if (!todo) {
       res.status(404).json({ error: "Todo or list not found" });

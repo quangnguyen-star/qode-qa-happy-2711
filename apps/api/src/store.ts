@@ -1,9 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, arrayContains, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db, listShares, lists, sessions, todoAttachments, todos, users } from "@scaffold/db";
 import type { Attachment, List, ListShare, SharedList, Todo, User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
+
+export interface TodoFilter {
+  listId?: string;
+  tags?: string[];
+  q?: string;
+}
+
+/** Escapes LIKE wildcards and the escape character so `q` matches literally. */
+export const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
 
 export type AddAttachmentResult = Attachment | "not_found" | "limit";
 
@@ -19,7 +28,10 @@ export interface Store {
   findSessionUser(tokenHash: string): Promise<{ user: User; expiresAt: Date } | null>;
   deleteSession(tokenHash: string): Promise<void>;
   updateDisplayName(userId: string, displayName: string): Promise<User>;
-  listTodos(userId: string, listId?: string): Promise<Todo[]>;
+  /** Filters AND together: `tags` are all required (normalised), `q` is a literal case-insensitive title substring. */
+  listTodos(userId: string, opts?: TodoFilter): Promise<Todo[]>;
+  /** The user's distinct tags, sorted. */
+  listTags(userId: string): Promise<string[]>;
   /** Null when `listId` is not one of the user's own lists. */
   createTodo(
     userId: string,
@@ -27,12 +39,13 @@ export interface Store {
     dueDate?: string | null,
     listId?: string | null,
     note?: string | null,
+    tags?: string[],
   ): Promise<Todo | null>;
   /** Null when the todo, or a target `listId`, is not the user's. */
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null },
+    patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null; tags?: string[] },
   ): Promise<Todo | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
   /** "not_found" unless the todo is the user's; "limit" when it already has MAX_ATTACHMENTS (checked atomically). */
@@ -73,6 +86,7 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     dueDate: row.dueDate ?? null,
     listId: row.listId ?? null,
     note: row.note ?? null,
+    tags: row.tags ?? [],
   };
 }
 
@@ -159,24 +173,34 @@ export function createDbStore(): Store {
       const [row] = await db.update(users).set({ displayName }).where(eq(users.id, userId)).returning();
       return { id: row.id, email: row.email, displayName: row.displayName };
     },
-    async listTodos(userId, listId) {
-      const where = listId
-        ? and(eq(todos.userId, userId), eq(todos.listId, listId))
-        : eq(todos.userId, userId);
+    async listTodos(userId, opts = {}) {
+      const where = and(
+        eq(todos.userId, userId),
+        opts.listId ? eq(todos.listId, opts.listId) : undefined,
+        opts.tags?.length ? arrayContains(todos.tags, opts.tags) : undefined,
+        opts.q ? ilike(todos.title, `%${escapeLike(opts.q)}%`) : undefined,
+      );
       const rows = await db.select().from(todos).where(where).orderBy(desc(todos.createdAt));
       return withAttachments(rows);
     },
-    async createTodo(userId, title, dueDate, listId, note) {
+    async listTags(userId) {
+      const rows = await db
+        .selectDistinct({ tag: sql<string>`unnest(${todos.tags})` })
+        .from(todos)
+        .where(eq(todos.userId, userId));
+      return rows.map((r) => r.tag).sort();
+    },
+    async createTodo(userId, title, dueDate, listId, note, tags) {
       if (listId && !(await ownsList(userId, listId))) return null;
       const [row] = await db
         .insert(todos)
-        .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null, listId: listId ?? null, note: note ?? null })
+        .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null, listId: listId ?? null, note: note ?? null, tags: tags ?? [] })
         .returning();
       return { ...toTodo(row), attachments: [] };
     },
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
-      const set = { done: patch.done, dueDate: patch.dueDate, listId: patch.listId, note: patch.note };
+      const set = { done: patch.done, dueDate: patch.dueDate, listId: patch.listId, note: patch.note, tags: patch.tags };
       if (Object.values(set).every((v) => v === undefined)) {
         const [row] = await db
           .select()
@@ -297,7 +321,7 @@ export function createDbStore(): Store {
         .limit(1);
       if (!share) return null;
       const rows = await db.select().from(todos).where(eq(todos.listId, listId)).orderBy(desc(todos.createdAt));
-      return rows.map(toTodo);
+      return rows.map((row) => ({ ...toTodo(row), tags: [] }));
     },
   };
 }

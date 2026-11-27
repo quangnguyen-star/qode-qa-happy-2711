@@ -57,13 +57,23 @@ function memoryStore() {
       u.displayName = displayName;
       return { id: u.id, email: u.email, displayName: u.displayName };
     },
-    async listTodos(userId, listId) {
+    async listTodos(userId, opts = {}) {
+      const q = opts.q?.toLowerCase();
       return todos
-        .filter((t) => t.userId === userId && (listId === undefined || t.listId === listId))
+        .filter(
+          (t) =>
+            t.userId === userId &&
+            (opts.listId === undefined || t.listId === opts.listId) &&
+            (opts.tags ?? []).every((tag) => t.tags.includes(tag)) &&
+            (q === undefined || t.title.toLowerCase().includes(q)),
+        )
         .reverse()
         .map(withAtts);
     },
-    async createTodo(userId, title, dueDate, listId, note) {
+    async listTags(userId) {
+      return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
+    },
+    async createTodo(userId, title, dueDate, listId, note, tags) {
       if (listId && !owns(userId, listId)) return null;
       const t = {
         id: randomUUID(),
@@ -74,6 +84,7 @@ function memoryStore() {
         dueDate: dueDate ?? null,
         listId: listId ?? null,
         note: note ?? null,
+        tags: tags ?? [],
       };
       todos.push(t);
       return withAtts(t);
@@ -86,6 +97,7 @@ function memoryStore() {
       if (patch.done !== undefined) t.done = patch.done;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.note !== undefined) t.note = patch.note;
+      if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
     },
     async deleteTodo(userId, id) {
@@ -164,7 +176,7 @@ function memoryStore() {
     },
     async listSharedTodos(userId, listId) {
       if (!shares.some((x) => x.listId === listId && x.userId === userId)) return null;
-      return todos.filter((t) => t.listId === listId).map(strip);
+      return todos.filter((t) => t.listId === listId).map((t) => ({ ...strip(t), tags: [] }));
     },
   };
   return { store, users, sessions, atts };
@@ -577,5 +589,92 @@ describe("todo attachments", () => {
     expect(atts).toHaveLength(1);
     await request(app).delete(`/api/todos/${todo.id}`).set("Cookie", owner.cookie);
     expect(atts).toHaveLength(0);
+  });
+});
+
+describe("tags and search", () => {
+  const setup = async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "tags@example.com");
+    const make = async (body: object, c = cookie) => (await request(app).post("/api/todos").set("Cookie", c).send(body)).body as Todo;
+    const titles = async (qs: string, c = cookie) =>
+      ((await request(app).get(`/api/todos${qs}`).set("Cookie", c)).body as Todo[]).map((t) => t.title);
+    return { app, cookie, make, titles };
+  };
+
+  it("creates, patches, normalises and dedupes tags", async () => {
+    const { app, cookie, make } = await setup();
+    const plain = await make({ title: "plain" });
+    expect(plain.tags).toEqual([]);
+    const t = await make({ title: "a", tags: [" Home ", "HOME", "urgent"] });
+    expect(t.tags).toEqual(["home", "urgent"]);
+    const patched = await request(app).patch(`/api/todos/${t.id}`).set("Cookie", cookie).send({ tags: ["Work"] });
+    expect(patched.status).toBe(200);
+    expect(patched.body.tags).toEqual(["work"]);
+    const cleared = await request(app).patch(`/api/todos/${t.id}`).set("Cookie", cookie).send({ tags: [] });
+    expect(cleared.body.tags).toEqual([]);
+  });
+
+  it("rejects bad tag input with JSON 400s", async () => {
+    const { app, cookie, make } = await setup();
+    const t = await make({ title: "a" });
+    const tooMany = Array.from({ length: 11 }, (_, i) => `t${i}`);
+    for (const tags of [["x".repeat(31)], tooMany, [""], ["  "], "home", [1]]) {
+      const post = await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "b", tags });
+      expect(post.status).toBe(400);
+      expect(post.body.error).toEqual(expect.any(String));
+      const patch = await request(app).patch(`/api/todos/${t.id}`).set("Cookie", cookie).send({ tags });
+      expect(patch.status).toBe(400);
+    }
+    for (const qs of [`?tags=${"x".repeat(31)}`, `?tags=${tooMany.join(",")}`, `?q=${"x".repeat(201)}`, "?q=a&q=b", "?tags[]=a", "?listId=a&listId=b"]) {
+      const res = await request(app).get(`/api/todos${qs}`).set("Cookie", cookie);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toEqual(expect.any(String));
+    }
+  });
+
+  it("filters by one tag, all tags, q and combinations; empty params mean no filter", async () => {
+    const { cookie, make, titles } = await setup();
+    await make({ title: "Buy milk", tags: ["home", "urgent"] });
+    await make({ title: "Call mum", tags: ["home"] });
+    await make({ title: "Milkshake", tags: ["work"] });
+    expect(await titles("?tags=home")).toEqual(["Call mum", "Buy milk"]);
+    expect(await titles("?tags=Home,URGENT")).toEqual(["Buy milk"]);
+    expect(await titles("?tags=home,work")).toEqual([]);
+    expect(await titles("?q=MILK")).toEqual(["Milkshake", "Buy milk"]);
+    expect(await titles("?q=milk&tags=home")).toEqual(["Buy milk"]);
+    expect(await titles("?q=%20milk%20&tags=")).toEqual(["Milkshake", "Buy milk"]);
+    expect(await titles("?q=&tags=")).toHaveLength(3);
+    expect(cookie).toBeTruthy();
+  });
+
+  it("keeps tags off shared-list views while the owner still sees them", async () => {
+    const { app, cookie, make } = await setup();
+    const rec = await signup(app, "rec-tags@example.com");
+    const list = (await request(app).post("/api/lists").set("Cookie", cookie).send({ name: "Shared" })).body as List;
+    const todo = await make({ title: "tagged", listId: list.id, tags: ["private"] });
+    const share = await request(app).post(`/api/lists/${list.id}/shares`).set("Cookie", cookie).send({ email: "rec-tags@example.com" });
+    expect(share.status).toBeLessThan(300);
+    const shared = await request(app).get(`/api/shared-lists/${list.id}/todos`).set("Cookie", rec.cookie);
+    expect(shared.status).toBe(200);
+    expect(shared.body.map((t: Todo) => t.id)).toEqual([todo.id]);
+    for (const t of shared.body as Todo[]) expect(t.tags).toEqual([]);
+    expect(JSON.stringify(shared.body)).not.toContain("private");
+    const own = await request(app).get("/api/todos").set("Cookie", cookie);
+    expect(own.body.find((t: Todo) => t.id === todo.id).tags).toEqual(["private"]);
+  });
+
+  it("lists the caller's distinct sorted tags and never leaks another user's todos", async () => {
+    const { app, cookie, make, titles } = await setup();
+    const other = await signup(app, "other@example.com");
+    await make({ title: "mine", tags: ["b", "a"] });
+    await make({ title: "mine too", tags: ["a"] });
+    await make({ title: "theirs", tags: ["a", "secret"] }, other.cookie);
+    expect((await request(app).get("/api/tags").set("Cookie", cookie)).body).toEqual(["a", "b"]);
+    expect((await request(app).get("/api/tags").set("Cookie", other.cookie)).body).toEqual(["a", "secret"]);
+    expect(await titles("?tags=secret")).toEqual([]);
+    expect(await titles("?q=theirs")).toEqual([]);
+    expect(await titles("?tags=a")).toEqual(["mine too", "mine"]);
+    expect((await request(app).get("/api/tags")).status).toBe(401);
   });
 });

@@ -9,7 +9,7 @@ import pinoHttp from "pino-http";
 import { authRouter } from "./auth";
 import { listsRouter, sharedListsRouter } from "./lists";
 import { createDbStore, type Store } from "./store";
-import { todosRouter } from "./todos";
+import { tagsRouter, todosRouter } from "./todos";
 
 export function createApp(store: Store = createDbStore()) {
   const app = express();
@@ -47,6 +47,7 @@ export function createApp(store: Store = createDbStore()) {
     authRouter(store),
   );
   app.use("/api/todos", todosRouter(store));
+  app.use("/api/tags", tagsRouter(store));
   app.use("/api/lists", listsRouter(store));
   app.use("/api/shared-lists", sharedListsRouter(store));
   app.use("/api", (_req, res) => {

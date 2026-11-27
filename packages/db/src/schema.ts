@@ -1,4 +1,5 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
 import { boolean, customType, date, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -63,9 +64,10 @@ export const todos = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     dueDate: date("due_date"),
     note: text("note"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     listId: text("list_id").references(() => lists.id, { onDelete: "set null" }),
   },
-  (t) => [index("todos_user_id_idx").on(t.userId), index("todos_list_id_idx").on(t.listId)],
+  (t) => [index("todos_user_id_idx").on(t.userId), index("todos_list_id_idx").on(t.listId), index("todos_tags_idx").using("gin", t.tags)],
 );
 
 export const todoAttachments = pgTable(
