@@ -335,7 +335,7 @@ export function createDbStore(): Store {
           and(
             eq(todos.userId, userId),
             eq(todos.done, true),
-            sql`${todos.completedAt} >= (${today}::date - ${STATS_DAYS - 1}) at time zone 'UTC'`,
+            sql`${todos.completedAt} >= (${today}::date - ${STATS_DAYS - 1}::int) at time zone 'UTC'`,
           ),
         )
         .groupBy(sql`1`);
