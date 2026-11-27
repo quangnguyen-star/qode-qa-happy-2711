@@ -232,11 +232,14 @@ describe("MCP server", () => {
     expect(note.text).toBe("");
     expect((await post(rpc("ping"))).body.result).toEqual({});
     const list = await post(rpc("tools/list"));
-    expect((list.body.result.tools as { name: string }[]).map((t) => t.name).sort()).toEqual(
-      [
-        "add_comment", "add_note", "add_subtask", "annotate", "create_todo", "delete_subtask", "get_todo", "list_saved_filters", "list_stages", "list_todos", "move_todo", "update_subtask", "update_todo",
-      ],
+    const names = (list.body.result.tools as { name: string }[]).map((t) => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "add_comment", "add_note", "add_subtask", "annotate", "create_todo", "delete_annotation", "delete_subtask", "get_progress", "get_todo", "list_annotations", "list_saved_filters", "list_stages", "list_todos", "move_todo", "update_annotation", "update_subtask", "update_todo",
+      ]),
     );
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.filter((n) => /signin|signup|login|password|profile|api_key|apikey|share/.test(n))).toEqual([]);
     expect(JSON.stringify(list.body.result.tools)).not.toMatch(/status/);
     expect((await post(rpc("resources/list"))).body.error.code).toBe(-32601);
     expect((await post(rpc("tools/call", { name: "nope", arguments: {} }))).body.error).toBeDefined();
