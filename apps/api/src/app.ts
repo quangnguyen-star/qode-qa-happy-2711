@@ -6,6 +6,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import { annotationsRouter } from "./annotations";
 import { authRouter } from "./auth";
 import { listsRouter, sharedListsRouter } from "./lists";
 import { createDbStore, type Store } from "./store";
@@ -47,6 +48,7 @@ export function createApp(store: Store = createDbStore()) {
     authRouter(store),
   );
   app.use("/api/todos", todosRouter(store));
+  app.use("/api/annotations", annotationsRouter(store));
   app.use("/api/tags", tagsRouter(store));
   app.use("/api/lists", listsRouter(store));
   app.use("/api/shared-lists", sharedListsRouter(store));

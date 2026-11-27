@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Attachment, List, Todo, TodoStats } from "@scaffold/shared";
+import type { Annotation, Attachment, List, Todo, TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import type { Store, UserRecord } from "./store";
 
@@ -16,6 +16,10 @@ function memoryStore() {
   const sessions = new Map<string, { userId: string; expiresAt: Date }>();
   const todos: StoredTodo[] = [];
   const lists: { id: string; userId: string; name: string; createdAt: string }[] = [];
+  const annotations: Annotation[] = [];
+  const annotationOwners = new Map<string, string>();
+  const findAnnotation = (userId: string, todoId: string, view: string) =>
+    annotations.findIndex((a) => annotationOwners.get(a.id) === userId && a.todoId === todoId && a.view === view);
   let shares: { listId: string; userId: string }[] = [];
   const owns = (userId: string, id: string) => lists.some((l) => l.id === id && l.userId === userId);
   const asList = (l: (typeof lists)[number]): List => ({
@@ -134,6 +138,7 @@ function memoryStore() {
       if (i < 0) return false;
       todos.splice(i, 1);
       for (let j = atts.length - 1; j >= 0; j--) if (atts[j].todoId === id) atts.splice(j, 1);
+      for (let j = annotations.length - 1; j >= 0; j--) if (annotations[j].todoId === id) annotations.splice(j, 1);
       return true;
     },
     async getTodoStats(userId) {
@@ -170,6 +175,29 @@ function memoryStore() {
       const i = atts.findIndex((x) => x.meta.id === attId && x.todoId === todoId && x.userId === userId);
       if (i < 0) return false;
       atts.splice(i, 1);
+      return true;
+    },
+    async listAnnotations(userId, view) {
+      return annotations.filter((a) => annotationOwners.get(a.id) === userId && a.view === view);
+    },
+    async upsertAnnotation(userId, todoId, view, body) {
+      if (!todos.some((x) => x.id === todoId && x.userId === userId)) return null;
+      const now = new Date().toISOString();
+      const existing = annotations[findAnnotation(userId, todoId, view)];
+      if (existing) {
+        existing.body = body;
+        existing.updatedAt = now;
+        return existing;
+      }
+      const created: Annotation = { id: randomUUID(), todoId, view, body, createdAt: now, updatedAt: now };
+      annotations.push(created);
+      annotationOwners.set(created.id, userId);
+      return created;
+    },
+    async deleteAnnotation(userId, todoId, view) {
+      const i = findAnnotation(userId, todoId, view);
+      if (i < 0) return false;
+      annotations.splice(i, 1);
       return true;
     },
     async listLists(userId) {
@@ -793,5 +821,73 @@ describe("todo stats", () => {
     expect((await stats(app, cookie)).completedPerDay[13].count).toBe(0);
     await request(app).put("/api/todos/board").set("Cookie", cookie).send({ status: "done", orderedIds: [id] });
     expect((await stats(app, cookie)).completedPerDay[13].count).toBe(1);
+  });
+});
+
+describe("annotations", () => {
+  const put = (app: ReturnType<typeof createApp>, cookie: string, todoId: string, view: string, body: unknown) =>
+    request(app).put(`/api/annotations/${todoId}/${view}`).set("Cookie", cookie).send({ body });
+  const setup = async () => {
+    const app = createApp(memoryStore().store);
+    const a = await signup(app, "a@example.com");
+    const b = await signup(app, "b@example.com", otherPassword);
+    const todo = (await request(app).post("/api/todos").set("Cookie", a.cookie).send({ title: "t" })).body as Todo;
+    return { app, a, b, todo };
+  };
+
+  it("requires a session", async () => {
+    const app = createApp(memoryStore().store);
+    expect((await request(app).get("/api/annotations?view=list")).status).toBe(401);
+    expect((await request(app).put("/api/annotations/x/list").send({ body: "n" })).status).toBe(401);
+    expect((await request(app).delete("/api/annotations/x/list")).status).toBe(401);
+  });
+
+  it("saves an annotation that only its owner sees", async () => {
+    const { app, a, b, todo } = await setup();
+    const saved = await put(app, a.cookie, todo.id, "board", "  remember this  ");
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ todoId: todo.id, view: "board", body: "remember this" });
+    const mine = await request(app).get("/api/annotations?view=board").set("Cookie", a.cookie);
+    expect(mine.body).toEqual([saved.body]);
+    expect((await request(app).get("/api/annotations?view=list").set("Cookie", a.cookie)).body).toEqual([]);
+    expect((await request(app).get("/api/annotations?view=board").set("Cookie", b.cookie)).body).toEqual([]);
+  });
+
+  it("404s for another user's todo and for a missing annotation", async () => {
+    const { app, a, b, todo } = await setup();
+    await put(app, a.cookie, todo.id, "list", "mine");
+    expect((await put(app, b.cookie, todo.id, "list", "x")).status).toBe(404);
+    expect((await request(app).delete(`/api/annotations/${todo.id}/list`).set("Cookie", b.cookie)).status).toBe(404);
+    expect((await request(app).delete(`/api/annotations/${todo.id}/board`).set("Cookie", a.cookie)).status).toBe(404);
+    expect((await request(app).delete(`/api/annotations/${todo.id}/list`).set("Cookie", a.cookie)).status).toBe(204);
+  });
+
+  it("updates in place on a second PUT", async () => {
+    const { app, a, todo } = await setup();
+    const first = await put(app, a.cookie, todo.id, "list", "one");
+    await new Promise((r) => setTimeout(r, 5));
+    const second = await put(app, a.cookie, todo.id, "list", "two");
+    expect(second.body.id).toBe(first.body.id);
+    expect(second.body.body).toBe("two");
+    expect(second.body.updatedAt > first.body.updatedAt).toBe(true);
+    expect((await request(app).get("/api/annotations?view=list").set("Cookie", a.cookie)).body).toHaveLength(1);
+  });
+
+  it("rejects bad bodies and views", async () => {
+    const { app, a, todo } = await setup();
+    for (const body of ["x".repeat(501), "   ", "", 5, undefined]) {
+      expect((await put(app, a.cookie, todo.id, "list", body)).status).toBe(400);
+    }
+    expect((await put(app, a.cookie, todo.id, "nope", "ok")).status).toBe(400);
+    expect((await request(app).get("/api/annotations?view=nope").set("Cookie", a.cookie)).status).toBe(400);
+    expect((await request(app).get("/api/annotations").set("Cookie", a.cookie)).status).toBe(400);
+    expect((await put(app, a.cookie, todo.id, "list", "x".repeat(500))).status).toBe(200);
+  });
+
+  it("removes annotations when the todo is deleted", async () => {
+    const { app, a, todo } = await setup();
+    await put(app, a.cookie, todo.id, "list", "gone soon");
+    await request(app).delete(`/api/todos/${todo.id}`).set("Cookie", a.cookie);
+    expect((await request(app).get("/api/annotations?view=list").set("Cookie", a.cookie)).body).toEqual([]);
   });
 });

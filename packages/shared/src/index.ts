@@ -132,3 +132,18 @@ export type ShareList = z.infer<typeof ShareListSchema>;
 
 export const ListShareSchema = z.object({ userId: z.string(), email: z.string() });
 export type ListShare = z.infer<typeof ListShareSchema>;
+
+export const AnnotationViewSchema = z.enum(["list", "board", "timeline", "progress"]);
+export type AnnotationView = z.infer<typeof AnnotationViewSchema>;
+
+export const AnnotationSchema = z.object({
+  id: z.string(),
+  todoId: z.string(),
+  view: AnnotationViewSchema,
+  body: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Annotation = z.infer<typeof AnnotationSchema>;
+
+export const AnnotationBodySchema = z.string().trim().min(1).max(500);

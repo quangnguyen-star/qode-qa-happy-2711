@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, arrayContains, count, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
-import { db, listShares, lists, sessions, todoAttachments, todos, users } from "@scaffold/db";
-import type { Attachment, List, ListShare, SharedList, Todo, TodoStats, TodoStatus, User } from "@scaffold/shared";
+import { db, listShares, lists, sessions, todoAnnotations, todoAttachments, todos, users } from "@scaffold/db";
+import type { Annotation, AnnotationView, Attachment, List, ListShare, SharedList, Todo, TodoStats, TodoStatus, User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -68,6 +68,11 @@ export interface Store {
     attId: string,
   ): Promise<{ contentType: Attachment["contentType"]; data: Buffer } | null>;
   removeAttachment(userId: string, todoId: string, attId: string): Promise<boolean>;
+  /** The user's own annotations for one view. */
+  listAnnotations(userId: string, view: AnnotationView): Promise<Annotation[]>;
+  /** Creates or updates the single annotation for (user, todo, view). Null unless the todo is the user's. */
+  upsertAnnotation(userId: string, todoId: string, view: AnnotationView, body: string): Promise<Annotation | null>;
+  deleteAnnotation(userId: string, todoId: string, view: AnnotationView): Promise<boolean>;
   listLists(userId: string): Promise<List[]>;
   createList(userId: string, name: string): Promise<List>;
   renameList(userId: string, id: string, name: string): Promise<List | null>;
@@ -145,6 +150,17 @@ async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Tod
   }));
 }
 
+function toAnnotation(row: typeof todoAnnotations.$inferSelect): Annotation {
+  return {
+    id: row.id,
+    todoId: row.todoId,
+    view: row.view as AnnotationView,
+    body: row.body,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 function toList(row: typeof lists.$inferSelect, shareCount: number): List {
   return { id: row.id, name: row.name, createdAt: (row.createdAt ?? new Date()).toISOString(), shareCount };
 }
@@ -175,6 +191,7 @@ async function nextPosition(tx: Db, userId: string, status: TodoStatus, excludeI
 }
 
 const UNIQUE_VIOLATION = "23505";
+const FOREIGN_KEY_VIOLATION = "23503";
 
 export function createDbStore(): Store {
   return {
@@ -387,6 +404,44 @@ export function createDbStore(): Store {
         .delete(todoAttachments)
         .where(and(eq(todoAttachments.id, attId), eq(todoAttachments.todoId, todoId), eq(todoAttachments.userId, userId)))
         .returning({ id: todoAttachments.id });
+      return rows.length > 0;
+    },
+    async listAnnotations(userId, view) {
+      const rows = await db
+        .select()
+        .from(todoAnnotations)
+        .where(and(eq(todoAnnotations.userId, userId), eq(todoAnnotations.view, view)))
+        .orderBy(todoAnnotations.createdAt, todoAnnotations.id);
+      return rows.map(toAnnotation);
+    },
+    async upsertAnnotation(userId, todoId, view, body) {
+      const [todo] = await db
+        .select({ id: todos.id })
+        .from(todos)
+        .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+        .limit(1);
+      if (!todo) return null;
+      try {
+        const [row] = await db
+          .insert(todoAnnotations)
+          .values({ id: randomUUID(), userId, todoId, view, body })
+          .onConflictDoUpdate({
+            target: [todoAnnotations.userId, todoAnnotations.todoId, todoAnnotations.view],
+            set: { body, updatedAt: sql`now()` },
+          })
+          .returning();
+        return toAnnotation(row);
+      } catch (err) {
+        // The todo was deleted between the ownership check and the insert.
+        if ((err as { code?: string }).code === FOREIGN_KEY_VIOLATION) return null;
+        throw err;
+      }
+    },
+    async deleteAnnotation(userId, todoId, view) {
+      const rows = await db
+        .delete(todoAnnotations)
+        .where(and(eq(todoAnnotations.userId, userId), eq(todoAnnotations.todoId, todoId), eq(todoAnnotations.view, view)))
+        .returning({ id: todoAnnotations.id });
       return rows.length > 0;
     },
     async listLists(userId) {
