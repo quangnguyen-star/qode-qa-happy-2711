@@ -19,15 +19,66 @@
         "happy-path",
         "progress"
       ],
-      "session": true,
+      "session": false,
       "setup": [],
       "steps": [
         {
           "kind": "action",
-          "op": "api",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
           "intent": "read todos for todo_before",
-          "method": "GET",
-          "api_path": "/api/todos",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-s1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "todo_before_raw": "$"
           }
@@ -44,10 +95,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s1b",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s1b_todo": "$.counts.todo",
             "s1b_prog": "$.counts.inProgress",
@@ -149,10 +204,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s1a",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s1a_todo": "$.counts.todo",
             "s1a_prog": "$.counts.inProgress",
@@ -331,10 +390,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read todos for todo_after",
-          "method": "GET",
-          "api_path": "/api/todos",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-s1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "todo_after_raw": "$"
           }
@@ -404,9 +467,56 @@
         "happy-path",
         "progress"
       ],
-      "session": true,
+      "session": false,
       "setup": [],
       "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s2@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
         {
           "kind": "action",
           "op": "navigate",
@@ -452,10 +562,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read todos for done_before",
-          "method": "GET",
-          "api_path": "/api/todos",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "done_before_raw": "$"
           }
@@ -472,10 +586,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s2b",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s2b_todo": "$.counts.todo",
             "s2b_prog": "$.counts.inProgress",
@@ -538,10 +656,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read todos for done_ticked",
-          "method": "GET",
-          "api_path": "/api/todos",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "done_ticked_raw": "$"
           }
@@ -581,10 +703,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s2t",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s2t_todo": "$.counts.todo",
             "s2t_prog": "$.counts.inProgress",
@@ -1071,10 +1197,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read todos for done_reverted",
-          "method": "GET",
-          "api_path": "/api/todos",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "done_reverted_raw": "$"
           }
@@ -1114,10 +1244,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s2r",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s2r_todo": "$.counts.todo",
             "s2r_prog": "$.counts.inProgress",
@@ -1349,15 +1483,66 @@
         "happy-path",
         "progress"
       ],
-      "session": true,
+      "session": false,
       "setup": [],
       "steps": [
         {
           "kind": "action",
-          "op": "api",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s3@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
           "intent": "read stats s3b",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s3@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s3b_todo": "$.counts.todo",
             "s3b_prog": "$.counts.inProgress",
@@ -1454,10 +1639,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s3a",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s3@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s3a_todo": "$.counts.todo",
             "s3a_prog": "$.counts.inProgress",
@@ -1696,10 +1885,14 @@
         },
         {
           "kind": "action",
-          "op": "api",
+          "op": "shell",
           "intent": "read stats s3d",
-          "method": "GET",
-          "api_path": "/api/todos/stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s3@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
           "capture": {
             "s3d_todo": "$.counts.todo",
             "s3d_prog": "$.counts.inProgress",
