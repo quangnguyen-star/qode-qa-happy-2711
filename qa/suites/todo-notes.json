@@ -141,7 +141,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "name": "QA RUN {{run_id}} link"
+              "name": "QA RUN {{run_id}} link",
+              "role": "link"
             }
           }
         },
@@ -153,7 +154,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "name": "QA RUN {{run_id}} item"
+              "name": "QA RUN {{run_id}} item",
+              "role": "listitem"
             }
           }
         },
@@ -201,7 +203,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "name": "QA RUN {{run_id}} link"
+              "name": "QA RUN {{run_id}} link",
+              "role": "link"
             }
           }
         },
@@ -213,7 +216,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "name": "QA RUN {{run_id}} item"
+              "name": "QA RUN {{run_id}} item",
+              "role": "listitem"
             }
           }
         },
@@ -283,8 +287,8 @@
           "op": "click",
           "intent": "clear the note",
           "target": {
-            "by": "role",
-            "name": "Clear"
+            "by": "testid",
+            "name": "todo-note-clear"
           }
         },
         {
@@ -459,7 +463,8 @@
             "kind": "hidden",
             "target": {
               "by": "role",
-              "name": "QA RUN {{run_id}} badlink"
+              "name": "QA RUN {{run_id}} badlink",
+              "role": "link"
             }
           }
         },
