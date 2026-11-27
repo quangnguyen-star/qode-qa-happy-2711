@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Annotation, Stage, Todo, TodoNote } from "@scaffold/shared";
+import type { Annotation, SavedFilter, Stage, Subtask, Todo, TodoNote } from "@scaffold/shared";
 import { createApp } from "./app";
-import type { Store } from "./store";
+import type { Store, TodoFilter } from "./store";
 
 type Row = Omit<Todo, "stage"> & { userId: string; stageId: string };
 type StagedTodo = Omit<Todo, "status"> & { stageId: string; stage: { id: string; name: string; color: string; category: string } };
@@ -25,6 +25,12 @@ function fakeStore() {
   const rows: Row[] = [];
   const notes: (TodoNote & { todoId: string; userId: string })[] = [];
   const annotations: (Annotation & { userId: string })[] = [];
+  const subtasks: (Subtask & { todoId: string })[] = [];
+  const savedFilters: (SavedFilter & { userId: string })[] = [
+    { id: "f-1", userId: "user-a", name: "Urgent first", tags: [], q: "", priority: ["urgent", "high"], stageCategory: [], sortBy: "title", sortDir: "desc" },
+    { id: "f-2", userId: "user-b", name: "Theirs", tags: [], q: "", priority: [], stageCategory: [], sortBy: "createdAt", sortDir: "desc" },
+  ];
+  const PRIORITY_ORDER = ["urgent", "high", "medium", "low", "none"];
   const own = (userId: string, id: string) => rows.find((r) => r.id === id && r.userId === userId);
   const stagesOf = (userId: string) => STAGES.filter((s) => s.userId === userId);
   const strip = ({ userId, ...todo }: Row): StagedTodo => {
@@ -37,10 +43,42 @@ function fakeStore() {
       const k = keys.get(hash);
       return k && !k.revoked ? { id: k.userId, email: `${k.userId}@example.com`, displayName: null } : null;
     },
-    async listTodos(userId: string, opts: { listId?: string; tags?: string[]; q?: string } = {}) {
+    async listTodos(userId: string, opts: TodoFilter = {}) {
+      const dir = opts.sortDir === "desc" ? -1 : 1;
+      const key = (r: Row) => (opts.sortBy === "title" ? r.title : PRIORITY_ORDER.indexOf(r.priority ?? "none"));
       return rows
-        .filter((r) => r.userId === userId && (!opts.listId || r.listId === opts.listId) && (!opts.q || r.title.includes(opts.q)))
-        .map(strip);
+        .filter(
+          (r) =>
+            r.userId === userId &&
+            (!opts.listId || r.listId === opts.listId) &&
+            (!opts.q || r.title.includes(opts.q)) &&
+            (!opts.priority?.length || opts.priority.includes(r.priority ?? "none")),
+        )
+        .sort((x, y) => (opts.sortBy === "priority" || opts.sortBy === "title" ? (key(x) > key(y) ? dir : key(x) < key(y) ? -dir : 0) : 0))
+        .map((r) => ({ ...strip(r), subtasks: subtasks.filter((st) => st.todoId === r.id) }));
+    },
+    async listSavedFilters(userId: string) {
+      return savedFilters.filter((f) => f.userId === userId).map(({ userId: _userId, ...f }) => f);
+    },
+    async findSavedFilterByName(userId: string, name: string) {
+      const found = savedFilters.find((f) => f.userId === userId && f.name.toLowerCase() === name.toLowerCase());
+      return found ? { ...found, userId: undefined } : null;
+    },
+    async addSubtask(userId: string, todoId: string, title: string) {
+      if (!own(userId, todoId)) return "not_found" as const;
+      const created = { id: randomUUID(), todoId, title, done: false, position: subtasks.filter((st) => st.todoId === todoId).length };
+      subtasks.push(created);
+      return created;
+    },
+    async updateSubtask(userId: string, todoId: string, subtaskId: string, patch: Partial<Subtask>) {
+      const found = own(userId, todoId) && subtasks.find((st) => st.id === subtaskId && st.todoId === todoId);
+      return found ? Object.assign(found, patch) : null;
+    },
+    async deleteSubtask(userId: string, todoId: string, subtaskId: string) {
+      const at = own(userId, todoId) ? subtasks.findIndex((st) => st.id === subtaskId && st.todoId === todoId) : -1;
+      if (at < 0) return false;
+      subtasks.splice(at, 1);
+      return true;
     },
     async listStages(userId: string) {
       return stagesOf(userId).map(({ userId: _userId, ...stage }) => stage);
@@ -52,7 +90,7 @@ function fakeStore() {
       const byName = mine.filter((s) => s.name.toLowerCase() === nameOrId.toLowerCase());
       return byName.length > 1 ? ("ambiguous" as const) : (byName[0] ?? null);
     },
-    async createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null, note?: string | null, tags: string[] = [], stageId: string = stagesOf(userId)[0].id, startDate?: string | null, effortHours?: number | null) {
+    async createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null, note?: string | null, tags: string[] = [], stageId: string = stagesOf(userId)[0].id, startDate?: string | null, effortHours?: number | null, priority?: string) {
       const row = {
         id: randomUUID(),
         userId,
@@ -61,6 +99,7 @@ function fakeStore() {
         dueDate: dueDate ?? null,
         startDate: startDate ?? null,
         effortHours: effortHours ?? null,
+        priority: priority ?? "none",
         listId: listId ?? null,
         note: note ?? null,
         tags,
@@ -163,7 +202,9 @@ describe("MCP server", () => {
     expect((await post(rpc("ping"))).body.result).toEqual({});
     const list = await post(rpc("tools/list"));
     expect((list.body.result.tools as { name: string }[]).map((t) => t.name).sort()).toEqual(
-      ["add_note", "annotate", "create_todo", "get_todo", "list_stages", "list_todos", "move_todo", "update_todo"],
+      [
+        "add_note", "add_subtask", "annotate", "create_todo", "delete_subtask", "get_todo", "list_saved_filters", "list_stages", "list_todos", "move_todo", "update_subtask", "update_todo",
+      ],
     );
     expect(JSON.stringify(list.body.result.tools)).not.toMatch(/status/);
     expect((await post(rpc("resources/list"))).body.error.code).toBe(-32601);
@@ -255,10 +296,69 @@ describe("MCP server", () => {
       ["move_todo", { id: todo.id, stage: "done" }],
       ["add_note", { todoId: todo.id, body: "hi" }],
       ["annotate", { todoId: todo.id, view: "list", body: "hi" }],
+      ["add_subtask", { todoId: todo.id, title: "x" }],
+      ["update_subtask", { todoId: todo.id, subtaskId: "any", done: true }],
+      ["delete_subtask", { todoId: todo.id, subtaskId: "any" }],
     ] as const) {
       expect(await call(a, name, args)).toEqual({ isError: true, text: "not found" });
     }
     expect(JSON.parse((await call(a, "list_todos", {})).text)).toEqual([]);
     expect(JSON.parse((await call(b, "list_todos", {})).text)).toHaveLength(1);
+  });
+
+  it("sets and filters by priority and sorts list_todos", async () => {
+    const { a, call } = setup();
+    const low = JSON.parse((await call(a, "create_todo", { title: "b low", priority: "low" })).text) as StagedTodo;
+    const urgent = JSON.parse((await call(a, "create_todo", { title: "a urgent", priority: "urgent" })).text) as StagedTodo;
+    await call(a, "create_todo", { title: "c plain" });
+    expect(urgent).toMatchObject({ priority: "urgent" });
+    expect(JSON.parse((await call(a, "update_todo", { id: low.id, priority: "high" })).text)).toMatchObject({ priority: "high" });
+    expect((await call(a, "update_todo", { id: low.id })).text).toMatch(/priority/);
+    expect((await call(a, "update_todo", { id: low.id, priority: "bogus" })).isError).toBe(true);
+    expect((await call(a, "create_todo", { title: "x", priority: "bogus" })).isError).toBe(true);
+
+    const titles = async (args: object) => (JSON.parse((await call(a, "list_todos", args)).text) as StagedTodo[]).map((t) => t.title);
+    expect(await titles({ priority: "urgent" })).toEqual(["a urgent"]);
+    expect(await titles({ priority: ["urgent", "high"], sortBy: "priority" })).toEqual(["a urgent", "b low"]);
+    expect(await titles({ sortBy: "title", sortDir: "desc" })).toEqual(["c plain", "b low", "a urgent"]);
+    for (const bad of [{ priority: "bogus" }, { priority: ["urgent", 3] }, { sortBy: "nope" }, { sortDir: "up" }]) {
+      expect((await call(a, "list_todos", bad)).isError).toBe(true);
+    }
+  });
+
+  it("applies a saved filter, lets explicit arguments override it, and errors on unknown names", async () => {
+    const { a, call } = setup();
+    await call(a, "create_todo", { title: "a urgent", priority: "urgent" });
+    await call(a, "create_todo", { title: "b high", priority: "high" });
+    await call(a, "create_todo", { title: "c low", priority: "low" });
+    const titles = async (args: object) => (JSON.parse((await call(a, "list_todos", args)).text) as StagedTodo[]).map((t) => t.title);
+    expect(await titles({ savedFilter: "URGENT FIRST" })).toEqual(["b high", "a urgent"]);
+    expect(await titles({ savedFilter: "urgent first", sortDir: "asc" })).toEqual(["a urgent", "b high"]);
+    expect(await titles({ savedFilter: "urgent first", priority: "low", sortBy: "title" })).toEqual(["c low"]);
+    expect((await call(a, "list_todos", { savedFilter: "nope" })).isError).toBe(true);
+    expect((await call(a, "list_todos", { savedFilter: "Theirs" })).isError).toBe(true);
+    expect((await call(a, "list_todos", { savedFilter: 5 })).isError).toBe(true);
+    const mine = JSON.parse((await call(a, "list_saved_filters", {})).text) as SavedFilter[];
+    expect(mine.map((f) => f.name)).toEqual(["Urgent first"]);
+  });
+
+  it("adds, updates and deletes subtasks and returns them from get_todo", async () => {
+    const { a, b, call } = setup();
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t" })).text) as StagedTodo;
+    const sub = JSON.parse((await call(a, "add_subtask", { todoId: todo.id, title: "step" })).text) as Subtask;
+    expect(sub).toMatchObject({ title: "step", done: false });
+    expect(JSON.parse((await call(a, "update_subtask", { todoId: todo.id, subtaskId: sub.id, done: true, position: 0 })).text)).toMatchObject({ done: true });
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).subtasks).toHaveLength(1);
+
+    expect((await call(a, "add_subtask", { todoId: todo.id, title: " " })).isError).toBe(true);
+    expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: sub.id })).isError).toBe(true);
+    expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: sub.id, position: -1 })).isError).toBe(true);
+    expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: "missing", done: true })).text).toBe("not found");
+    expect((await call(b, "update_subtask", { todoId: todo.id, subtaskId: sub.id, done: true })).text).toBe("not found");
+    expect((await call(b, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).text).toBe("not found");
+
+    expect((await call(a, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).isError).toBe(false);
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).subtasks).toEqual([]);
+    expect((await call(a, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).text).toBe("not found");
   });
 });

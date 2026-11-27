@@ -3,7 +3,13 @@ import {
   AnnotationBodySchema,
   AnnotationViewSchema,
   CreateTodoSchema,
+  CreateSubtaskSchema,
   EFFORT_INVALID,
+  MAX_SUBTASKS,
+  PrioritySchema,
+  SortDirSchema,
+  SortKeySchema,
+  UpdateSubtaskSchema,
   START_AFTER_DUE,
   TagsSchema,
   UpdateTodoSchema,
@@ -11,7 +17,7 @@ import {
   type User,
 } from "@scaffold/shared";
 import { hashToken } from "./auth";
-import type { Store } from "./store";
+import type { Store, TodoFilter } from "./store";
 
 type Refused = { refused: string };
 
@@ -34,6 +40,7 @@ const planning = {
   startDate: { type: ["string", "null"], description: "Start date, YYYY-MM-DD or null; not after dueDate" },
   effortHours: { type: ["number", "null"], description: "Planned effort, 0 to 999 hours or null" },
 };
+const priority = { type: "string", enum: PrioritySchema.options, description: "urgent, high, medium, low or none" };
 const tool = (name: string, description: string, properties: Json, required: string[] = []) => ({
   name,
   description,
@@ -46,17 +53,30 @@ const TOOLS = [
     tags: { type: "array", items: { type: "string" }, description: "Todos having all of these tags" },
     q: str("Case-insensitive title substring"),
     stage,
+    priority: { oneOf: [priority, { type: "array", items: priority }], description: "Todos with this priority, or any of these" },
+    sortBy: { type: "string", enum: SortKeySchema.options, description: "Sort key; default createdAt" },
+    sortDir: { type: "string", enum: SortDirSchema.options, description: "asc or desc; default desc for createdAt, asc otherwise" },
+    savedFilter: str("Name of one of your saved filters (case-insensitive); explicit arguments override its values"),
   }),
-  tool("get_todo", "Get one todo, including its notes", { id: str("Todo id") }, ["id"]),
+  tool("get_todo", "Get one todo, including its notes and subtasks", { id: str("Todo id") }, ["id"]),
   tool(
     "create_todo",
     "Create a todo",
-    { title: str("1 to 200 characters"), stage, ...planning, note: str("Up to 2000 characters"), tags: { type: "array", items: { type: "string" } }, listId: str("List id") },
+    { title: str("1 to 200 characters"), stage, priority, ...planning, note: str("Up to 2000 characters"), tags: { type: "array", items: { type: "string" } }, listId: str("List id") },
     ["title"],
   ),
-  tool("update_todo", "Update a todo's title, stage or planning fields; a stage change obeys the workflow", { id: str("Todo id"), title: str("1 to 200 characters"), stage, ...planning }, ["id"]),
+  tool("update_todo", "Update a todo's title, stage, priority or planning fields; a stage change obeys the workflow", { id: str("Todo id"), title: str("1 to 200 characters"), stage, priority, ...planning }, ["id"]),
   tool("list_stages", "List your workflow stages and the stages each one may move to", {}),
   tool("move_todo", "Move a todo to another stage, following the workflow", { id: str("Todo id"), stage }, ["id", "stage"]),
+  tool("add_subtask", "Add a subtask to a todo", { todoId: str("Todo id"), title: str("1 to 200 characters") }, ["todoId", "title"]),
+  tool(
+    "update_subtask",
+    "Update a subtask's title, done flag or position",
+    { todoId: str("Todo id"), subtaskId: str("Subtask id"), title: str("1 to 200 characters"), done: { type: "boolean" }, position: { type: "integer", minimum: 0, description: "New zero-based position" } },
+    ["todoId", "subtaskId"],
+  ),
+  tool("delete_subtask", "Delete a subtask", { todoId: str("Todo id"), subtaskId: str("Subtask id") }, ["todoId", "subtaskId"]),
+  tool("list_saved_filters", "List your saved filters", {}),
   tool("add_note", "Add a note to a todo, saved as written by Claude", { todoId: str("Todo id"), body: str("Note text") }, ["todoId", "body"]),
   tool("annotate", "Set the annotation on a todo for one view, saved as written by Claude", { todoId: str("Todo id"), view, body: str("1 to 500 characters") }, ["todoId", "view", "body"]),
 ];
@@ -86,20 +106,46 @@ async function pickStage(store: Store, userId: string, wanted: unknown): Promise
   return { stage: found };
 }
 
+/** Parses a list_todos priority argument (one value or an array); null when invalid. */
+function parsePriorities(v: unknown): TodoFilter["priority"] | null {
+  const parsed = PrioritySchema.array().max(5).safeParse(Array.isArray(v) ? v : [v]);
+  return parsed.success ? [...new Set(parsed.data)] : null;
+}
+
 async function callTool(store: Store, userId: string, name: string, args: Json): Promise<ToolResult | null> {
   switch (name) {
     case "list_todos": {
-      const { listId, tags, q, stage: wanted } = args;
+      const { listId, tags, q, stage: wanted, priority: wantedPriority, sortBy, sortDir, savedFilter } = args;
       if (listId !== undefined && (typeof listId !== "string" || listId.length > MAX_QUERY_LENGTH)) return fail("listId must be a string");
       if (q !== undefined && (typeof q !== "string" || q.length > MAX_QUERY_LENGTH)) return fail("q must be a string of at most 200 characters");
       const parsedTags = tags === undefined ? undefined : TagsSchema.safeParse(tags);
       if (parsedTags && !parsedTags.success) return fail("tags must be at most 10 strings of 1 to 30 characters");
       const picked = wanted === undefined ? undefined : await pickStage(store, userId, wanted);
       if (picked && "error" in picked) return picked.error;
+      const priorities = wantedPriority === undefined ? undefined : parsePriorities(wantedPriority);
+      if (priorities === null) return fail("priority must be one of, or an array of, urgent, high, medium, low, none");
+      const key = sortBy === undefined ? undefined : SortKeySchema.safeParse(sortBy);
+      if (key && !key.success) return fail("sortBy must be one of priority, dueDate, endDate, createdAt, title");
+      const dir = sortDir === undefined ? undefined : SortDirSchema.safeParse(sortDir);
+      if (dir && !dir.success) return fail("sortDir must be asc or desc");
+      let saved: Awaited<ReturnType<Store["findSavedFilterByName"]>> = null;
+      if (savedFilter !== undefined) {
+        if (typeof savedFilter !== "string" || savedFilter.trim() === "" || savedFilter.length > MAX_QUERY_LENGTH) return fail("savedFilter must be the name of a saved filter");
+        saved = await store.findSavedFilterByName(userId, savedFilter.trim());
+        if (!saved) return fail(`Saved filter "${savedFilter}" not found`);
+      }
+      const explicitTags = parsedTags?.data;
+      const explicitQ = typeof q === "string" ? q.trim() : undefined;
+      const pickedPriority = priorities ?? saved?.priority;
+      const pickedTags = explicitTags ?? saved?.tags;
       const found = await store.listTodos(userId, {
         listId: listId || undefined,
-        tags: parsedTags?.data?.length ? parsedTags.data : undefined,
-        q: typeof q === "string" ? q.trim() || undefined : undefined,
+        tags: pickedTags?.length ? pickedTags : undefined,
+        q: (explicitQ ?? saved?.q) || undefined,
+        priority: pickedPriority?.length ? pickedPriority : undefined,
+        stageCategory: saved?.stageCategory.length ? saved.stageCategory : undefined,
+        sortBy: key?.success ? key.data : saved?.sortBy,
+        sortDir: dir?.success ? dir.data : saved?.sortDir,
       });
       return ok(picked ? found.filter((t) => t.stageId === picked.stage.id) : found);
     }
@@ -112,10 +158,10 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
     case "create_todo": {
       const parsed = CreateTodoSchema.safeParse(args);
       if (!parsed.success) return fail(describe(parsed.error));
-      const { title, dueDate, listId, note, tags, startDate, effortHours } = parsed.data;
+      const { title, dueDate, listId, note, tags, startDate, effortHours, priority: newPriority } = parsed.data;
       const picked = args.stage === undefined ? undefined : await pickStage(store, userId, args.stage);
       if (picked && "error" in picked) return picked.error;
-      const todo = await store.createTodo(userId, title, dueDate, listId, note?.trim() === "" ? null : note, tags, picked?.stage.id, startDate, effortHours);
+      const todo = await store.createTodo(userId, title, dueDate, listId, note?.trim() === "" ? null : note, tags, picked?.stage.id, startDate, effortHours, newPriority);
       return todo ? ok(todo) : fail("list not found");
     }
     case "update_todo": {
@@ -130,7 +176,13 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
       }
       const fields = { dueDate: rest.dueDate, startDate: rest.startDate, effortHours: rest.effortHours };
       const hasField = Object.values(fields).some((v) => v !== undefined);
-      if (!hasField && newTitle === undefined && rest.stage === undefined) return fail("Provide title, stage, dueDate, startDate and/or effortHours");
+      let newPriority: Parameters<Store["updateTodo"]>[2]["priority"];
+      if (rest.priority !== undefined) {
+        const parsedPriority = PrioritySchema.safeParse(rest.priority);
+        if (!parsedPriority.success) return fail("priority must be one of urgent, high, medium, low, none");
+        newPriority = parsedPriority.data;
+      }
+      if (!hasField && newTitle === undefined && rest.stage === undefined && newPriority === undefined) return fail("Provide title, stage, priority, dueDate, startDate and/or effortHours");
       const picked = rest.stage === undefined ? undefined : await pickStage(store, userId, rest.stage);
       if (picked && "error" in picked) return picked.error;
       const patch: Json = {};
@@ -139,7 +191,7 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
         if (!parsed.success) return fail(describe(parsed.error));
         Object.assign(patch, { dueDate: parsed.data.dueDate, startDate: parsed.data.startDate, effortHours: parsed.data.effortHours });
       }
-      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, stageId: picked?.stage.id } as Parameters<Store["updateTodo"]>[2]);
+      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, stageId: picked?.stage.id, priority: newPriority } as Parameters<Store["updateTodo"]>[2]);
       if (result === "start_after_due") return fail(START_AFTER_DUE);
       if (isRefused(result)) return fail(result.refused);
       return result ? ok(result) : NOT_FOUND;
@@ -165,6 +217,34 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
       if (isRefused(result)) return fail(result.refused);
       return result && result !== "start_after_due" ? ok(result) : NOT_FOUND;
     }
+    case "add_subtask": {
+      const todoId = requiredId(args.todoId);
+      if (!todoId) return fail("todoId is required");
+      const parsed = CreateSubtaskSchema.safeParse({ title: args.title });
+      if (!parsed.success) return fail("title must be between 1 and 200 characters");
+      const result = await store.addSubtask(userId, todoId, parsed.data.title);
+      if (result === "not_found") return NOT_FOUND;
+      if (result === "limit") return fail(`A todo can have at most ${MAX_SUBTASKS} subtasks`);
+      return ok(result);
+    }
+    case "update_subtask": {
+      const todoId = requiredId(args.todoId);
+      const subtaskId = requiredId(args.subtaskId);
+      if (!todoId || !subtaskId) return fail("todoId and subtaskId are required");
+      const { title, done, position } = args;
+      const parsed = UpdateSubtaskSchema.safeParse({ title, done, position });
+      if (!parsed.success) return fail("Provide title (1 to 200 characters), done (boolean) and/or position (integer, 0 or more)");
+      const subtask = await store.updateSubtask(userId, todoId, subtaskId, parsed.data);
+      return subtask ? ok(subtask) : NOT_FOUND;
+    }
+    case "delete_subtask": {
+      const todoId = requiredId(args.todoId);
+      const subtaskId = requiredId(args.subtaskId);
+      if (!todoId || !subtaskId) return fail("todoId and subtaskId are required");
+      return (await store.deleteSubtask(userId, todoId, subtaskId)) ? ok({ deleted: true }) : NOT_FOUND;
+    }
+    case "list_saved_filters":
+      return ok(await store.listSavedFilters(userId));
     case "add_note": {
       const todoId = requiredId(args.todoId);
       if (!todoId) return fail("todoId is required");
