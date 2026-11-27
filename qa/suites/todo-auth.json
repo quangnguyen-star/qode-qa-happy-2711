@@ -319,7 +319,7 @@
             "by": "testid",
             "name": "email"
           },
-          "value": "qa+{{run_id}}@gomu.ai"
+          "value": "qa+{{run_id}}-a@gomu.ai"
         },
         {
           "kind": "action",
@@ -515,7 +515,7 @@
             "by": "testid",
             "name": "email"
           },
-          "value": "qa+{{run_id}}@gomu.ai"
+          "value": "qa+{{run_id}}-a@gomu.ai"
         },
         {
           "kind": "action",
