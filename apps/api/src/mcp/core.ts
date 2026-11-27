@@ -106,6 +106,12 @@ export const tools: ToolDef[] = [
       if (key && !key.success) return invalid("sortBy must be one of priority, dueDate, endDate, createdAt, title", "sortBy");
       const dir = sortDir === undefined ? undefined : SortDirSchema.safeParse(sortDir);
       if (dir && !dir.success) return invalid("sortDir must be asc or desc", "sortDir");
+      const shared = listId && typeof store.listSharedTodos === "function" ? await store.listSharedTodos(userId, listId) : null;
+      if (shared) {
+        const needle = typeof q === "string" ? q.trim().toLowerCase() : "";
+        const wantedTags = parsedTags?.data ?? [];
+        return ok(shared.filter((t) => wantedTags.every((tag) => t.tags.includes(tag)) && t.title.toLowerCase().includes(needle) && (!picked || t.stageId === picked.stage.id)));
+      }
       let saved: Awaited<ReturnType<Store["findSavedFilterByName"]>> = null;
       if (savedFilter !== undefined) {
         if (typeof savedFilter !== "string" || savedFilter.trim() === "" || savedFilter.length > MAX_QUERY_LENGTH) return invalid("savedFilter must be the name of a saved filter", "savedFilter");
