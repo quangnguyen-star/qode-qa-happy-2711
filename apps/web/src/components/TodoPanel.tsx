@@ -8,6 +8,7 @@ import { PlanningFields } from "@/components/PlanningFields";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { Subtasks } from "@/components/Subtasks";
 import { TagEditor } from "@/components/TagEditor";
+import { TodoThread } from "@/components/TodoThread";
 import { ApiError, api, type PlanningPatch, type TodoDetail } from "@/lib/api";
 import { useTodoPanel } from "@/lib/useTodoPanel";
 
@@ -211,7 +212,9 @@ function PanelBody({ todo, onClose }: { todo: TodoDetail; onClose: () => void })
         data-testid={THREAD_MOUNT_TESTID}
         aria-label="Thread"
         className="space-y-2 border-t border-[var(--color-input)] pt-4"
-      />
+      >
+        <TodoThread todoId={todo.id} access={todo.access} />
+      </section>
     </>
   );
 }

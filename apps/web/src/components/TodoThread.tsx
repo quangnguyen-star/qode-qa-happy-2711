@@ -1,0 +1,283 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Note } from "@/components/Note";
+import { api, type Activity, type Comment } from "@/lib/api";
+
+const COMMENT_MAX = 2000;
+const threadKey = (id: string) => ["todo", id, "thread"] as const;
+
+const show = (v: unknown) => (v === null || v === undefined || v === "" ? "none" : String(v));
+
+const DATE_FIELDS: Record<string, string> = {
+  startDate: "Start date",
+  start: "Start date",
+  dueDate: "Due date",
+  due: "Due date",
+  endDate: "End date",
+  end: "End date",
+};
+
+export function describeActivity(a: Activity): string {
+  const d = a.data as Record<string, unknown>;
+  switch (a.kind) {
+    case "created":
+      return "Created";
+    case "stage_moved":
+      return `Moved from ${show(d.from)} -> ${show(d.to)}`;
+    case "done":
+      return "Marked done";
+    case "reopened":
+      return "Reopened";
+    case "priority_changed":
+      return `Priority changed from ${show(d.from)} to ${show(d.to)}`;
+    case "dates_changed": {
+      const field = String(d.field ?? "");
+      const label = DATE_FIELDS[field] ?? "Date";
+      return `${label} changed from ${show(d.from)} to ${show(d.to)}`;
+    }
+    case "effort_changed":
+      return `Effort changed from ${show(d.from)} to ${show(d.to)}`;
+    case "subtask_ticked":
+      return `${d.done ? "Ticked" : "Unticked"} subtask ${show(d.title)}`;
+    default:
+      return "Updated";
+  }
+}
+
+function formatTime(iso: string): string {
+  const t = new Date(iso);
+  return Number.isNaN(t.getTime()) ? iso : t.toLocaleString();
+}
+
+function ViaClaude({ source }: { source: string }) {
+  if (source !== "claude") return null;
+  return (
+    <span className="rounded bg-[var(--color-muted)] px-1.5 py-0.5 text-xs text-[var(--color-muted-foreground)]">via Claude</span>
+  );
+}
+
+function validate(body: string): string | null {
+  if (body.trim() === "") return "Comment cannot be empty";
+  if (body.length > COMMENT_MAX) return `Comment must be at most ${COMMENT_MAX} characters`;
+  return null;
+}
+
+function CommentItem({
+  todoId,
+  comment,
+  canModify,
+  onChanged,
+}: {
+  todoId: string;
+  comment: Comment;
+  canModify: boolean;
+  onChanged: () => Promise<unknown>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(comment.body);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const name = `${comment.body} (${comment.id})`;
+
+  async function run(call: () => Promise<unknown>, after?: () => void) {
+    setBusy(true);
+    setError(null);
+    try {
+      await call();
+      await onChanged();
+      after?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save() {
+    const problem = validate(draft);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    void run(() => api.updateComment(todoId, comment.id, draft), () => setEditing(false));
+  }
+
+  return (
+    <li data-testid={`thread-comment-${comment.id}`} className="space-y-1 rounded-md border border-[var(--color-input)] p-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
+        <span>Comment</span>
+        <time dateTime={comment.createdAt}>{formatTime(comment.createdAt)}</time>
+        {comment.editedAt && <span data-testid={`thread-comment-edited-${comment.id}`}>edited</span>}
+        <ViaClaude source={comment.source} />
+      </div>
+      {editing ? (
+        <div className="space-y-1">
+          <textarea
+            data-testid={`thread-comment-edit-input-${comment.id}`}
+            aria-label={`Edit comment ${comment.id}`}
+            className="min-h-20 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button type="button" size="sm" disabled={busy} data-testid={`thread-comment-save-${comment.id}`} aria-label={`Save comment ${comment.id}`} onClick={save}>
+              Save
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              data-testid={`thread-comment-cancel-${comment.id}`}
+              aria-label={`Cancel editing comment ${comment.id}`}
+              onClick={() => {
+                setEditing(false);
+                setDraft(comment.body);
+                setError(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Note source={comment.body} />
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {error}
+        </p>
+      )}
+      {canModify && !editing && (
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            data-testid={`thread-comment-edit-${comment.id}`}
+            aria-label={`Edit comment: ${name}`}
+            onClick={() => {
+              setDraft(comment.body);
+              setEditing(true);
+            }}
+          >
+            Edit
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            data-testid={`thread-comment-delete-${comment.id}`}
+            aria-label={`Delete comment: ${name}`}
+            onClick={() => void run(() => api.deleteComment(todoId, comment.id))}
+          >
+            Delete
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Composer({ todoId, onPosted }: { todoId: string; onPosted: () => Promise<unknown> }) {
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const post = useMutation({
+    mutationFn: (text: string) => api.addComment(todoId, text),
+  });
+
+  async function submit() {
+    const problem = validate(body);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError(null);
+    try {
+      await post.mutateAsync(body);
+      await onPosted();
+      setBody("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
+    }
+  }
+
+  return (
+    <form
+      className="space-y-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <textarea
+        data-testid="thread-composer-input"
+        aria-label="New comment"
+        placeholder="Write a comment (Markdown supported)"
+        className="min-h-20 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+        value={body}
+        onChange={(e) => {
+          setBody(e.target.value);
+          setError(null);
+        }}
+      />
+      {error && (
+        <p role="alert" data-testid="thread-composer-error" className="text-sm text-[var(--color-destructive)]">
+          {error}
+        </p>
+      )}
+      <Button type="submit" size="sm" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending || body.trim() === ""}>
+        Post
+      </Button>
+    </form>
+  );
+}
+
+export function TodoThread({ todoId, access }: { todoId: string; access: "owner" | "shared" }) {
+  const queryClient = useQueryClient();
+  const isOwner = access === "owner";
+  const thread = useQuery({ queryKey: threadKey(todoId), queryFn: () => api.listThread(todoId), retry: false });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: threadKey(todoId) });
+  const items = Array.isArray(thread.data) ? thread.data : [];
+
+  return (
+    <div data-testid="todo-thread" className="space-y-3">
+      <h3 className="text-xs font-medium uppercase tracking-wide text-[var(--color-muted-foreground)]">Thread</h3>
+      {isOwner && <Composer todoId={todoId} onPosted={refresh} />}
+      {thread.isLoading ? (
+        <p className="text-sm text-[var(--color-muted-foreground)]">Loading thread…</p>
+      ) : thread.isError ? (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {thread.error instanceof Error ? thread.error.message : "Could not load the thread"}
+        </p>
+      ) : items.length === 0 ? (
+        <p data-testid="thread-empty" className="text-sm text-[var(--color-muted-foreground)]">
+          No activity yet.{isOwner ? " Write the first comment above." : ""}
+        </p>
+      ) : (
+        <ol className="space-y-2">
+          {items.map((item) =>
+            item.type === "comment" ? (
+              <CommentItem
+                key={`c-${item.id}`}
+                todoId={todoId}
+                comment={item}
+                canModify={isOwner && item.source === "user"}
+                onChanged={refresh}
+              />
+            ) : (
+              <li key={`a-${item.id}`} data-testid={`thread-activity-${item.id}`} className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-muted-foreground)]">
+                <span>{describeActivity(item)}</span>
+                <time dateTime={item.createdAt} className="text-xs">
+                  {formatTime(item.createdAt)}
+                </time>
+                <ViaClaude source={item.source} />
+              </li>
+            ),
+          )}
+        </ol>
+      )}
+    </div>
+  );
+}
