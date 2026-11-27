@@ -8,6 +8,7 @@ import BoardPage from "./pages/BoardPage";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
+import ProgressPage from "./pages/ProgressPage";
 import TimelinePage from "./pages/TimelinePage";
 import SharedWithMePage from "./pages/SharedWithMePage";
 
@@ -28,7 +29,7 @@ export default function App() {
   });
 
   return (
-    <div className={`mx-auto px-4 py-10 ${location === "/board" || location === "/timeline" ? "max-w-5xl" : "max-w-2xl"}`}>
+    <div className={`mx-auto px-4 py-10 ${location === "/board" || location === "/timeline" || location === "/progress" ? "max-w-5xl" : "max-w-2xl"}`}>
       <header className="mb-8 flex items-baseline justify-between">
         <Link href="/" className="text-xl font-semibold tracking-tight">
           qa-happy-2711
@@ -52,6 +53,9 @@ export default function App() {
                 </Link>
                 <Link href="/timeline" className="underline">
                   Timeline
+                </Link>
+                <Link href="/progress" className="underline">
+                  Progress
                 </Link>
               </nav>
               <Link href="/shared" className="underline">
@@ -85,6 +89,7 @@ export default function App() {
           <Route path="/">{user ? <HomePage /> : <Redirect to="/login" />}</Route>
           <Route path="/board">{user ? <BoardPage /> : <Redirect to="/login" />}</Route>
           <Route path="/timeline">{user ? <TimelinePage /> : <Redirect to="/login" />}</Route>
+          <Route path="/progress">{user ? <ProgressPage /> : <Redirect to="/login" />}</Route>
           <Route path="/profile">{user ? <ProfilePage user={user} /> : <Redirect to="/login" />}</Route>
           <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>

@@ -100,6 +100,13 @@ export type List = { id: string; name: string; createdAt: string; shareCount: nu
 export type SharedList = { id: string; name: string; ownerEmail: string };
 export type ListShare = { userId: string; email: string };
 
+export type TodoStats = {
+  counts: { todo: number; inProgress: number; done: number; total: number };
+  completionPercent: number;
+  overdue: number;
+  completedPerDay: { date: string; count: number }[];
+};
+
 export type ProfileUser = User & { displayName?: string | null };
 
 // Typed API client. Types come from @scaffold/shared, so a contract change
@@ -122,6 +129,7 @@ export const api = {
     const qs = params.toString();
     return request<DueTodo[]>(qs ? `/api/todos?${qs}` : "/api/todos");
   },
+  getTodoStats: () => request<TodoStats>("/api/todos/stats"),
   listTags: () => request<string[]>("/api/tags"),
   setTodoTags: (id: string, tags: string[]) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { tags })),

@@ -244,6 +244,10 @@ export default function HomePage() {
             <Link href="/timeline" className="underline">
               Timeline
             </Link>
+            <span aria-hidden="true">|</span>
+            <Link href="/progress" className="underline">
+              Progress
+            </Link>
           </nav>
         </div>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />

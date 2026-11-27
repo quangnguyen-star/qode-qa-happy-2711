@@ -1,0 +1,72 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import type { TodoStats } from "@/lib/api";
+import ProgressPage from "./ProgressPage";
+
+const mocks = vi.hoisted(() => ({ getTodoStats: vi.fn() }));
+vi.mock("@/lib/api", () => ({ api: mocks }));
+
+const days = Array.from({ length: 14 }, (_, i) => ({
+  date: `2026-11-${String(14 + i).padStart(2, "0")}`,
+  count: i === 13 ? 2 : 0,
+}));
+
+const stats = (over: Partial<TodoStats> = {}): TodoStats => ({
+  counts: { todo: 3, inProgress: 2, done: 5, total: 10 },
+  completionPercent: 50,
+  overdue: 1,
+  completedPerDay: days,
+  ...over,
+});
+
+function setup() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ProgressPage />
+    </QueryClientProvider>,
+  );
+}
+
+// jsdom has no ResizeObserver, which recharts' ResponsiveContainer needs on mount.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+});
+
+test("renders tiles, percent and a readable per-day list", async () => {
+  mocks.getTodoStats.mockResolvedValue(stats());
+  setup();
+  expect((await screen.findByTestId("progress-tile-todo")).textContent).toContain("3");
+  expect(screen.getByTestId("progress-tile-in-progress").textContent).toContain("2");
+  expect(screen.getByTestId("progress-tile-done").textContent).toContain("5");
+  expect(screen.getByTestId("progress-tile-overdue").textContent).toContain("1");
+  expect(screen.getByTestId("progress-percent").textContent).toBe("50%");
+  expect(screen.getByTestId("progress-chart")).toBeTruthy();
+  expect(screen.getAllByRole("listitem")).toHaveLength(14);
+  expect(screen.getByText("2026-11-27: 2")).toBeTruthy();
+  expect(screen.getByText("2026-11-14: 0")).toBeTruthy();
+});
+
+test("shows the empty state when there are no todos", async () => {
+  mocks.getTodoStats.mockResolvedValue(
+    stats({ counts: { todo: 0, inProgress: 0, done: 0, total: 0 }, completionPercent: 0, overdue: 0 }),
+  );
+  setup();
+  expect(await screen.findByText(/No todos yet/)).toBeTruthy();
+  expect(screen.queryByTestId("progress-chart")).toBeNull();
+});
+
+test("shows loading, then an alert on failure", async () => {
+  mocks.getTodoStats.mockRejectedValue(new Error("boom"));
+  setup();
+  expect(screen.getByText(/Loading progress/)).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toContain("boom");
+});
