@@ -1,0 +1,1933 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-54-progress",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-54-progress",
+    "email": "qa+qh2-54-progress@gomu.ai",
+    "tag": "QA RUN qh2-54-progress"
+  },
+  "scenarios": [
+    {
+      "name": "Adding a todo shows in the Progress tiles and percentage",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read todos for todo_before",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "capture": {
+            "todo_before_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count todo_before",
+          "from_capture": "todo_before_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done|not)] | length",
+          "capture": {
+            "todo_before": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s1b",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s1b_todo": "$.counts.todo",
+            "s1b_prog": "$.counts.inProgress",
+            "s1b_done": "$.counts.done",
+            "s1b_over": "$.overdue",
+            "s1b_pct": "$.completionPercent",
+            "s1b_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s1b",
+          "from_capture": "s1b_pct",
+          "expr": "round",
+          "capture": {
+            "s1b_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s1b",
+          "from_capture": "s1b_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s1b_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add form is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Progress from the nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Progress",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on the progress page",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/progress"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s1a",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s1a_todo": "$.counts.todo",
+            "s1a_prog": "$.counts.inProgress",
+            "s1a_done": "$.counts.done",
+            "s1a_over": "$.overdue",
+            "s1a_pct": "$.completionPercent",
+            "s1a_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s1a",
+          "from_capture": "s1a_pct",
+          "expr": "round",
+          "capture": {
+            "s1a_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s1a",
+          "from_capture": "s1a_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s1a_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-in-progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-overdue"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-percent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s1a_todo}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s1a_prog}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s1a_done}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s1a_over}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s1a_pctr}}%",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read todos for todo_after",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "capture": {
+            "todo_after_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count todo_after",
+          "from_capture": "todo_after_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done|not)] | length",
+          "capture": {
+            "todo_after": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff todo_delta",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "todo_after",
+            "b": "todo_before"
+          },
+          "capture": {
+            "todo_delta": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "todo_delta changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "todo_delta",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff stats_todo_delta",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s1a_todo",
+            "b": "s1b_todo"
+          },
+          "capture": {
+            "stats_todo_delta": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "stats_todo_delta changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stats_todo_delta",
+            "value": "1"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Ticking a todo done and un-ticking it moves the Done tile and today's bar",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add form is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress done todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress done todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read todos for done_before",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "capture": {
+            "done_before_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count done_before",
+          "from_capture": "done_before_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done)] | length",
+          "capture": {
+            "done_before": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s2b",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s2b_todo": "$.counts.todo",
+            "s2b_prog": "$.counts.inProgress",
+            "s2b_done": "$.counts.done",
+            "s2b_over": "$.overdue",
+            "s2b_pct": "$.completionPercent",
+            "s2b_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s2b",
+          "from_capture": "s2b_pct",
+          "expr": "round",
+          "capture": {
+            "s2b_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s2b",
+          "from_capture": "s2b_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s2b_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} progress done todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "todo still listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} progress done todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read todos for done_ticked",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "capture": {
+            "done_ticked_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count done_ticked",
+          "from_capture": "done_ticked_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done)] | length",
+          "capture": {
+            "done_ticked": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff done_up",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "done_ticked",
+            "b": "done_before"
+          },
+          "capture": {
+            "done_up": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "done_up changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done_up",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s2t",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s2t_todo": "$.counts.todo",
+            "s2t_prog": "$.counts.inProgress",
+            "s2t_done": "$.counts.done",
+            "s2t_over": "$.overdue",
+            "s2t_pct": "$.completionPercent",
+            "s2t_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s2t",
+          "from_capture": "s2t_pct",
+          "expr": "round",
+          "capture": {
+            "s2t_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s2t",
+          "from_capture": "s2t_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s2t_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-in-progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-overdue"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-percent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2t_todo}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2t_prog}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2t_done}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2t_over}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2t_pctr}}%",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff stats_done_up",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s2t_done",
+            "b": "s2b_done"
+          },
+          "capture": {
+            "stats_done_up": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "stats_done_up changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stats_done_up",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff today_up",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s2t_today",
+            "b": "s2b_today"
+          },
+          "capture": {
+            "today_up": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today_up changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "today_up",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the chart days",
+          "from_capture": "s2t_days",
+          "expr": "length",
+          "capture": {
+            "s2c_len": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "list the chart days",
+          "from_capture": "s2t_days",
+          "expr": "[.[].date]",
+          "capture": {
+            "s2c_d0": "$[0]",
+            "s2c_d1": "$[1]",
+            "s2c_d2": "$[2]",
+            "s2c_d3": "$[3]",
+            "s2c_d4": "$[4]",
+            "s2c_d5": "$[5]",
+            "s2c_d6": "$[6]",
+            "s2c_d7": "$[7]",
+            "s2c_d8": "$[8]",
+            "s2c_d9": "$[9]",
+            "s2c_d10": "$[10]",
+            "s2c_d11": "$[11]",
+            "s2c_d12": "$[12]",
+            "s2c_d13": "$[13]"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the chart covers 14 days",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "s2c_len",
+            "value": "14"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 1",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d0}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 2",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d1}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 3",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d2}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 4",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d3}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 5",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d4}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 6",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d5}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 7",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d6}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 8",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d7}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 9",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d8}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 10",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d9}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 11",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d10}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 12",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d11}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 13",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d12}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart lists day 14",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2c_d13}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "un-tick the todo",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} progress done todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "todo still listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} progress done todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read todos for done_reverted",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "capture": {
+            "done_reverted_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count done_reverted",
+          "from_capture": "done_reverted_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done)] | length",
+          "capture": {
+            "done_reverted": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff done_back",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "done_reverted",
+            "b": "done_before"
+          },
+          "capture": {
+            "done_back": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "done_back changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done_back",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s2r",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s2r_todo": "$.counts.todo",
+            "s2r_prog": "$.counts.inProgress",
+            "s2r_done": "$.counts.done",
+            "s2r_over": "$.overdue",
+            "s2r_pct": "$.completionPercent",
+            "s2r_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s2r",
+          "from_capture": "s2r_pct",
+          "expr": "round",
+          "capture": {
+            "s2r_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s2r",
+          "from_capture": "s2r_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s2r_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-in-progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-overdue"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-percent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2r_todo}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2r_prog}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2r_done}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2r_over}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s2r_pctr}}%",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff stats_done_back",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s2r_done",
+            "b": "s2b_done"
+          },
+          "capture": {
+            "stats_done_back": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "stats_done_back changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stats_done_back",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff today_back",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s2r_today",
+            "b": "s2b_today"
+          },
+          "capture": {
+            "today_back": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today_back changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "today_back",
+            "value": "0"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "A past-due todo raises Overdue and ticking it lowers it",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s3b",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s3b_todo": "$.counts.todo",
+            "s3b_prog": "$.counts.inProgress",
+            "s3b_done": "$.counts.done",
+            "s3b_over": "$.overdue",
+            "s3b_pct": "$.completionPercent",
+            "s3b_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s3b",
+          "from_capture": "s3b_pct",
+          "expr": "round",
+          "capture": {
+            "s3b_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s3b",
+          "from_capture": "s3b_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s3b_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add form is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress overdue todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set a past due date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2020-01-01"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress overdue todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "todo is labelled overdue",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s3a",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s3a_todo": "$.counts.todo",
+            "s3a_prog": "$.counts.inProgress",
+            "s3a_done": "$.counts.done",
+            "s3a_over": "$.overdue",
+            "s3a_pct": "$.completionPercent",
+            "s3a_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s3a",
+          "from_capture": "s3a_pct",
+          "expr": "round",
+          "capture": {
+            "s3a_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s3a",
+          "from_capture": "s3a_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s3a_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-in-progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-overdue"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-percent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3a_todo}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3a_prog}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3a_done}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3a_over}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3a_pctr}}%",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff over_up",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s3a_over",
+            "b": "s3b_over"
+          },
+          "capture": {
+            "over_up": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "over_up changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "over_up",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the overdue todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} progress overdue todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "todo still listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} progress overdue todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read stats s3d",
+          "method": "GET",
+          "api_path": "/api/todos/stats",
+          "capture": {
+            "s3d_todo": "$.counts.todo",
+            "s3d_prog": "$.counts.inProgress",
+            "s3d_done": "$.counts.done",
+            "s3d_over": "$.overdue",
+            "s3d_pct": "$.completionPercent",
+            "s3d_days": "$.completedPerDay"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "round percent s3d",
+          "from_capture": "s3d_pct",
+          "expr": "round",
+          "capture": {
+            "s3d_pctr": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "today count s3d",
+          "from_capture": "s3d_days",
+          "expr": ".[-1].count",
+          "capture": {
+            "s3d_today": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-in-progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-overdue"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-percent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3d_todo}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3d_prog}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3d_done}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3d_over}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "percentage matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{s3d_pctr}}%",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "diff over_down",
+          "expr": "$a - $b",
+          "vars": {
+            "a": "s3d_over",
+            "b": "s3a_over"
+          },
+          "capture": {
+            "over_down": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "over_down changed by expected amount",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "over_down",
+            "value": "-1"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Signed-out visit to Progress goes to login",
+      "tags": [
+        "happy-path",
+        "progress",
+        "auth"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Progress while signed out",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "redirected to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}
