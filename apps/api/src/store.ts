@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import pino from "pino";
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, db, listShares, lists, sessions, stages, todoAnnotations, todoNotes, todoAttachments, todos, users } from "@scaffold/db";
-import { DEFAULT_STAGES, stageMoveRefusal, type Annotation, type AnnotationView, type ApiKey, type Attachment, type CreateStage, type NoteSource, type Stage, type StageCategory, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
+import { apiKeys, db, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
+import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Annotation, type AnnotationView, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -10,10 +10,24 @@ export interface TodoFilter {
   listId?: string;
   tags?: string[];
   q?: string;
+  /** Any of these priorities; empty means no filter. */
+  priority?: Priority[];
+  /** Any of these stage categories; empty means no filter. */
+  stageCategory?: StageCategory[];
+  /** Defaults to createdAt. */
+  sortBy?: SortKey;
+  /** Defaults to desc for createdAt and asc for every other key. */
+  sortDir?: SortDir;
 }
+
+export const defaultSortDir = (sortBy: SortKey | undefined): SortDir => (sortBy === undefined || sortBy === "createdAt" ? "desc" : "asc");
 
 /** Escapes LIKE wildcards and the escape character so `q` matches literally. */
 export const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
+
+export type AddSubtaskResult = Subtask | "not_found" | "limit";
+
+export type SavedFilterResult = SavedFilter | "duplicate";
 
 export type AddAttachmentResult = Attachment | "not_found" | "limit";
 
@@ -32,7 +46,10 @@ export interface Store {
   findSessionUser(tokenHash: string): Promise<{ user: User; expiresAt: Date } | null>;
   deleteSession(tokenHash: string): Promise<void>;
   updateDisplayName(userId: string, displayName: string): Promise<User>;
-  /** Filters AND together: `tags` are all required (normalised), `q` is a literal case-insensitive title substring. */
+  /**
+   * Filters AND together: `tags` are all required (normalised), `q` is a literal case-insensitive title substring, `priority` and `stageCategory` are any-of.
+   * Sorted server side: priority urgent>high>medium>low>none (asc = urgent first), missing dueDate/endDate always last, ties by createdAt desc then id. No row cap.
+   */
   listTodos(userId: string, opts?: TodoFilter): Promise<Todo[]>;
   /** The user's distinct tags, sorted. */
   listTags(userId: string): Promise<string[]>;
@@ -64,6 +81,7 @@ export interface Store {
     stageId?: string,
     startDate?: string | null,
     effortHours?: number | null,
+    priority?: Priority,
   ): Promise<Todo | null>;
   /**
    * Null when the todo, a target `listId` or a target `stageId` is not the user's; "start_after_due" when the merged dates are out of order;
@@ -72,7 +90,7 @@ export interface Store {
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; stageId?: string; title?: string },
+    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; stageId?: string; title?: string; priority?: Priority },
   ): Promise<Todo | "start_after_due" | { refused: string } | null>;
   /** Sets the stage and position=index for each id, atomically. Null (and no change) when any id or the stage is not the user's; `{ refused }` when a move is disallowed. */
   moveTodos(userId: string, stageId: string, orderedIds: string[]): Promise<Todo[] | null | { refused: string }>;
@@ -98,6 +116,23 @@ export interface Store {
   /** Creates or updates the single annotation for (user, todo, view). Null unless the todo is the user's. */
   upsertAnnotation(userId: string, todoId: string, view: AnnotationView, body: string, source?: NoteSource): Promise<Annotation | null>;
   deleteAnnotation(userId: string, todoId: string, view: AnnotationView): Promise<boolean>;
+  /** Null unless the todo is the user's; ordered by position. */
+  listSubtasks(userId: string, todoId: string): Promise<Subtask[] | null>;
+  /** "not_found" unless the todo is the user's; "limit" at MAX_SUBTASKS (checked atomically). Appended at the end. Never touches the todo's done flag or stage. */
+  addSubtask(userId: string, todoId: string, title: string): Promise<AddSubtaskResult>;
+  /** Null unless the subtask is on the user's todo. A `position` change moves it there (clamped) and renumbers its siblings contiguously from 0. */
+  updateSubtask(userId: string, todoId: string, subtaskId: string, patch: UpdateSubtask): Promise<Subtask | null>;
+  /** Siblings are renumbered contiguously. */
+  deleteSubtask(userId: string, todoId: string, subtaskId: string): Promise<boolean>;
+  /** Newest first. */
+  listSavedFilters(userId: string): Promise<SavedFilter[]>;
+  /** "duplicate" when the user already has a filter with that name, ignoring case. */
+  createSavedFilter(userId: string, input: CreateSavedFilter): Promise<SavedFilterResult>;
+  /** Null unless the filter is the user's; "duplicate" when another of their filters has the name. */
+  renameSavedFilter(userId: string, id: string, name: string): Promise<SavedFilterResult | null>;
+  deleteSavedFilter(userId: string, id: string): Promise<boolean>;
+  /** Case-insensitive, within the user's own filters. */
+  findSavedFilterByName(userId: string, name: string): Promise<SavedFilter | null>;
   /** Stores only the hash; the caller keeps the plaintext token. */
   createApiKey(userId: string, name: string, tokenHash: string, prefix: string): Promise<ApiKey>;
   /** Active keys only, newest first. */
@@ -144,6 +179,32 @@ function toStage(row: typeof stages.$inferSelect): Stage {
   };
 }
 
+const PRIORITIES: readonly Priority[] = ["urgent", "high", "medium", "low", "none"];
+const toPriority = (value: string): Priority => (PRIORITIES as readonly string[]).includes(value) ? (value as Priority) : "none";
+
+function toSubtask(row: typeof todoSubtasks.$inferSelect): Subtask {
+  return { id: row.id, title: row.title, done: row.done, position: row.position };
+}
+
+type SavedFilterJson = Omit<SavedFilter, "id" | "name">;
+
+function toSavedFilter(row: typeof savedFilters.$inferSelect): SavedFilter {
+  return { ...(row.filter as SavedFilterJson), id: row.id, name: row.name };
+}
+
+/** ORDER BY terms for a todo list: the chosen key, then createdAt desc, then id, so ties are stable. */
+function orderFor(sortBy: SortKey | undefined, sortDir: SortDir | undefined) {
+  const dir = sql.raw(sortDir ?? defaultSortDir(sortBy));
+  const primary = {
+    priority: sql`case ${todos.priority} when 'urgent' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end ${dir}`,
+    dueDate: sql`${todos.dueDate} ${dir} nulls last`,
+    endDate: sql`(case when ${todos.done} and ${todos.completedAt} is not null then (${todos.completedAt} at time zone 'UTC')::date end) ${dir} nulls last`,
+    createdAt: sql`${todos.createdAt} ${dir} nulls last`,
+    title: sql`lower(${todos.title}) collate "C" ${dir}`,
+  }[sortBy ?? "createdAt"];
+  return [primary, desc(todos.createdAt), asc(todos.id)];
+}
+
 function toTodo(row: typeof todos.$inferSelect, stage: Stage): Todo {
   return {
     id: row.id,
@@ -160,6 +221,9 @@ function toTodo(row: typeof todos.$inferSelect, stage: Stage): Todo {
     listId: row.listId ?? null,
     note: row.note ?? null,
     tags: row.tags ?? [],
+    priority: toPriority(row.priority),
+    subtaskCount: 0,
+    subtasksDone: 0,
   };
 }
 
@@ -201,12 +265,19 @@ async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Tod
     .orderBy(todoAttachments.createdAt);
   const ids = rows.map((r) => r.id);
   const notes = await db.select().from(todoNotes).where(inArray(todoNotes.todoId, ids)).orderBy(todoNotes.createdAt);
+  const subs = await db.select().from(todoSubtasks).where(inArray(todoSubtasks.todoId, ids)).orderBy(todoSubtasks.position, todoSubtasks.id);
   const withStage = await withStages(rows);
-  return withStage.map((todo) => ({
-    ...todo,
-    attachments: atts.filter((a) => a.todoId === todo.id).map(toAttachment),
-    notes: notes.filter((n) => n.todoId === todo.id).map(toTodoNote),
-  }));
+  return withStage.map((todo) => {
+    const subtasks = subs.filter((r) => r.todoId === todo.id).map(toSubtask);
+    return {
+      ...todo,
+      subtasks,
+      subtaskCount: subtasks.length,
+      subtasksDone: subtasks.filter((x) => x.done).length,
+      attachments: atts.filter((a) => a.todoId === todo.id).map(toAttachment),
+      notes: notes.filter((n) => n.todoId === todo.id).map(toTodoNote),
+    };
+  });
 }
 
 function toTodoNote(row: typeof todoNotes.$inferSelect): TodoNote {
@@ -238,6 +309,15 @@ async function ownsList(userId: string, id: string): Promise<boolean> {
     .select({ id: lists.id })
     .from(lists)
     .where(and(eq(lists.id, id), eq(lists.userId, userId)))
+    .limit(1);
+  return !!row;
+}
+
+async function ownsTodo(q: Pick<typeof db, "select">, userId: string, id: string): Promise<boolean> {
+  const [row] = await q
+    .select({ id: todos.id })
+    .from(todos)
+    .where(and(eq(todos.id, id), eq(todos.userId, userId)))
     .limit(1);
   return !!row;
 }
@@ -442,8 +522,22 @@ export function createDbStore(): Store {
         opts.listId ? eq(todos.listId, opts.listId) : undefined,
         opts.tags?.length ? arrayContains(todos.tags, opts.tags) : undefined,
         opts.q ? ilike(todos.title, `%${escapeLike(opts.q)}%`) : undefined,
+        opts.priority?.length ? inArray(todos.priority, opts.priority) : undefined,
+        opts.stageCategory?.length
+          ? inArray(
+              todos.stageId,
+              db
+                .select({ id: stages.id })
+                .from(stages)
+                .where(and(eq(stages.userId, userId), inArray(stages.category, opts.stageCategory))),
+            )
+          : undefined,
       );
-      const rows = await db.select().from(todos).where(where).orderBy(desc(todos.createdAt));
+      const rows = await db
+        .select()
+        .from(todos)
+        .where(where)
+        .orderBy(...orderFor(opts.sortBy, opts.sortDir));
       return withAttachments(rows);
     },
     async listTags(userId) {
@@ -453,7 +547,7 @@ export function createDbStore(): Store {
         .where(eq(todos.userId, userId));
       return rows.map((r) => r.tag).sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours) {
+    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority) {
       if (listId && !(await ownsList(userId, listId))) return null;
       await ensureWorkflow(userId);
       const all = await loadStages(db, userId);
@@ -472,6 +566,7 @@ export function createDbStore(): Store {
           listId: listId ?? null,
           note: note ?? null,
           tags: tags ?? [],
+          priority: priority ?? "none",
           stageId: stage.id,
           done: stage.category === "done",
           completedAt: stage.category === "done" ? new Date() : null,
@@ -483,7 +578,7 @@ export function createDbStore(): Store {
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
       await ensureWorkflow(userId);
-      const set = { title: patch.title, dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags };
+      const set = { title: patch.title, dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags, priority: patch.priority };
       const result = await db.transaction(async (tx) => {
         const [current] = await tx
           .select()
@@ -806,6 +901,118 @@ export function createDbStore(): Store {
         .innerJoin(users, eq(users.id, lists.userId))
         .where(eq(listShares.userId, userId))
         .orderBy(desc(listShares.createdAt));
+    },
+    async listSubtasks(userId, todoId) {
+      if (!(await ownsTodo(db, userId, todoId))) return null;
+      const rows = await db.select().from(todoSubtasks).where(eq(todoSubtasks.todoId, todoId)).orderBy(todoSubtasks.position, todoSubtasks.id);
+      return rows.map(toSubtask);
+    },
+    async addSubtask(userId, todoId, title) {
+      return db.transaction(async (tx) => {
+        const [todo] = await tx
+          .select({ id: todos.id })
+          .from(todos)
+          .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+          .for("update");
+        if (!todo) return "not_found";
+        const [{ n, max }] = await tx
+          .select({ n: count(), max: sql<number | null>`max(${todoSubtasks.position})` })
+          .from(todoSubtasks)
+          .where(eq(todoSubtasks.todoId, todoId));
+        if (n >= MAX_SUBTASKS) return "limit";
+        const [row] = await tx
+          .insert(todoSubtasks)
+          .values({ id: randomUUID(), todoId, title, position: max == null ? 0 : max + 1 })
+          .returning();
+        return toSubtask(row);
+      });
+    },
+    async updateSubtask(userId, todoId, subtaskId, patch) {
+      return db.transaction(async (tx) => {
+        const [todo] = await tx
+          .select({ id: todos.id })
+          .from(todos)
+          .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+          .for("update");
+        if (!todo) return null;
+        const siblings = await tx.select().from(todoSubtasks).where(eq(todoSubtasks.todoId, todoId)).orderBy(todoSubtasks.position, todoSubtasks.id);
+        const current = siblings.find((r) => r.id === subtaskId);
+        if (!current) return null;
+        if (patch.title !== undefined || patch.done !== undefined) {
+          await tx.update(todoSubtasks).set({ title: patch.title, done: patch.done }).where(eq(todoSubtasks.id, subtaskId));
+        }
+        if (patch.position !== undefined) {
+          const order = siblings.filter((r) => r.id !== subtaskId);
+          order.splice(Math.min(patch.position, order.length), 0, current);
+          for (const [position, row] of order.entries()) {
+            if (row.position !== position) await tx.update(todoSubtasks).set({ position }).where(eq(todoSubtasks.id, row.id));
+          }
+        }
+        const [row] = await tx.select().from(todoSubtasks).where(eq(todoSubtasks.id, subtaskId));
+        return toSubtask(row);
+      });
+    },
+    async deleteSubtask(userId, todoId, subtaskId) {
+      return db.transaction(async (tx) => {
+        const [todo] = await tx
+          .select({ id: todos.id })
+          .from(todos)
+          .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+          .for("update");
+        if (!todo) return false;
+        const removed = await tx
+          .delete(todoSubtasks)
+          .where(and(eq(todoSubtasks.id, subtaskId), eq(todoSubtasks.todoId, todoId)))
+          .returning({ id: todoSubtasks.id });
+        if (removed.length === 0) return false;
+        const rest = await tx.select().from(todoSubtasks).where(eq(todoSubtasks.todoId, todoId)).orderBy(todoSubtasks.position, todoSubtasks.id);
+        for (const [position, row] of rest.entries()) {
+          if (row.position !== position) await tx.update(todoSubtasks).set({ position }).where(eq(todoSubtasks.id, row.id));
+        }
+        return true;
+      });
+    },
+    async listSavedFilters(userId) {
+      const rows = await db.select().from(savedFilters).where(eq(savedFilters.userId, userId)).orderBy(desc(savedFilters.createdAt), asc(savedFilters.id));
+      return rows.map(toSavedFilter);
+    },
+    async createSavedFilter(userId, input) {
+      const { name, ...filter } = input;
+      try {
+        const [row] = await db.insert(savedFilters).values({ id: randomUUID(), userId, name, filter }).returning();
+        return toSavedFilter(row);
+      } catch (err) {
+        if ((err as { code?: string }).code === UNIQUE_VIOLATION) return "duplicate";
+        throw err;
+      }
+    },
+    async renameSavedFilter(userId, id, name) {
+      try {
+        const [row] = await db
+          .update(savedFilters)
+          .set({ name })
+          .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId)))
+          .returning();
+        return row ? toSavedFilter(row) : null;
+      } catch (err) {
+        if ((err as { code?: string }).code === UNIQUE_VIOLATION) return "duplicate";
+        throw err;
+      }
+    },
+    async deleteSavedFilter(userId, id) {
+      const rows = await db
+        .delete(savedFilters)
+        .where(and(eq(savedFilters.id, id), eq(savedFilters.userId, userId)))
+        .returning({ id: savedFilters.id });
+      return rows.length > 0;
+    },
+    async findSavedFilterByName(userId, name) {
+      const [row] = await db
+        .select()
+        .from(savedFilters)
+        .where(and(eq(savedFilters.userId, userId), sql`lower(${savedFilters.name}) = lower(${name})`))
+        .limit(1);
+      return row ? toSavedFilter(row) : null;
     },
     async listSharedTodos(userId, listId) {
       const [share] = await db

@@ -1,7 +1,7 @@
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import { CreateTodoSchema, EFFORT_INVALID, MoveTodosSchema, START_AFTER_DUE, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
+import { CreateTodoSchema, EFFORT_INVALID, MoveTodosSchema, PrioritySchema, SortDirSchema, SortKeySchema, StageCategorySchema, START_AFTER_DUE, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
 import { requireUser } from "./auth";
-import type { Store } from "./store";
+import type { Store, TodoFilter } from "./store";
 
 /** A whitespace-only note is stored as no note. */
 const normalizeNote = (note: string | null | undefined) => (note == null ? note : note.trim() === "" ? null : note);
@@ -42,14 +42,27 @@ function imageBody(req: Request, res: Response, next: NextFunction) {
 
 const MAX_QUERY_LENGTH = 200;
 
-/** Parses listId/tags/q from the query string; a string error means a 400 with that message. */
-function parseTodoFilter(query: Request["query"]): { listId?: string; tags?: string[]; q?: string } | string {
-  const { listId, tags, q } = query;
-  if (Object.keys(query).some((k) => /^(listId|tags|q)(\[|\.)/.test(k))) {
-    return "listId, tags and q must each be given at most once as plain text";
+const FILTER_KEYS = ["listId", "tags", "q", "priority", "stageCategory", "sortBy", "sortDir"];
+const PLAIN_TEXT_ERROR = "listId, tags, q, priority, stageCategory, sortBy and sortDir must each be given at most once as plain text";
+
+/** Splits a comma-separated query value and validates every item; null when any item is invalid. */
+function parseEnumList<T extends string>(raw: string | undefined, schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } }): T[] | null {
+  const out: T[] = [];
+  for (const item of (raw ?? "").split(",")) {
+    if (item.trim() === "") continue;
+    const parsed = schema.safeParse(item.trim());
+    if (!parsed.success) return null;
+    if (!out.includes(parsed.data)) out.push(parsed.data);
   }
-  for (const v of [listId, tags, q]) {
-    if (v !== undefined && typeof v !== "string") return "listId, tags and q must each be given at most once as plain text";
+  return out;
+}
+
+/** Parses the todo list query string; a string error means a 400 with that message. */
+function parseTodoFilter(query: Request["query"]): TodoFilter | string {
+  const { listId, tags, q, priority, stageCategory, sortBy, sortDir } = query;
+  if (Object.keys(query).some((k) => FILTER_KEYS.some((f) => k.startsWith(`${f}[`) || k.startsWith(`${f}.`)))) return PLAIN_TEXT_ERROR;
+  for (const v of [listId, tags, q, priority, stageCategory, sortBy, sortDir]) {
+    if (v !== undefined && typeof v !== "string") return PLAIN_TEXT_ERROR;
   }
   if (typeof listId === "string" && listId.length > MAX_QUERY_LENGTH) return "listId is too long";
   if (typeof q === "string" && q.length > MAX_QUERY_LENGTH) return "q must be at most 200 characters";
@@ -61,11 +74,23 @@ function parseTodoFilter(query: Request["query"]): { listId?: string; tags?: str
     if (!parsed.success) return "tags must be at most 10 comma-separated tags of 1 to 30 characters";
     parsedTags = parsed.data;
   }
+  const priorities = parseEnumList(priority as string | undefined, PrioritySchema);
+  if (!priorities) return "priority must be a comma-separated list of urgent, high, medium, low, none";
+  const categories = parseEnumList(stageCategory as string | undefined, StageCategorySchema);
+  if (!categories) return "stageCategory must be a comma-separated list of backlog, not_started, in_progress, done, cancelled";
+  const key = sortBy === undefined || sortBy === "" ? undefined : SortKeySchema.safeParse(sortBy);
+  if (key && !key.success) return "sortBy must be one of priority, dueDate, endDate, createdAt, title";
+  const dir = sortDir === undefined || sortDir === "" ? undefined : SortDirSchema.safeParse(sortDir);
+  if (dir && !dir.success) return "sortDir must be asc or desc";
   const trimmedQ = typeof q === "string" ? q.trim() : "";
   return {
     listId: typeof listId === "string" && listId ? listId : undefined,
     tags: parsedTags,
     q: trimmedQ || undefined,
+    priority: priorities.length > 0 ? priorities : undefined,
+    stageCategory: categories.length > 0 ? categories : undefined,
+    sortBy: key?.success ? key.data : undefined,
+    sortDir: dir?.success ? dir.data : undefined,
   };
 }
 
@@ -117,6 +142,7 @@ export function todosRouter(store: Store): Router {
       parsed.data.stageId,
       parsed.data.startDate,
       parsed.data.effortHours,
+      parsed.data.priority,
     );
     if (!todo) {
       res.status(404).json({ error: "List or stage not found" });
@@ -158,7 +184,7 @@ export function todosRouter(store: Store): Router {
         res.status(400).json({ error: START_AFTER_DUE });
         return;
       }
-      res.status(400).json({ error: "Provide done (boolean), stageId (string), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), effortHours (0 to 999 or null), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
+      res.status(400).json({ error: "Provide done (boolean), stageId (string), priority (urgent, high, medium, low or none), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), effortHours (0 to 999 or null), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
@@ -170,6 +196,7 @@ export function todosRouter(store: Store): Router {
       note: normalizeNote(parsed.data.note),
       tags: parsed.data.tags,
       stageId: parsed.data.stageId,
+      priority: parsed.data.priority,
     });
     if (todo === "start_after_due") {
       res.status(400).json({ error: START_AFTER_DUE });

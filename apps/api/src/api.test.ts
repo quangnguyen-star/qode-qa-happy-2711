@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STAGES, stageMoveRefusal, type Annotation, type ApiKey, type Attachment, type List, type Stage, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
+import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Annotation, type ApiKey, type Attachment, type List, type SavedFilter, type SortDir, type SortKey, type Stage, type Subtask, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import { hashToken } from "./auth";
-import type { Store, UserRecord } from "./store";
+import { defaultSortDir, type Store, type UserRecord } from "./store";
 
 // Generated per run so no credential-shaped literal lives in the file.
 const validPassword = randomUUID();
@@ -56,10 +56,49 @@ function memoryStore() {
   };
   const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
   const strip = ({ userId: _userId, completedAt: _completedAt, ...todo }: StoredTodo): Todo => todo;
-  const withAtts = (t: StoredTodo): Todo => ({
-    ...strip(t),
-    attachments: atts.filter((a) => a.todoId === t.id).map((a) => a.meta),
-  });
+  const subtasks: (Subtask & { todoId: string })[] = [];
+  const subtasksOf = (todoId: string): Subtask[] =>
+    subtasks
+      .filter((x) => x.todoId === todoId)
+      .sort((a, b) => a.position - b.position)
+      .map(({ todoId: _todoId, ...sub }) => ({ ...sub }));
+  const renumber = (todoId: string, order: (typeof subtasks)[number][]) => {
+    order.forEach((x, i) => {
+      x.position = i;
+    });
+    subtasks.splice(0, subtasks.length, ...subtasks.filter((x) => x.todoId !== todoId), ...order);
+  };
+  const savedFilters: (SavedFilter & { userId: string })[] = [];
+  const asFilter = ({ userId: _userId, ...filter }: (typeof savedFilters)[number]): SavedFilter => filter;
+  const nameTaken = (userId: string, name: string, exceptId?: string) =>
+    savedFilters.some((f) => f.userId === userId && f.id !== exceptId && f.name.toLowerCase() === name.toLowerCase());
+  let stamp = Date.now();
+  const withAtts = (t: StoredTodo): Todo => {
+    const subs = subtasksOf(t.id);
+    return {
+      ...strip(t),
+      subtasks: subs,
+      subtaskCount: subs.length,
+      subtasksDone: subs.filter((x) => x.done).length,
+      attachments: atts.filter((a) => a.todoId === t.id).map((a) => a.meta),
+    };
+  };
+  const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
+  const sortKeyOf = (t: StoredTodo, sortBy: SortKey): string | null => {
+    if (sortBy === "priority") return String(PRIORITY_RANK[t.priority]);
+    if (sortBy === "title") return t.title.toLowerCase();
+    return t[sortBy];
+  };
+  const compareTodos = (sortBy: SortKey, dir: SortDir) => (a: StoredTodo, b: StoredTodo) => {
+    const x = sortKeyOf(a, sortBy);
+    const y = sortKeyOf(b, sortBy);
+    if (x !== y) {
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return (x < y ? -1 : 1) * (dir === "asc" ? 1 : -1);
+    }
+    return a.createdAt === b.createdAt ? (a.id < b.id ? -1 : 1) : a.createdAt < b.createdAt ? 1 : -1;
+  };
   const store: Store = {
     async createUser(email, passwordHash) {
       if (users.some((u) => u.email === email)) return null;
@@ -166,15 +205,17 @@ function memoryStore() {
             t.userId === userId &&
             (opts.listId === undefined || t.listId === opts.listId) &&
             (opts.tags ?? []).every((tag) => t.tags.includes(tag)) &&
-            (q === undefined || t.title.toLowerCase().includes(q)),
+            (q === undefined || t.title.toLowerCase().includes(q)) &&
+            (!opts.priority?.length || opts.priority.includes(t.priority)) &&
+            (!opts.stageCategory?.length || opts.stageCategory.includes(t.stage.category)),
         )
-        .reverse()
+        .sort(compareTodos(opts.sortBy ?? "createdAt", opts.sortDir ?? defaultSortDir(opts.sortBy)))
         .map(withAtts);
     },
     async listTags(userId) {
       return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours) {
+    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority) {
       if (listId && !owns(userId, listId)) return null;
       const stage = stageId === undefined ? firstOf(userId, "not_started") : stagesOf(userId).find((s) => s.id === stageId);
       if (!stage) return null;
@@ -187,7 +228,10 @@ function memoryStore() {
         stageId: stage.id,
         stage: { id: stage.id, name: stage.name, color: stage.color, category: stage.category },
         position: nextPos(userId, stage.id),
-        createdAt: new Date().toISOString(),
+        createdAt: new Date((stamp += 1)).toISOString(),
+        priority: priority ?? "none",
+        subtaskCount: 0,
+        subtasksDone: 0,
         dueDate: dueDate ?? null,
         startDate: startDate ?? null,
         effortHours: effortHours ?? null,
@@ -226,6 +270,7 @@ function memoryStore() {
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.startDate !== undefined) t.startDate = patch.startDate;
       if (patch.title !== undefined) t.title = patch.title;
+      if (patch.priority !== undefined) t.priority = patch.priority;
       if (patch.note !== undefined) t.note = patch.note;
       if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
@@ -252,6 +297,7 @@ function memoryStore() {
       todos.splice(i, 1);
       for (let j = atts.length - 1; j >= 0; j--) if (atts[j].todoId === id) atts.splice(j, 1);
       for (let j = annotations.length - 1; j >= 0; j--) if (annotations[j].todoId === id) annotations.splice(j, 1);
+      for (let j = subtasks.length - 1; j >= 0; j--) if (subtasks[j].todoId === id) subtasks.splice(j, 1);
       return true;
     },
     async getTodoStats(userId) {
@@ -326,6 +372,67 @@ function memoryStore() {
       if (i < 0) return false;
       annotations.splice(i, 1);
       return true;
+    },
+    async listSubtasks(userId, todoId) {
+      return todos.some((x) => x.id === todoId && x.userId === userId) ? subtasksOf(todoId) : null;
+    },
+    async addSubtask(userId, todoId, title) {
+      if (!todos.some((x) => x.id === todoId && x.userId === userId)) return "not_found";
+      const existing = subtasksOf(todoId);
+      if (existing.length >= MAX_SUBTASKS) return "limit";
+      const sub = { id: randomUUID(), todoId, title, done: false, position: existing.length };
+      subtasks.push(sub);
+      return { id: sub.id, title, done: false, position: sub.position };
+    },
+    async updateSubtask(userId, todoId, subtaskId, patch) {
+      if (!todos.some((x) => x.id === todoId && x.userId === userId)) return null;
+      const siblings = subtasks.filter((x) => x.todoId === todoId).sort((a, b) => a.position - b.position);
+      const sub = siblings.find((x) => x.id === subtaskId);
+      if (!sub) return null;
+      if (patch.title !== undefined) sub.title = patch.title;
+      if (patch.done !== undefined) sub.done = patch.done;
+      if (patch.position !== undefined) {
+        const order = siblings.filter((x) => x.id !== subtaskId);
+        order.splice(Math.min(patch.position, order.length), 0, sub);
+        renumber(todoId, order);
+      }
+      return { id: sub.id, title: sub.title, done: sub.done, position: sub.position };
+    },
+    async deleteSubtask(userId, todoId, subtaskId) {
+      if (!todos.some((x) => x.id === todoId && x.userId === userId)) return false;
+      const siblings = subtasks.filter((x) => x.todoId === todoId).sort((a, b) => a.position - b.position);
+      if (!siblings.some((x) => x.id === subtaskId)) return false;
+      renumber(todoId, siblings.filter((x) => x.id !== subtaskId));
+      return true;
+    },
+    async listSavedFilters(userId) {
+      return savedFilters
+        .filter((f) => f.userId === userId)
+        .map(asFilter)
+        .reverse();
+    },
+    async createSavedFilter(userId, input) {
+      if (nameTaken(userId, input.name)) return "duplicate";
+      const row = { ...input, id: randomUUID(), userId };
+      savedFilters.push(row);
+      return asFilter(row);
+    },
+    async renameSavedFilter(userId, id, name) {
+      const row = savedFilters.find((f) => f.id === id && f.userId === userId);
+      if (!row) return null;
+      if (nameTaken(userId, name, id)) return "duplicate";
+      row.name = name;
+      return asFilter(row);
+    },
+    async deleteSavedFilter(userId, id) {
+      const i = savedFilters.findIndex((f) => f.id === id && f.userId === userId);
+      if (i < 0) return false;
+      savedFilters.splice(i, 1);
+      return true;
+    },
+    async findSavedFilterByName(userId, name) {
+      const row = savedFilters.find((f) => f.userId === userId && f.name.toLowerCase() === name.toLowerCase());
+      return row ? asFilter(row) : null;
     },
     async createApiKey(userId, name, tokenHash, prefix) {
       const key = { id: randomUUID(), name, prefix, createdAt: new Date().toISOString(), lastUsedAt: null };
@@ -1330,5 +1437,191 @@ describe("api keys", () => {
     expect(await store.addTodoNote(aId, todo.id, "hi", "claude")).toMatchObject({ body: "hi", source: "claude" });
     const put = await request(app).put(`/api/annotations/${todo.id}/list`).set("Cookie", a.cookie).send({ body: "mine" });
     expect(put.body.source).toBe("user");
+  });
+});
+
+describe("priority, sorting and filters", () => {
+  const setup = async (email: string) => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const { cookie } = await signup(app, email);
+    const make = async (body: Record<string, unknown>) => (await request(app).post("/api/todos").set("Cookie", cookie).send(body)).body as Todo;
+    const list = async (query = "") => (await request(app).get(`/api/todos${query}`).set("Cookie", cookie)).body as Todo[];
+    const titles = async (query = "") => (await list(query)).map((t) => t.title);
+    return { app, cookie, make, list, titles };
+  };
+
+  it("defaults priority to none and accepts it on create and update", async () => {
+    const { app, cookie, make } = await setup("prio1@example.com");
+    const plain = await make({ title: "plain" });
+    expect(plain).toMatchObject({ priority: "none", subtaskCount: 0, subtasksDone: 0 });
+    const urgent = await make({ title: "urgent", priority: "urgent" });
+    expect(urgent.priority).toBe("urgent");
+    const patched = await request(app).patch(`/api/todos/${plain.id}`).set("Cookie", cookie).send({ priority: "low" });
+    expect(patched.body.priority).toBe("low");
+    expect((await request(app).patch(`/api/todos/${plain.id}`).set("Cookie", cookie).send({ priority: "huge" })).status).toBe(400);
+    expect((await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "x", priority: "huge" })).status).toBe(400);
+  });
+
+  it("sorts by priority in both directions with a stable createdAt-desc tie break", async () => {
+    const { make, titles } = await setup("prio2@example.com");
+    for (const [title, priority] of [["n1", "none"], ["l1", "low"], ["u1", "urgent"], ["h1", "high"], ["m1", "medium"], ["h2", "high"]]) {
+      await make({ title, priority });
+    }
+    expect(await titles("?sortBy=priority&sortDir=asc")).toEqual(["u1", "h2", "h1", "m1", "l1", "n1"]);
+    expect(await titles("?sortBy=priority&sortDir=desc")).toEqual(["n1", "l1", "m1", "h2", "h1", "u1"]);
+    expect(await titles()).toEqual(["h2", "m1", "h1", "u1", "l1", "n1"]);
+  });
+
+  it("sorts by dueDate, endDate, title and createdAt with missing dates always last", async () => {
+    const { app, cookie, make, titles } = await setup("prio3@example.com");
+    const b = await make({ title: "Bravo", dueDate: "2030-01-02" });
+    await make({ title: "alpha", dueDate: "2030-01-01" });
+    await make({ title: "Charlie" });
+    await request(app).patch(`/api/todos/${b.id}`).set("Cookie", cookie).send({ done: true });
+    expect(await titles("?sortBy=dueDate&sortDir=asc")).toEqual(["alpha", "Bravo", "Charlie"]);
+    expect(await titles("?sortBy=dueDate&sortDir=desc")).toEqual(["Bravo", "alpha", "Charlie"]);
+    expect(await titles("?sortBy=endDate&sortDir=asc")).toEqual(["Bravo", "Charlie", "alpha"]);
+    expect(await titles("?sortBy=endDate&sortDir=desc")).toEqual(["Bravo", "Charlie", "alpha"]);
+    expect(await titles("?sortBy=title&sortDir=asc")).toEqual(["alpha", "Bravo", "Charlie"]);
+    expect(await titles("?sortBy=title&sortDir=desc")).toEqual(["Charlie", "Bravo", "alpha"]);
+    expect(await titles("?sortBy=createdAt&sortDir=asc")).toEqual(["Bravo", "alpha", "Charlie"]);
+    expect(await titles("?sortBy=createdAt&sortDir=desc")).toEqual(["Charlie", "alpha", "Bravo"]);
+  });
+
+  it("combines priority and stageCategory filters with tags and q", async () => {
+    const { app, cookie, make, titles } = await setup("prio4@example.com");
+    const doing = await stageByName(app, cookie, "In progress");
+    await make({ title: "fix login", priority: "high", tags: ["web"], stageId: doing.id });
+    await make({ title: "fix logout", priority: "urgent", tags: ["web"] });
+    await make({ title: "fix billing", priority: "high", tags: ["api"], stageId: doing.id });
+    await make({ title: "write docs", priority: "low" });
+    expect(await titles("?priority=high,urgent&sortBy=title")).toEqual(["fix billing", "fix login", "fix logout"]);
+    expect(await titles("?priority=high&stageCategory=in_progress&sortBy=title")).toEqual(["fix billing", "fix login"]);
+    expect(await titles("?priority=high&stageCategory=in_progress&tags=web")).toEqual(["fix login"]);
+    expect(await titles("?priority=high,urgent&q=LOG&sortBy=title")).toEqual(["fix login", "fix logout"]);
+    expect(await titles("?stageCategory=done")).toEqual([]);
+  });
+
+  it("rejects invalid or repeated sort and filter parameters with 400", async () => {
+    const { app, cookie } = await setup("prio5@example.com");
+    for (const query of ["priority=huge", "priority=high,huge", "stageCategory=nope", "sortBy=color", "sortDir=up", "priority=a&priority=b", "sortBy[]=title", "priority[x]=high"]) {
+      const res = await request(app).get(`/api/todos?${query}`).set("Cookie", cookie);
+      expect(res.status, query).toBe(400);
+    }
+  });
+});
+
+describe("subtasks", () => {
+  const setup = async (email: string) => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const { cookie } = await signup(app, email);
+    const todo = (await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "parent" })).body as Todo;
+    const add = async (title: string) => (await request(app).post(`/api/todos/${todo.id}/subtasks`).set("Cookie", cookie).send({ title })).body as Subtask;
+    const list = async () => (await request(app).get(`/api/todos/${todo.id}/subtasks`).set("Cookie", cookie)).body as Subtask[];
+    return { app, cookie, todo, add, list };
+  };
+
+  it("adds, lists, edits and deletes subtasks and reports counts on the list response", async () => {
+    const { app, cookie, todo, add, list } = await setup("sub1@example.com");
+    const a = await add("one");
+    await add("two");
+    expect((await list()).map((s) => [s.title, s.position])).toEqual([["one", 0], ["two", 1]]);
+    const ticked = await request(app).patch(`/api/todos/${todo.id}/subtasks/${a.id}`).set("Cookie", cookie).send({ done: true, title: "uno" });
+    expect(ticked.body).toMatchObject({ title: "uno", done: true });
+    const [row] = (await request(app).get("/api/todos").set("Cookie", cookie)).body as Todo[];
+    expect(row).toMatchObject({ subtaskCount: 2, subtasksDone: 1 });
+    expect((await request(app).delete(`/api/todos/${todo.id}/subtasks/${a.id}`).set("Cookie", cookie)).status).toBe(204);
+    expect((await list()).map((s) => [s.title, s.position])).toEqual([["two", 0]]);
+  });
+
+  it("leaves done and the stage unchanged when every subtask is ticked", async () => {
+    const { app, cookie, todo, add } = await setup("sub2@example.com");
+    const a = await add("one");
+    const b = await add("two");
+    for (const s of [a, b]) await request(app).patch(`/api/todos/${todo.id}/subtasks/${s.id}`).set("Cookie", cookie).send({ done: true });
+    const [after] = (await request(app).get("/api/todos").set("Cookie", cookie)).body as Todo[];
+    expect(after).toMatchObject({ done: false, stageId: todo.stageId, subtaskCount: 2, subtasksDone: 2 });
+  });
+
+  it("keeps positions contiguous when a subtask is moved", async () => {
+    const { app, cookie, todo, add, list } = await setup("sub3@example.com");
+    const [a, , c] = [await add("a"), await add("b"), await add("c")];
+    await request(app).patch(`/api/todos/${todo.id}/subtasks/${c.id}`).set("Cookie", cookie).send({ position: 0 });
+    expect((await list()).map((s) => [s.title, s.position])).toEqual([["c", 0], ["a", 1], ["b", 2]]);
+    await request(app).patch(`/api/todos/${todo.id}/subtasks/${a.id}`).set("Cookie", cookie).send({ position: 99 });
+    expect((await list()).map((s) => [s.title, s.position])).toEqual([["c", 0], ["b", 1], ["a", 2]]);
+  });
+
+  it("validates input, caps at 50 and removes subtasks with their todo", async () => {
+    const { app, cookie, todo, add, list } = await setup("sub4@example.com");
+    const url = `/api/todos/${todo.id}/subtasks`;
+    expect((await request(app).post(url).set("Cookie", cookie).send({ title: "  " })).status).toBe(400);
+    expect((await request(app).post(url).set("Cookie", cookie).send({ title: "x".repeat(201) })).status).toBe(400);
+    const first = await add("t0");
+    expect((await request(app).patch(`${url}/${first.id}`).set("Cookie", cookie).send({})).status).toBe(400);
+    for (let i = 1; i < 50; i++) await add(`t${i}`);
+    expect((await request(app).post(url).set("Cookie", cookie).send({ title: "one too many" })).status).toBe(409);
+    expect(await list()).toHaveLength(50);
+    await request(app).delete(`/api/todos/${todo.id}`).set("Cookie", cookie);
+    expect((await request(app).get(url).set("Cookie", cookie)).status).toBe(404);
+  });
+
+  it("answers 404 for unknown or foreign todos and subtasks", async () => {
+    const { app, cookie, todo, add } = await setup("sub5@example.com");
+    const other = await signup(app, "sub6@example.com", otherPassword);
+    const sub = await add("mine");
+    const base = `/api/todos/${todo.id}/subtasks`;
+    expect((await request(app).get(base).set("Cookie", other.cookie)).status).toBe(404);
+    expect((await request(app).post(base).set("Cookie", other.cookie).send({ title: "x" })).status).toBe(404);
+    expect((await request(app).patch(`${base}/${sub.id}`).set("Cookie", other.cookie).send({ done: true })).status).toBe(404);
+    expect((await request(app).delete(`${base}/${sub.id}`).set("Cookie", other.cookie)).status).toBe(404);
+    expect((await request(app).get("/api/todos/missing/subtasks").set("Cookie", cookie)).status).toBe(404);
+    expect((await request(app).patch(`${base}/missing`).set("Cookie", cookie).send({ done: true })).status).toBe(404);
+    expect((await request(app).delete(`${base}/missing`).set("Cookie", cookie)).status).toBe(404);
+  });
+});
+
+describe("saved filters", () => {
+  const body = (name: string) => ({ name, tags: ["web"], q: "login", priority: ["high"], stageCategory: ["in_progress"], sortBy: "priority", sortDir: "asc" });
+
+  it("creates, lists, renames and deletes a user's filters", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const { cookie } = await signup(app, "sf1@example.com");
+    const created = await request(app).post("/api/saved-filters").set("Cookie", cookie).send(body("Focus"));
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: "Focus", tags: ["web"], q: "login", priority: ["high"], stageCategory: ["in_progress"], sortBy: "priority", sortDir: "asc" });
+    expect((await request(app).get("/api/saved-filters").set("Cookie", cookie)).body).toHaveLength(1);
+    const renamed = await request(app).patch(`/api/saved-filters/${created.body.id}`).set("Cookie", cookie).send({ name: "Deep work" });
+    expect(renamed.body.name).toBe("Deep work");
+    expect((await request(app).delete(`/api/saved-filters/${created.body.id}`).set("Cookie", cookie)).status).toBe(204);
+    expect((await request(app).get("/api/saved-filters").set("Cookie", cookie)).body).toEqual([]);
+  });
+
+  it("rejects duplicate names ignoring case with 409 and invalid bodies with 400", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const { cookie } = await signup(app, "sf2@example.com");
+    await request(app).post("/api/saved-filters").set("Cookie", cookie).send(body("Focus"));
+    expect((await request(app).post("/api/saved-filters").set("Cookie", cookie).send(body("FOCUS"))).status).toBe(409);
+    const second = await request(app).post("/api/saved-filters").set("Cookie", cookie).send(body("Other"));
+    expect((await request(app).patch(`/api/saved-filters/${second.body.id}`).set("Cookie", cookie).send({ name: "focus" })).status).toBe(409);
+    expect((await request(app).post("/api/saved-filters").set("Cookie", cookie).send({ ...body("x"), sortBy: "color" })).status).toBe(400);
+    expect((await request(app).post("/api/saved-filters").set("Cookie", cookie).send({ ...body("x"), priority: ["huge"] })).status).toBe(400);
+    expect((await request(app).post("/api/saved-filters").set("Cookie", cookie).send(body("n".repeat(61)))).status).toBe(400);
+  });
+
+  it("treats another user's filter as missing and allows the same name for different users", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const a = await signup(app, "sf3@example.com");
+    const b = await signup(app, "sf4@example.com", otherPassword);
+    const created = await request(app).post("/api/saved-filters").set("Cookie", a.cookie).send(body("Focus"));
+    expect((await request(app).post("/api/saved-filters").set("Cookie", b.cookie).send(body("Focus"))).status).toBe(201);
+    expect((await request(app).patch(`/api/saved-filters/${created.body.id}`).set("Cookie", b.cookie).send({ name: "Mine" })).status).toBe(404);
+    expect((await request(app).delete(`/api/saved-filters/${created.body.id}`).set("Cookie", b.cookie)).status).toBe(404);
+    expect((await request(app).get("/api/saved-filters").set("Cookie", a.cookie)).body).toHaveLength(1);
   });
 });

@@ -11,8 +11,10 @@ import { authRouter } from "./auth";
 import { keysRouter } from "./keys";
 import { mcpRouter } from "./mcp";
 import { listsRouter, sharedListsRouter } from "./lists";
+import { savedFiltersRouter } from "./savedFilters";
 import { stagesRouter } from "./stages";
 import { createDbStore, type Store } from "./store";
+import { subtasksRouter } from "./subtasks";
 import { tagsRouter, todosRouter } from "./todos";
 
 export function createApp(store: Store = createDbStore()) {
@@ -56,7 +58,9 @@ export function createApp(store: Store = createDbStore()) {
     rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: "draft-7", legacyHeaders: false }),
     authRouter(store),
   );
+  app.use("/api/todos/:id/subtasks", subtasksRouter(store));
   app.use("/api/todos", todosRouter(store));
+  app.use("/api/saved-filters", savedFiltersRouter(store));
   app.use("/api/annotations", annotationsRouter(store));
   app.use("/api/keys", keysRouter(store));
   app.use("/api/stages", stagesRouter(store));

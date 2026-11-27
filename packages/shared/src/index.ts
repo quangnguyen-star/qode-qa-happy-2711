@@ -115,6 +115,37 @@ export const TodoNoteSchema = z.object({
 });
 export type TodoNote = z.infer<typeof TodoNoteSchema>;
 
+export const PrioritySchema = z.enum(["urgent", "high", "medium", "low", "none"]);
+export type Priority = z.infer<typeof PrioritySchema>;
+
+export const SortKeySchema = z.enum(["priority", "dueDate", "endDate", "createdAt", "title"]);
+export type SortKey = z.infer<typeof SortKeySchema>;
+
+export const SortDirSchema = z.enum(["asc", "desc"]);
+export type SortDir = z.infer<typeof SortDirSchema>;
+
+export const SubtaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  done: z.boolean(),
+  position: z.number().int(),
+});
+export type Subtask = z.infer<typeof SubtaskSchema>;
+
+export const MAX_SUBTASKS = 50;
+
+export const CreateSubtaskSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export type CreateSubtask = z.infer<typeof CreateSubtaskSchema>;
+
+export const UpdateSubtaskSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    done: z.boolean().optional(),
+    position: z.number().int().min(0).optional(),
+  })
+  .refine((v) => v.title !== undefined || v.done !== undefined || v.position !== undefined, "Provide title, done and/or position");
+export type UpdateSubtask = z.infer<typeof UpdateSubtaskSchema>;
+
 export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -130,6 +161,10 @@ export const TodoSchema = z.object({
   listId: z.string().nullable(),
   note: NoteSchema.nullable(),
   tags: z.array(z.string()).default([]),
+  priority: PrioritySchema.default("none"),
+  subtasks: z.array(SubtaskSchema).optional(),
+  subtaskCount: z.number().int().default(0),
+  subtasksDone: z.number().int().default(0),
   attachments: z.array(AttachmentSchema).optional(),
   notes: z.array(TodoNoteSchema).optional(),
 });
@@ -180,6 +215,7 @@ export const CreateTodoSchema = z
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
     stageId: z.string().optional(),
+    priority: PrioritySchema.optional(),
   })
   .refine(startNotAfterDue, START_AFTER_DUE);
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
@@ -194,10 +230,11 @@ export const UpdateTodoSchema = z
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
     stageId: z.string().optional(),
+    priority: PrioritySchema.optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.stageId !== undefined,
-    "Provide done, dueDate, startDate, effortHours, listId, note, tags and/or stageId",
+    (v) => v.done !== undefined || v.priority !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.stageId !== undefined,
+    "Provide done, priority, dueDate, startDate, effortHours, listId, note, tags and/or stageId",
   )
   .refine(startNotAfterDue, START_AFTER_DUE);
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
@@ -210,6 +247,25 @@ export const MoveTodosSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length, "orderedIds must not contain duplicates"),
 });
 export type MoveTodos = z.infer<typeof MoveTodosSchema>;
+
+export const SavedFilterBodySchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  tags: TagsSchema,
+  q: z.string().trim().max(200),
+  priority: z.array(PrioritySchema).max(5),
+  stageCategory: z.array(StageCategorySchema).max(5),
+  sortBy: SortKeySchema,
+  sortDir: SortDirSchema,
+});
+
+export const SavedFilterSchema = SavedFilterBodySchema.extend({ id: z.string() });
+export type SavedFilter = z.infer<typeof SavedFilterSchema>;
+
+export const CreateSavedFilterSchema = SavedFilterBodySchema;
+export type CreateSavedFilter = z.infer<typeof CreateSavedFilterSchema>;
+
+export const UpdateSavedFilterSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export type UpdateSavedFilter = z.infer<typeof UpdateSavedFilterSchema>;
 
 export const ListSchema = z.object({
   id: z.string(),

@@ -19,6 +19,47 @@ paths:
                 properties:
                   status:
                     type: string
+  /todos:
+    get:
+      operationId: listTodos
+      summary: The caller's todos as a plain array, sorted server side with no row cap; every filter ANDs with the others
+      parameters:
+        - { name: listId, in: query, schema: { type: string } }
+        - { name: tags, in: query, description: Comma-separated; all required, schema: { type: string } }
+        - { name: q, in: query, description: Case-insensitive title substring, at most 200 characters, schema: { type: string } }
+        - { name: priority, in: query, description: "Comma-separated, any of", schema: { type: string, example: "high,urgent" } }
+        - { name: stageCategory, in: query, description: "Comma-separated, any of backlog, not_started, in_progress, done, cancelled", schema: { type: string } }
+        - { name: sortBy, in: query, description: "Default createdAt. priority orders urgent, high, medium, low, none (asc = urgent first); missing dueDate/endDate always last; ties break on createdAt desc then id", schema: { $ref: "#/components/schemas/SortKey" } }
+        - { name: sortDir, in: query, description: Defaults to desc for createdAt and asc for every other key, schema: { $ref: "#/components/schemas/SortDir" } }
+      responses:
+        "200":
+          description: Todos with priority, subtaskCount and subtasksDone always present
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Todo" } }
+        "400": { description: A repeated or non-plain-text parameter, or an invalid priority, stageCategory, sortBy or sortDir }
+        "401": { description: Not signed in }
+    post:
+      operationId: createTodo
+      summary: Create a todo; priority is optional and defaults to none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                priority: { $ref: "#/components/schemas/Priority" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Todo" }
+        "400": { description: Invalid body }
+        "404": { description: List or stage not found }
   /todos/stats:
     get:
       operationId: getTodoStats
@@ -143,9 +184,16 @@ paths:
   /todos/{id}:
     patch:
       operationId: updateTodo
-      summary: Update a todo; stageId moves it, done true/false moves it to the first Done / Not started stage
+      summary: Update a todo; stageId moves it, done true/false moves it to the first Done / Not started stage; priority sets its priority
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                priority: { $ref: "#/components/schemas/Priority" }
       responses:
         "200": { description: OK }
         "404": { description: Todo, list or stage not found }
@@ -193,8 +241,182 @@ paths:
       responses:
         "204": { description: Deleted }
         "404": { description: Not found }
+  /todos/{id}/subtasks:
+    get:
+      operationId: listSubtasks
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Ordered by position
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Subtask" } }
+        "404": { description: Todo not found }
+    post:
+      operationId: addSubtask
+      summary: Append a subtask (at most 50 per todo); never changes the todo's done flag or stage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subtask" }
+        "400": { description: Invalid title }
+        "404": { description: Todo not found }
+        "409": { description: The todo already has 50 subtasks }
+  /todos/{id}/subtasks/{sid}:
+    patch:
+      operationId: updateSubtask
+      summary: Change title, done and/or position; a position change renumbers the siblings contiguously from 0
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: sid, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                done: { type: boolean }
+                position: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subtask" }
+        "400": { description: Nothing to change or an invalid value }
+        "404": { description: Todo or subtask not found }
+    delete:
+      operationId: deleteSubtask
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: sid, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Todo or subtask not found }
+  /saved-filters:
+    get:
+      operationId: listSavedFilters
+      responses:
+        "200":
+          description: The caller's saved filters, newest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SavedFilter" } }
+        "401": { description: Not signed in }
+    post:
+      operationId: createSavedFilter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateSavedFilter" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedFilter" }
+        "400": { description: Invalid body }
+        "409": { description: The caller already has a filter with that name, ignoring case }
+  /saved-filters/{id}:
+    patch:
+      operationId: renameSavedFilter
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedFilter" }
+        "400": { description: Invalid name }
+        "404": { description: Not found, or another user's filter }
+        "409": { description: Another of the caller's filters has that name }
+    delete:
+      operationId: deleteSavedFilter
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found, or another user's filter }
 components:
   schemas:
+    Priority:
+      type: string
+      enum: [urgent, high, medium, low, none]
+      default: none
+    SortKey:
+      type: string
+      enum: [priority, dueDate, endDate, createdAt, title]
+    SortDir:
+      type: string
+      enum: [asc, desc]
+    Subtask:
+      type: object
+      required: [id, title, done, position]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        done: { type: boolean }
+        position: { type: integer }
+    Todo:
+      type: object
+      description: A todo; only the fields added by this plan are listed in full.
+      required: [id, title, done, priority, subtaskCount, subtasksDone]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        done: { type: boolean }
+        priority: { $ref: "#/components/schemas/Priority" }
+        subtasks: { type: array, items: { $ref: "#/components/schemas/Subtask" } }
+        subtaskCount: { type: integer }
+        subtasksDone: { type: integer }
+    SavedFilterBody:
+      type: object
+      required: [name, tags, q, priority, stageCategory, sortBy, sortDir]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60, description: Unique per user, ignoring case }
+        tags: { type: array, items: { type: string } }
+        q: { type: string }
+        priority: { type: array, items: { $ref: "#/components/schemas/Priority" } }
+        stageCategory: { type: array, items: { $ref: "#/components/schemas/StageCategory" } }
+        sortBy: { $ref: "#/components/schemas/SortKey" }
+        sortDir: { $ref: "#/components/schemas/SortDir" }
+    CreateSavedFilter:
+      $ref: "#/components/schemas/SavedFilterBody"
+    SavedFilter:
+      allOf:
+        - $ref: "#/components/schemas/SavedFilterBody"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string }
     StageCategory:
       type: string
       enum: [backlog, not_started, in_progress, done, cancelled]

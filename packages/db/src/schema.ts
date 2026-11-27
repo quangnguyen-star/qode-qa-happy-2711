@@ -1,6 +1,6 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { sql } from "drizzle-orm";
-import { boolean, customType, date, index, integer, numeric, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uniqueIndex, unique } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -90,6 +90,7 @@ export const todos = pgTable(
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     listId: text("list_id").references(() => lists.id, { onDelete: "set null" }),
     stageId: text("stage_id").references(() => stages.id),
+    priority: text("priority").notNull().default("none"),
   },
   (t) => [index("todos_user_id_idx").on(t.userId), index("todos_list_id_idx").on(t.listId), index("todos_tags_idx").using("gin", t.tags)],
 );
@@ -166,6 +167,37 @@ export const todoNotes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("todo_notes_todo_id_idx").on(t.todoId)],
+);
+
+/** A checklist item under a todo; ticking them never changes the todo's done flag or stage. */
+export const todoSubtasks = pgTable(
+  "todo_subtasks",
+  {
+    id: text("id").primaryKey(),
+    todoId: text("todo_id")
+      .notNull()
+      .references(() => todos.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    done: boolean("done").notNull().default(false),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("todo_subtasks_todo_id_idx").on(t.todoId)],
+);
+
+/** A named, per-user combination of list filters and sort order; names are unique per user ignoring case. */
+export const savedFilters = pgTable(
+  "saved_filters",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    filter: jsonb("filter").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("saved_filters_user_name_uniq").on(t.userId, sql`lower(${t.name})`)],
 );
 
 // Zod schemas derived from the tables — keeps DB and validation in lockstep.
