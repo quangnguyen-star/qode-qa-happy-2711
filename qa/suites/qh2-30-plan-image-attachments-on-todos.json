@@ -365,6 +365,49 @@
         },
         {
           "kind": "action",
+          "op": "shell",
+          "intent": "owner attaches one PNG through the API",
+          "script": "attachment_probe.sh",
+          "args": [
+            "fill",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pw1",
+            "1"
+          ],
+          "capture": {
+            "owner_count": "$.count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owner's upload landed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "owner_count",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owner sees the thumbnail",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
+            }
+          }
+        },
+        {
+          "kind": "action",
           "op": "click",
           "intent": "sign out",
           "target": {
@@ -497,6 +540,579 @@
             "target": {
               "by": "testid",
               "name": "attachment-delete"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "owner opens the image URL, user B tries the same",
+          "script": "attachment_probe.sh",
+          "args": [
+            "cross",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pw1",
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "owner_status": "$.owner_status",
+            "owner_type": "$.owner_type",
+            "other_status": "$.other_status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owner gets the image",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "owner_status",
+            "value": "200"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the image is served as image/png",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "owner_type",
+            "value": "image/png"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "another user gets 404 on the image URL",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "other_status",
+            "value": "404"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attach one image, open it full size, close it, delete it",
+      "tags": [
+        "attachments",
+        "api"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "attach one PNG through the API",
+          "script": "attachment_probe.sh",
+          "args": [
+            "fill",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pw1",
+            "1"
+          ],
+          "capture": {
+            "upload_status": "$.status",
+            "upload_count": "$.count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the upload was accepted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "upload_status",
+            "value": "201"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the thumbnail is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the image full size",
+          "target": {
+            "by": "testid",
+            "name": "attachment-thumb"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the full-size image is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-full"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "close the full-size view",
+          "target": {
+            "by": "testid",
+            "name": "attachment-close"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the full-size image is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-full"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the attachment",
+          "target": {
+            "by": "testid",
+            "name": "attachment-delete"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the thumbnail is gone after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the add control is back",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-add"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Three attached images hide the add control and a fourth upload is refused",
+      "tags": [
+        "attachments",
+        "api"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "attach three PNGs through the API",
+          "script": "attachment_probe.sh",
+          "args": [
+            "fill",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pw1",
+            "3"
+          ],
+          "capture": {
+            "fill_count": "$.count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "three attachments exist",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "fill_count",
+            "value": "3"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "thumbnails are shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the add control is hidden at three images",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-add"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "try a fourth upload",
+          "script": "attachment_probe.sh",
+          "args": [
+            "extra",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "extra_status": "$.status",
+            "extra_count": "$.count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the fourth upload is refused with 409",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "extra_status",
+            "value": "409"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the count stays at three",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "extra_count",
+            "value": "3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Non-image and spoofed uploads are rejected and nothing is attached",
+      "tags": [
+        "attachments",
+        "api"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "upload text/plain and spoofed png bytes",
+          "script": "attachment_probe.sh",
+          "args": [
+            "reject",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "text_status": "$.text_status",
+            "spoofed_status": "$.spoofed_status",
+            "unchanged": "$.unchanged"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "text/plain is refused with 415",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "text_status",
+            "value": "415"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "spoofed image bytes are refused with 400",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "spoofed_status",
+            "value": "400"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the attachment count is unchanged",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "unchanged",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no thumbnail appears after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
             }
           }
         }
