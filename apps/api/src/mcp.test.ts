@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Annotation, SavedFilter, Stage, Subtask, Todo, TodoNote } from "@scaffold/shared";
+import type { Activity, Annotation, Comment, SavedFilter, Stage, Subtask, Todo, TodoNote } from "@scaffold/shared";
 import { createApp } from "./app";
-import type { Store, TodoFilter } from "./store";
+import { NOTE_TOO_LONG, type Store, type TodoFilter } from "./store";
 
 type Row = Omit<Todo, "stage"> & { userId: string; stageId: string };
 type StagedTodo = Omit<Todo, "status"> & { stageId: string; stage: { id: string; name: string; color: string; category: string } };
@@ -24,7 +24,12 @@ function fakeStore() {
   const keys = new Map<string, { userId: string; revoked: boolean }>();
   const rows: Row[] = [];
   const notes: (TodoNote & { todoId: string; userId: string })[] = [];
+  const comments: (Comment & { todoId: string })[] = [];
+  const events: (Activity & { todoId: string })[] = [];
   const annotations: (Annotation & { userId: string })[] = [];
+  const record = (todoId: string, kind: Activity["kind"], opts?: { source?: Activity["source"] }) => {
+    events.push({ id: randomUUID(), todoId, kind, source: opts?.source ?? "user", createdAt: new Date().toISOString(), data: {} });
+  };
   const subtasks: (Subtask & { todoId: string })[] = [];
   const savedFilters: (SavedFilter & { userId: string })[] = [
     { id: "f-1", userId: "user-a", name: "Urgent first", tags: [], q: "", priority: ["urgent", "high"], stageCategory: [], sortBy: "title", sortDir: "desc" },
@@ -70,8 +75,9 @@ function fakeStore() {
       subtasks.push(created);
       return created;
     },
-    async updateSubtask(userId: string, todoId: string, subtaskId: string, patch: Partial<Subtask>) {
+    async updateSubtask(userId: string, todoId: string, subtaskId: string, patch: Partial<Subtask>, opts?: { source?: Activity["source"] }) {
       const found = own(userId, todoId) && subtasks.find((st) => st.id === subtaskId && st.todoId === todoId);
+      if (found && patch.done) record(todoId, "subtask_ticked", opts);
       return found ? Object.assign(found, patch) : null;
     },
     async deleteSubtask(userId: string, todoId: string, subtaskId: string) {
@@ -90,7 +96,7 @@ function fakeStore() {
       const byName = mine.filter((s) => s.name.toLowerCase() === nameOrId.toLowerCase());
       return byName.length > 1 ? ("ambiguous" as const) : (byName[0] ?? null);
     },
-    async createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null, note?: string | null, tags: string[] = [], stageId: string = stagesOf(userId)[0].id, startDate?: string | null, effortHours?: number | null, priority?: string) {
+    async createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null, note?: string | null, tags: string[] = [], stageId: string = stagesOf(userId)[0].id, startDate?: string | null, effortHours?: number | null, priority?: string, opts?: { source?: Activity["source"] }) {
       const row = {
         id: randomUUID(),
         userId,
@@ -105,9 +111,10 @@ function fakeStore() {
         tags,
       } as unknown as Row;
       rows.push(row);
+      record(row.id, "created", opts);
       return strip(row);
     },
-    async updateTodo(userId: string, id: string, patch: Partial<Row>) {
+    async updateTodo(userId: string, id: string, patch: Partial<Row>, opts?: { source?: Activity["source"] }) {
       const row = own(userId, id);
       if (!row) return null;
       if (patch.stageId !== undefined && patch.stageId !== row.stageId) {
@@ -123,13 +130,35 @@ function fakeStore() {
       const due = patch.dueDate !== undefined ? patch.dueDate : row.dueDate;
       if (start && due && start > due) return "start_after_due" as const;
       for (const [k, v] of Object.entries(patch)) if (v !== undefined) (row as Record<string, unknown>)[k] = v;
+      if (patch.stageId !== undefined) record(id, "stage_moved", opts);
       return strip(row);
     },
     async addTodoNote(userId: string, todoId: string, body: string, source: TodoNote["source"]) {
       if (!own(userId, todoId)) return null;
+      const row = own(userId, todoId)!;
+      const next = row.note ? `${row.note}\n\n${body}` : body;
+      if (next.length > 2000) throw new Error(NOTE_TOO_LONG);
+      row.note = next;
       const note = { id: randomUUID(), body, source, createdAt: new Date().toISOString(), todoId, userId };
       notes.push(note);
       return { id: note.id, body, source, createdAt: note.createdAt };
+    },
+    async addComment(userId: string, todoId: string, body: string, source: Comment["source"] = "user") {
+      if (!own(userId, todoId)) return null;
+      const comment = { id: randomUUID(), body, source, createdAt: new Date().toISOString(), editedAt: null, todoId };
+      comments.push(comment);
+      return { id: comment.id, body, source, createdAt: comment.createdAt, editedAt: null };
+    },
+    async getTodoDetail(userId: string, todoId: string) {
+      const row = own(userId, todoId);
+      return row ? { ...strip(row), subtasks: subtasks.filter((st) => st.todoId === todoId), annotationCount: 0, access: "owner" as const } : null;
+    },
+    async listThread(userId: string, todoId: string) {
+      if (!own(userId, todoId)) return null;
+      return [
+        ...comments.filter((c) => c.todoId === todoId).map((c) => ({ type: "comment" as const, ...c })),
+        ...events.filter((e) => e.todoId === todoId).map((e) => ({ type: "activity" as const, ...e })),
+      ];
     },
     async upsertAnnotation(userId: string, todoId: string, view: Annotation["view"], body: string, source: Annotation["source"] = "user") {
       if (!own(userId, todoId)) return null;
@@ -150,7 +179,7 @@ function fakeStore() {
     const key = keys.get(hashOf(token));
     if (key) key.revoked = true;
   };
-  return { store: store as unknown as Store, addKey, revoke, notes, annotations };
+  return { store: store as unknown as Store, addKey, revoke, notes, annotations, events };
 }
 
 const rpc = (method: string, params?: unknown, id: number | undefined = 1) => ({ jsonrpc: "2.0", id, method, params });
@@ -203,7 +232,7 @@ describe("MCP server", () => {
     const list = await post(rpc("tools/list"));
     expect((list.body.result.tools as { name: string }[]).map((t) => t.name).sort()).toEqual(
       [
-        "add_note", "add_subtask", "annotate", "create_todo", "delete_subtask", "get_todo", "list_saved_filters", "list_stages", "list_todos", "move_todo", "update_subtask", "update_todo",
+        "add_comment", "add_note", "add_subtask", "annotate", "create_todo", "delete_subtask", "get_todo", "list_saved_filters", "list_stages", "list_todos", "move_todo", "update_subtask", "update_todo",
       ],
     );
     expect(JSON.stringify(list.body.result.tools)).not.toMatch(/status/);
@@ -229,6 +258,7 @@ describe("MCP server", () => {
     const added = await call(a, "add_note", { todoId: todo.id, body: "Draft is ready" });
     expect(JSON.parse(added.text)).toMatchObject({ body: "Draft is ready", source: "claude" });
     expect(notes).toHaveLength(1);
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("Draft is ready");
 
     await call(a, "annotate", { todoId: todo.id, view: "board", body: "first" });
     const second = await call(a, "annotate", { todoId: todo.id, view: "board", body: "second" });
@@ -248,6 +278,36 @@ describe("MCP server", () => {
     expect((await call(a, "add_note", { todoId: todo.id, body: "  " })).isError).toBe(true);
     const cleared = JSON.parse((await call(a, "update_todo", { id: todo.id, dueDate: null })).text) as StagedTodo;
     expect(cleared.dueDate).toBeNull();
+  });
+
+  it("appends notes with a blank line and refuses an over-limit append untouched", async () => {
+    const { a, call } = setup();
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t", note: "first" })).text) as StagedTodo;
+    await call(a, "add_note", { todoId: todo.id, body: "second" });
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("first\n\nsecond");
+    const refused = await call(a, "add_note", { todoId: todo.id, body: "x".repeat(2000) });
+    expect(refused).toMatchObject({ isError: true, text: NOTE_TOO_LONG });
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("first\n\nsecond");
+  });
+
+  it("adds comments as claude and returns comments and activity from get_todo", async () => {
+    const { a, b, call, events } = setup();
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t" })).text) as StagedTodo;
+    const comment = JSON.parse((await call(a, "add_comment", { todoId: todo.id, body: "  looks good " })).text) as Comment;
+    expect(comment).toMatchObject({ body: "looks good", source: "claude" });
+    await call(a, "move_todo", { id: todo.id, stage: "doing" });
+    const sub = JSON.parse((await call(a, "add_subtask", { todoId: todo.id, title: "step" })).text) as Subtask;
+    await call(a, "update_subtask", { todoId: todo.id, subtaskId: sub.id, done: true });
+    await call(a, "update_todo", { id: todo.id, stage: "done" });
+    const detail = JSON.parse((await call(a, "get_todo", { id: todo.id })).text);
+    expect(detail.comments).toEqual([expect.objectContaining({ id: comment.id, source: "claude" })]);
+    expect(detail.activity.map((e: Activity) => e.kind)).toEqual(["created", "stage_moved", "subtask_ticked", "stage_moved"]);
+    expect(detail.activity.every((e: Activity) => e.source === "claude")).toBe(true);
+    expect(events).toHaveLength(4);
+    expect((await call(a, "add_comment", { todoId: todo.id, body: "" })).isError).toBe(true);
+    expect((await call(a, "add_comment", { todoId: todo.id, body: "x".repeat(2001) })).isError).toBe(true);
+    expect((await call(b, "add_comment", { todoId: todo.id, body: "hi" })).text).toBe("not found");
+    expect((await call(b, "get_todo", { id: todo.id })).text).toBe("not found");
   });
 
   it("lists stages with the allowed moves resolved to names", async () => {

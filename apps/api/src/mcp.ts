@@ -2,6 +2,7 @@ import express, { Router, type NextFunction, type Request, type Response } from 
 import {
   AnnotationBodySchema,
   AnnotationViewSchema,
+  CommentBodySchema,
   CreateTodoSchema,
   CreateSubtaskSchema,
   EFFORT_INVALID,
@@ -17,13 +18,14 @@ import {
   type User,
 } from "@scaffold/shared";
 import { hashToken } from "./auth";
-import type { Store, TodoFilter } from "./store";
+import { NOTE_TOO_LONG, type Store, type TodoFilter, type WriteOptions } from "./store";
 
 type Refused = { refused: string };
 
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_QUERY_LENGTH = 200;
 const MAX_NOTE_LENGTH = 2000;
+const CLAUDE: WriteOptions = { source: "claude" };
 
 type Json = Record<string, unknown>;
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -58,7 +60,7 @@ const TOOLS = [
     sortDir: { type: "string", enum: SortDirSchema.options, description: "asc or desc; default desc for createdAt, asc otherwise" },
     savedFilter: str("Name of one of your saved filters (case-insensitive); explicit arguments override its values"),
   }),
-  tool("get_todo", "Get one todo, including its notes and subtasks", { id: str("Todo id") }, ["id"]),
+  tool("get_todo", "Get one todo with its description (note), subtasks, comments and activity, newest first; legacy notes stay in notes", { id: str("Todo id") }, ["id"]),
   tool(
     "create_todo",
     "Create a todo",
@@ -77,7 +79,8 @@ const TOOLS = [
   ),
   tool("delete_subtask", "Delete a subtask", { todoId: str("Todo id"), subtaskId: str("Subtask id") }, ["todoId", "subtaskId"]),
   tool("list_saved_filters", "List your saved filters", {}),
-  tool("add_note", "Add a note to a todo, saved as written by Claude", { todoId: str("Todo id"), body: str("Note text") }, ["todoId", "body"]),
+  tool("add_note", "Append text to a todo's description after a blank line; refused untouched if the description would exceed 2000 characters", { todoId: str("Todo id"), body: str("Text to append, 1 to 2000 characters") }, ["todoId", "body"]),
+  tool("add_comment", "Post a comment on a todo, shown as via Claude", { todoId: str("Todo id"), body: str("1 to 2000 characters") }, ["todoId", "body"]),
   tool("annotate", "Set the annotation on a todo for one view, saved as written by Claude", { todoId: str("Todo id"), view, body: str("1 to 500 characters") }, ["todoId", "view", "body"]),
 ];
 
@@ -152,8 +155,12 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
     case "get_todo": {
       const id = requiredId(args.id);
       if (!id) return fail("id is required");
-      const todo = (await store.listTodos(userId)).find((t) => t.id === id);
-      return todo ? ok(todo) : NOT_FOUND;
+      const todo = await store.getTodoDetail(userId, id);
+      if (!todo) return NOT_FOUND;
+      const thread = (await store.listThread(userId, id)) ?? [];
+      const comments = thread.flatMap((i) => (i.type === "comment" ? [{ id: i.id, body: i.body, source: i.source, createdAt: i.createdAt, editedAt: i.editedAt }] : []));
+      const activity = thread.flatMap((i) => (i.type === "activity" ? [{ id: i.id, kind: i.kind, source: i.source, createdAt: i.createdAt, data: i.data }] : []));
+      return ok({ ...todo, comments, activity });
     }
     case "create_todo": {
       const parsed = CreateTodoSchema.safeParse(args);
@@ -161,7 +168,7 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
       const { title, dueDate, listId, note, tags, startDate, effortHours, priority: newPriority } = parsed.data;
       const picked = args.stage === undefined ? undefined : await pickStage(store, userId, args.stage);
       if (picked && "error" in picked) return picked.error;
-      const todo = await store.createTodo(userId, title, dueDate, listId, note?.trim() === "" ? null : note, tags, picked?.stage.id, startDate, effortHours, newPriority);
+      const todo = await store.createTodo(userId, title, dueDate, listId, note?.trim() === "" ? null : note, tags, picked?.stage.id, startDate, effortHours, newPriority, CLAUDE);
       return todo ? ok(todo) : fail("list not found");
     }
     case "update_todo": {
@@ -191,7 +198,7 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
         if (!parsed.success) return fail(describe(parsed.error));
         Object.assign(patch, { dueDate: parsed.data.dueDate, startDate: parsed.data.startDate, effortHours: parsed.data.effortHours });
       }
-      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, stageId: picked?.stage.id, priority: newPriority } as Parameters<Store["updateTodo"]>[2]);
+      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, stageId: picked?.stage.id, priority: newPriority } as Parameters<Store["updateTodo"]>[2], CLAUDE);
       if (result === "start_after_due") return fail(START_AFTER_DUE);
       if (isRefused(result)) return fail(result.refused);
       return result ? ok(result) : NOT_FOUND;
@@ -213,7 +220,7 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
       if (!id) return fail("id is required");
       const picked = await pickStage(store, userId, args.stage);
       if ("error" in picked) return picked.error;
-      const result = await store.updateTodo(userId, id, { stageId: picked.stage.id } as Parameters<Store["updateTodo"]>[2]);
+      const result = await store.updateTodo(userId, id, { stageId: picked.stage.id } as Parameters<Store["updateTodo"]>[2], CLAUDE);
       if (isRefused(result)) return fail(result.refused);
       return result && result !== "start_after_due" ? ok(result) : NOT_FOUND;
     }
@@ -234,7 +241,7 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
       const { title, done, position } = args;
       const parsed = UpdateSubtaskSchema.safeParse({ title, done, position });
       if (!parsed.success) return fail("Provide title (1 to 200 characters), done (boolean) and/or position (integer, 0 or more)");
-      const subtask = await store.updateSubtask(userId, todoId, subtaskId, parsed.data);
+      const subtask = await store.updateSubtask(userId, todoId, subtaskId, parsed.data, CLAUDE);
       return subtask ? ok(subtask) : NOT_FOUND;
     }
     case "delete_subtask": {
@@ -250,8 +257,21 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
       if (!todoId) return fail("todoId is required");
       const body = typeof args.body === "string" ? args.body.trim() : "";
       if (body === "" || body.length > MAX_NOTE_LENGTH) return fail("body must be between 1 and 2000 characters");
-      const note = await store.addTodoNote(userId, todoId, body, "claude");
-      return note ? ok(note) : NOT_FOUND;
+      try {
+        const note = await store.addTodoNote(userId, todoId, body, "claude");
+        return note ? ok(note) : NOT_FOUND;
+      } catch (err) {
+        if (err instanceof Error && err.message === NOTE_TOO_LONG) return fail(NOTE_TOO_LONG);
+        throw err;
+      }
+    }
+    case "add_comment": {
+      const todoId = requiredId(args.todoId);
+      if (!todoId) return fail("todoId is required");
+      const parsed = CommentBodySchema.safeParse({ body: args.body });
+      if (!parsed.success) return fail("body must be between 1 and 2000 characters");
+      const comment = await store.addComment(userId, todoId, parsed.data.body, "claude");
+      return comment ? ok(comment) : NOT_FOUND;
     }
     case "annotate": {
       const todoId = requiredId(args.todoId);
