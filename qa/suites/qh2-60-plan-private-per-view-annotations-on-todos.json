@@ -1,0 +1,1186 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-60-annotations",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-60-annotations",
+    "email": "qa+qh2-60-annotations@gomu.ai",
+    "tag": "QA RUN qh2-60-annotations"
+  },
+  "scenarios": [
+    {
+      "name": "Annotating a todo in the List survives reload, edit and delete",
+      "tags": [
+        "happy-path",
+        "annotations",
+        "list"
+      ],
+      "session": false,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} annotate list todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} annotate list todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Annotate",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "nth": -1
+          },
+          "value": "QA RUN {{run_id}} list note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker appears",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} annotate list todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker persists after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} annotate list todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotation for \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list note"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read list annotations",
+          "script": "annotation_probe.sh",
+          "args": [
+            "list",
+            "qa+{{run_id}}-s1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "a_list": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count list annotations",
+          "from_capture": "a_list",
+          "expr": "(if type==\"array\" then . else (.annotations // []) end) | length",
+          "capture": {
+            "a_list_n": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored one list annotation",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "a_list_n",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Edit",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Edit annotation for \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the new text",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "nth": -1
+          },
+          "value": "QA RUN {{run_id}} list note edited"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the edit",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the note again",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotation for \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edited note is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list note edited"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete annotation for \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker disappears",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} annotate list todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read list annotations after delete",
+          "script": "annotation_probe.sh",
+          "args": [
+            "list",
+            "qa+{{run_id}}-s1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "a_after": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count list annotations after delete",
+          "from_capture": "a_after",
+          "expr": "(if type==\"array\" then . else (.annotations // []) end) | length",
+          "capture": {
+            "a_after_n": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server holds no list annotation",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "a_after_n",
+            "value": "0"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "A List annotation does not show on the Board and vice versa",
+      "tags": [
+        "happy-path",
+        "annotations",
+        "board"
+      ],
+      "session": false,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s2@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} per view todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} per view todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Annotate",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} per view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "nth": -1
+          },
+          "value": "QA RUN {{run_id}} list only note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker appears",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} per view todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is on the board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotate \"QA RUN {{run_id}} per view todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no marker on the board",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} per view todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Annotate",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} per view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "nth": -1
+          },
+          "value": "QA RUN {{run_id}} board only note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker appears",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} per view todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the board note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotation for \"QA RUN {{run_id}} per view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the board note is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} board only note"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the list note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotation for \"QA RUN {{run_id}} per view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list note is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list only note"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read board annotations",
+          "script": "annotation_probe.sh",
+          "args": [
+            "board",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "a_board": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count board annotations",
+          "from_capture": "a_board",
+          "expr": "(if type==\"array\" then . else (.annotations // []) end) | length",
+          "capture": {
+            "a_board_n": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one board annotation stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "a_board_n",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read list annotations",
+          "script": "annotation_probe.sh",
+          "args": [
+            "list",
+            "qa+{{run_id}}-s2@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "a_l2": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count list annotations",
+          "from_capture": "a_l2",
+          "expr": "(if type==\"array\" then . else (.annotations // []) end) | length",
+          "capture": {
+            "a_l2_n": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one list annotation stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "a_l2_n",
+            "value": "1"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Another user never sees my annotation",
+      "tags": [
+        "happy-path",
+        "annotations",
+        "privacy"
+      ],
+      "session": false,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s3a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} private todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} private todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Annotate",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} private todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "nth": -1
+          },
+          "value": "QA RUN {{run_id}} private note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker appears",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} private todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s3b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B sees no marker",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} private todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read user B list annotations",
+          "script": "annotation_probe.sh",
+          "args": [
+            "list",
+            "qa+{{run_id}}-s3b@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "a_b": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count user B annotations",
+          "from_capture": "a_b",
+          "expr": "(if type==\"array\" then . else (.annotations // []) end) | length",
+          "capture": {
+            "a_b_n": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B has no annotations",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "a_b_n",
+            "value": "0"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Annotating a completed todo from Progress recently completed",
+      "tags": [
+        "happy-path",
+        "annotations",
+        "progress"
+      ],
+      "session": false,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s4@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} recent todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} recent todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} recent todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Progress",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "recently completed list is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-recent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is annotatable there",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotate \"QA RUN {{run_id}} recent todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Annotate",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} recent todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "nth": -1
+          },
+          "value": "QA RUN {{run_id}} recent note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker appears",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} recent todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload Progress",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker persists",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} recent todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotation for \"QA RUN {{run_id}} recent todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} recent note"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read progress annotations",
+          "script": "annotation_probe.sh",
+          "args": [
+            "progress",
+            "qa+{{run_id}}-s4@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "a_prog": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count progress annotations",
+          "from_capture": "a_prog",
+          "expr": "(if type==\"array\" then . else (.annotations // []) end) | length",
+          "capture": {
+            "a_prog_n": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one progress annotation stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "a_prog_n",
+            "value": "1"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}
