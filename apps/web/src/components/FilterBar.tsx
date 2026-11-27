@@ -1,5 +1,25 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { Priority, StageCategory } from "@/lib/api";
+
+const PRIORITIES: { value: Priority; label: string }[] = [
+  { value: "urgent", label: "Urgent" },
+  { value: "high", label: "High" },
+  { value: "medium", label: "Medium" },
+  { value: "low", label: "Low" },
+  { value: "none", label: "No priority" },
+];
+
+const CATEGORIES: { value: StageCategory; label: string }[] = [
+  { value: "backlog", label: "Backlog" },
+  { value: "not_started", label: "Not started" },
+  { value: "in_progress", label: "In progress" },
+  { value: "done", label: "Done" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const chipClass = (on: boolean) =>
+  `rounded-full border border-[var(--color-input)] px-2 py-0.5 text-xs ${on ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]" : ""}`;
 
 export function FilterBar({
   tags,
@@ -8,6 +28,10 @@ export function FilterBar({
   onSearch,
   onToggle,
   onClear,
+  priority = [],
+  onPriority,
+  stageCategory = [],
+  onStageCategory,
 }: {
   tags: string[];
   selected: string[];
@@ -15,8 +39,13 @@ export function FilterBar({
   onSearch: (value: string) => void;
   onToggle: (tag: string) => void;
   onClear: () => void;
+  priority?: Priority[];
+  onPriority?: (priority: Priority) => void;
+  stageCategory?: StageCategory[];
+  onStageCategory?: (category: StageCategory) => void;
 }) {
-  const active = selected.length > 0 || search.trim() !== "";
+  const active =
+    selected.length > 0 || search.trim() !== "" || priority.length > 0 || stageCategory.length > 0;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -38,6 +67,44 @@ export function FilterBar({
           </Button>
         )}
       </div>
+      {onPriority && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by priority">
+          {PRIORITIES.map((p) => {
+            const on = priority.includes(p.value);
+            return (
+              <button
+                key={p.value}
+                type="button"
+                data-testid={`priority-filter-${p.value}`}
+                aria-pressed={on}
+                className={chipClass(on)}
+                onClick={() => onPriority(p.value)}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {onStageCategory && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by stage category">
+          {CATEGORIES.map((c) => {
+            const on = stageCategory.includes(c.value);
+            return (
+              <button
+                key={c.value}
+                type="button"
+                data-testid={`category-filter-${c.value}`}
+                aria-pressed={on}
+                className={chipClass(on)}
+                onClick={() => onStageCategory(c.value)}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by tag">
           {tags.map((tag) => {

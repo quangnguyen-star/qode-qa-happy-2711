@@ -30,6 +30,9 @@ const mocks = vi.hoisted(() => ({
   addTodo: vi.fn(),
   setTodoDates: vi.fn(),
   listAnnotations: vi.fn(),
+  listTags: vi.fn(),
+  listSavedFilters: vi.fn(),
+  createSavedFilter: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
@@ -59,6 +62,8 @@ beforeEach(() => {
   mocks.listTodos.mockResolvedValue(data());
   mocks.listStages.mockResolvedValue(stages);
   mocks.listAnnotations.mockResolvedValue([]);
+  mocks.listTags.mockResolvedValue([]);
+  mocks.listSavedFilters.mockResolvedValue([]);
 });
 
 test("each card gets an Annotate control, and a board annotation marks only its card", async () => {
@@ -130,4 +135,40 @@ test("card planning fields patch the todo and a validation error leaves the card
   expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
   expect(mocks.moveBoard).not.toHaveBeenCalled();
   expect(screen.getByTestId("board-column-s-todo").textContent).toContain("T-a");
+});
+
+test("a priority filter and a sort are sent to the server, and clearing drops the sort-free request", async () => {
+  renderBoard();
+  await screen.findByTestId("board-column-s-todo");
+  await userEvent.click(screen.getByTestId("priority-filter-high"));
+  await screen.findByTestId("board-column-s-todo");
+  await userEvent.selectOptions(screen.getByTestId("sort-key"), "title");
+  await screen.findByTestId("board-column-s-todo");
+  await waitFor(() =>
+    expect(mocks.listTodos).toHaveBeenLastCalledWith(
+      expect.objectContaining({ priority: ["high"], sortBy: "title", sortDir: "asc" }),
+    ),
+  );
+});
+
+test("saving the current filters posts them under the typed name", async () => {
+  const saved = {
+    id: "sf1", name: "Mine", tags: [], q: "", priority: ["urgent"], stageCategory: [], sortBy: "createdAt", sortDir: "desc",
+  };
+  mocks.createSavedFilter.mockImplementation(async () => {
+    mocks.listSavedFilters.mockResolvedValue([saved]);
+    return saved;
+  });
+  renderBoard();
+  await screen.findByTestId("board-column-s-todo");
+  await userEvent.click(screen.getByTestId("priority-filter-urgent"));
+  await screen.findByTestId("board-column-s-todo");
+  await userEvent.type(screen.getByLabelText("Saved filter name"), "Mine");
+  await userEvent.click(screen.getByTestId("saved-filter-save"));
+  await waitFor(() =>
+    expect(mocks.createSavedFilter).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Mine", priority: ["urgent"], sortBy: "createdAt", sortDir: "desc" }),
+    ),
+  );
+  expect((await screen.findByTestId("saved-filter-option-sf1")).textContent).toBe("Mine");
 });

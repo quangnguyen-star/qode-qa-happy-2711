@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Attachments } from "@/components/Attachments";
 import { TagEditor, normalizeTag } from "@/components/TagEditor";
 import { FilterBar } from "@/components/FilterBar";
+import { SortMenu } from "@/components/SortMenu";
+import { SavedFilters } from "@/components/SavedFilters";
+import { useTodoFilters } from "@/lib/useTodoFilters";
 import { Note } from "@/components/Note";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
@@ -19,7 +22,6 @@ import { isDoneTodo } from "@/lib/stage";
 const TODOS_KEY = ["todos"] as const;
 const NOTE_MAX = 2000;
 const TAGS_KEY = ["tags"] as const;
-const SEARCH_DEBOUNCE_MS = 250;
 
 function NoteEditor({
   todo,
@@ -122,19 +124,12 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
 
   const [selectedList, setSelectedList] = useState<string | null>(null);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    const id = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [searchInput]);
+  const f = useTodoFilters();
+  const { selectedTags, setSelectedTags, searchInput, setSearchInput, search } = f;
 
   const todos = useQuery({
-    queryKey: [...TODOS_KEY, selectedList, selectedTags, search],
-    queryFn: () =>
-      api.listTodos({ listId: selectedList ?? undefined, tags: selectedTags, q: search }),
+    queryKey: [...TODOS_KEY, selectedList, f.filters],
+    queryFn: () => api.listTodos({ ...f.filters, listId: selectedList ?? undefined }),
   });
   const tagsQuery = useQuery({ queryKey: TAGS_KEY, queryFn: api.listTags });
   const allTags = Array.isArray(tagsQuery.data) ? tagsQuery.data : [];
@@ -247,13 +242,8 @@ export default function HomePage() {
   }
 
   const items = todos.data ?? [];
-  const filtersActive = selectedTags.length > 0 || search !== "";
-
-  function clearFilters() {
-    setSelectedTags([]);
-    setSearchInput("");
-    setSearch("");
-  }
+  const filtersActive = f.active;
+  const clearFilters = f.clear;
   const today = localToday();
 
   return (
@@ -342,10 +332,25 @@ export default function HomePage() {
           selected={selectedTags}
           search={searchInput}
           onSearch={setSearchInput}
-          onToggle={(tag) =>
-            setSelectedTags((cur) => (cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]))
-          }
+          onToggle={f.toggleTag}
           onClear={clearFilters}
+          priority={f.priority}
+          onPriority={f.togglePriority}
+          stageCategory={f.stageCategory}
+          onStageCategory={f.toggleStageCategory}
+        />
+        <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
+        <SavedFilters
+          current={{
+            name: "",
+            tags: selectedTags,
+            q: search,
+            priority: f.priority,
+            stageCategory: f.stageCategory,
+            sortBy: f.sortBy ?? "createdAt",
+            sortDir: f.sortBy ? f.sortDir : "desc",
+          }}
+          onApply={f.apply}
         />
         {error && (
           <p role="alert" className="text-sm text-[var(--color-destructive)]">

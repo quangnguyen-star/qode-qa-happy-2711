@@ -1,0 +1,176 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api, type SavedFilter, type SavedFilterInput } from "@/lib/api";
+
+export const SAVED_FILTERS_KEY = ["saved-filters"] as const;
+const NAME_MAX = 60;
+
+function messageOf(err: Error): string {
+  const status = (err as { status?: number }).status;
+  return status === 409 ? "A saved filter with that name already exists" : err.message;
+}
+
+export function SavedFilters({
+  current,
+  onApply,
+}: {
+  current: SavedFilterInput;
+  onApply: (filter: SavedFilter) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [renameDraft, setRenameDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const query = useQuery({ queryKey: SAVED_FILTERS_KEY, queryFn: api.listSavedFilters });
+  const filters = Array.isArray(query.data) ? query.data : [];
+  const selected = filters.find((f) => f.id === selectedId) ?? null;
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: SAVED_FILTERS_KEY });
+  const onError = (err: Error) => setError(messageOf(err));
+
+  const save = useMutation({
+    mutationFn: (input: SavedFilterInput) => api.createSavedFilter(input),
+    onSuccess: (created) => {
+      setName("");
+      setSelectedId(created?.id ?? "");
+      return refresh();
+    },
+    onError,
+  });
+  const rename = useMutation({
+    mutationFn: (v: { id: string; name: string }) => api.renameSavedFilter(v.id, v.name),
+    onSuccess: () => {
+      setRenameDraft(null);
+      return refresh();
+    },
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteSavedFilter(id),
+    onSuccess: () => {
+      setSelectedId("");
+      setRenameDraft(null);
+      return refresh();
+    },
+    onError,
+  });
+
+  function validName(raw: string): string | null {
+    const trimmed = raw.trim();
+    if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
+      setError(`Name must be 1-${NAME_MAX} characters`);
+      return null;
+    }
+    setError(null);
+    return trimmed;
+  }
+
+  function pick(id: string) {
+    setSelectedId(id);
+    setRenameDraft(null);
+    setError(null);
+    const f = filters.find((x) => x.id === id);
+    if (f) onApply(f);
+  }
+
+  return (
+    <div className="space-y-2" data-testid="saved-filters">
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="saved-filter-pick" className="text-sm">
+          Saved filters
+        </label>
+        <select
+          id="saved-filter-pick"
+          data-testid="saved-filter-pick"
+          className="h-9 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
+          value={selectedId}
+          onChange={(e) => pick(e.target.value)}
+        >
+          <option value="">Choose a saved filter</option>
+          {filters.map((f) => (
+            <option key={f.id} value={f.id} data-testid={`saved-filter-option-${f.id}`}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        {selected && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-testid={`saved-filter-rename-${selected.id}`}
+              aria-label={`Rename saved filter "${selected.name}"`}
+              onClick={() => setRenameDraft(renameDraft === null ? selected.name : null)}
+            >
+              Rename
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-testid={`saved-filter-delete-${selected.id}`}
+              aria-label={`Delete saved filter "${selected.name}"`}
+              onClick={() => remove.mutate(selected.id)}
+            >
+              Delete
+            </Button>
+          </>
+        )}
+      </div>
+      {selected && renameDraft !== null && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const next = validName(renameDraft);
+            if (next) rename.mutate({ id: selected.id, name: next });
+          }}
+        >
+          <Input
+            aria-label="New saved filter name"
+            data-testid="saved-filter-rename-input"
+            className="w-48"
+            maxLength={NAME_MAX}
+            value={renameDraft}
+            onChange={(e) => setRenameDraft(e.target.value)}
+          />
+          <Button type="submit" size="sm" data-testid="saved-filter-rename-save" disabled={rename.isPending}>
+            Save name
+          </Button>
+        </form>
+      )}
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const trimmed = validName(name);
+          if (trimmed) save.mutate({ ...current, name: trimmed });
+        }}
+      >
+        <label htmlFor="saved-filter-name" className="text-sm">
+          Saved filter name
+        </label>
+        <Input
+          id="saved-filter-name"
+          data-testid="saved-filter-name"
+          className="w-48"
+          maxLength={NAME_MAX}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button type="submit" size="sm" data-testid="saved-filter-save" disabled={save.isPending}>
+          Save filter
+        </Button>
+      </form>
+      {error && (
+        <p role="alert" data-testid="saved-filter-error" className="text-sm text-[var(--color-destructive)]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

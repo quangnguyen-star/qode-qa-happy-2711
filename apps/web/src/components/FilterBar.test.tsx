@@ -42,3 +42,16 @@ test("the labelled search input reports typing", async () => {
   await userEvent.type(screen.getByLabelText("Search todos"), "a");
   expect(props.onSearch).toHaveBeenCalledWith("a");
 });
+
+test("priority and stage category chips toggle and count as active filters", async () => {
+  const onPriority = vi.fn();
+  const onStageCategory = vi.fn();
+  setup({ priority: ["high"], onPriority, stageCategory: [], onStageCategory });
+  expect(screen.getByTestId("priority-filter-high").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("priority-filter-low").getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByTestId("filters-clear")).toBeTruthy();
+  await userEvent.click(screen.getByTestId("priority-filter-low"));
+  await userEvent.click(screen.getByTestId("category-filter-in_progress"));
+  expect(onPriority).toHaveBeenCalledWith("low");
+  expect(onStageCategory).toHaveBeenCalledWith("in_progress");
+});

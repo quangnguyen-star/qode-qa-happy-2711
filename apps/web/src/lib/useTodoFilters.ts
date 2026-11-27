@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import type { Priority, SavedFilter, SortDir, SortKey, StageCategory, TodoFilters } from "@/lib/api";
+
+const SEARCH_DEBOUNCE_MS = 250;
+
+function toggled<T>(list: T[], value: T): T[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+// Filter and sort state shared by the list and the board. A null sortBy means no sort was
+// chosen, so manual order stays.
+export function useTodoFilters() {
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [priority, setPriority] = useState<Priority[]>([]);
+  const [stageCategory, setStageCategory] = useState<StageCategory[]>([]);
+  const [sortBy, setSortBy] = useState<SortKey | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
+  const filters: TodoFilters = {
+    tags: selectedTags,
+    q: search,
+    priority,
+    stageCategory,
+    ...(sortBy ? { sortBy, sortDir } : {}),
+  };
+
+  return {
+    filters,
+    selectedTags,
+    setSelectedTags,
+    toggleTag: (tag: string) => setSelectedTags((cur) => toggled(cur, tag)),
+    searchInput,
+    setSearchInput,
+    search,
+    priority,
+    togglePriority: (p: Priority) => setPriority((cur) => toggled(cur, p)),
+    stageCategory,
+    toggleStageCategory: (c: StageCategory) => setStageCategory((cur) => toggled(cur, c)),
+    sortBy,
+    sortDir,
+    setSort: (key: SortKey | null, dir: SortDir) => {
+      setSortBy(key);
+      setSortDir(dir);
+    },
+    active:
+      selectedTags.length > 0 || search !== "" || priority.length > 0 || stageCategory.length > 0,
+    clear: () => {
+      setSelectedTags([]);
+      setSearchInput("");
+      setSearch("");
+      setPriority([]);
+      setStageCategory([]);
+    },
+    apply: (f: SavedFilter) => {
+      setSelectedTags(f.tags);
+      setSearchInput(f.q);
+      setSearch(f.q.trim());
+      setPriority(f.priority);
+      setStageCategory(f.stageCategory);
+      setSortBy(f.sortBy);
+      setSortDir(f.sortDir);
+    },
+  };
+}

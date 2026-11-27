@@ -26,6 +26,7 @@ function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
     if (path === "/api/lists") return new Response(JSON.stringify(lists), { status: 200 });
     if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
     if (path === "/api/tags") return new Response(JSON.stringify(tags), { status: 200 });
+    if (path === "/api/saved-filters") return new Response("[]", { status: 200 });
     const body = init?.method === "PATCH" ? todos[0] : init?.method === "POST" ? todo({}) : todos;
     return new Response(JSON.stringify(body), { status: 200 });
   });

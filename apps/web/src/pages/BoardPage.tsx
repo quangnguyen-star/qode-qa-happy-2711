@@ -6,6 +6,10 @@ import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
+import { FilterBar } from "@/components/FilterBar";
+import { SortMenu } from "@/components/SortMenu";
+import { SavedFilters } from "@/components/SavedFilters";
+import { useTodoFilters } from "@/lib/useTodoFilters";
 import { PlanningFields } from "@/components/PlanningFields";
 import { api, type DueTodo, type Stage } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
@@ -13,13 +17,13 @@ import { isDoneTodo, stageIdOf } from "@/lib/stage";
 export const BOARD_KEY = ["todos", "board"] as const;
 export const STAGES_KEY = ["stages"] as const;
 
-export function columnCards(todos: DueTodo[], stageId: string): DueTodo[] {
-  return todos
-    .filter((t) => stageIdOf(t) === stageId)
-    .sort(
-      (a, b) =>
-        (a.position ?? 0) - (b.position ?? 0) || b.createdAt.localeCompare(a.createdAt),
-    );
+// With `sorted`, the server's order is kept as the display order; stored positions are untouched.
+export function columnCards(todos: DueTodo[], stageId: string, sorted = false): DueTodo[] {
+  const column = todos.filter((t) => stageIdOf(t) === stageId);
+  if (sorted) return column;
+  return column.sort(
+    (a, b) => (a.position ?? 0) - (b.position ?? 0) || b.createdAt.localeCompare(a.createdAt),
+  );
 }
 
 export type MovePlan = { stageId: string; orderedIds: string[]; next: DueTodo[] };
@@ -192,7 +196,11 @@ export default function BoardPage() {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const todos = useQuery({ queryKey: BOARD_KEY, queryFn: () => api.listTodos() });
+  const f = useTodoFilters();
+  const boardKey = [...BOARD_KEY, f.filters];
+  const todos = useQuery({ queryKey: boardKey, queryFn: () => api.listTodos(f.filters) });
+  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: api.listTags });
+  const allTags = Array.isArray(tagsQuery.data) ? tagsQuery.data : [];
   const stagesQuery = useQuery({ queryKey: STAGES_KEY, queryFn: () => api.listStages() });
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const items = todos.data ?? [];
@@ -201,13 +209,13 @@ export default function BoardPage() {
     mutationFn: (p: MovePlan) => api.moveBoard(p.stageId, p.orderedIds),
     onMutate: async (p) => {
       setError(null);
-      await queryClient.cancelQueries({ queryKey: BOARD_KEY });
-      const previous = queryClient.getQueryData<DueTodo[]>(BOARD_KEY);
-      queryClient.setQueryData(BOARD_KEY, p.next);
+      await queryClient.cancelQueries({ queryKey: boardKey });
+      const previous = queryClient.getQueryData<DueTodo[]>(boardKey);
+      queryClient.setQueryData(boardKey, p.next);
       return { previous };
     },
     onError: (err: Error, _p, ctx) => {
-      queryClient.setQueryData(BOARD_KEY, ctx?.previous);
+      queryClient.setQueryData(boardKey, ctx?.previous);
       setError(err.message);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
@@ -217,7 +225,7 @@ export default function BoardPage() {
     if (id === beforeId) return;
     const target = stages.find((s) => s.id === stageId);
     if (!target) return;
-    const plan = planMove(queryClient.getQueryData<DueTodo[]>(BOARD_KEY) ?? items, id, target, beforeId);
+    const plan = planMove(queryClient.getQueryData<DueTodo[]>(boardKey) ?? items, id, target, beforeId);
     if (plan) move.mutate(plan);
   }
 
@@ -235,6 +243,31 @@ export default function BoardPage() {
           </span>
         </nav>
       </div>
+      <FilterBar
+        tags={allTags}
+        selected={f.selectedTags}
+        search={f.searchInput}
+        onSearch={f.setSearchInput}
+        onToggle={f.toggleTag}
+        onClear={f.clear}
+        priority={f.priority}
+        onPriority={f.togglePriority}
+        stageCategory={f.stageCategory}
+        onStageCategory={f.toggleStageCategory}
+      />
+      <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
+      <SavedFilters
+        current={{
+          name: "",
+          tags: f.selectedTags,
+          q: f.search,
+          priority: f.priority,
+          stageCategory: f.stageCategory,
+          sortBy: f.sortBy ?? "createdAt",
+          sortDir: f.sortBy ? f.sortDir : "desc",
+        }}
+        onApply={f.apply}
+      />
       {error && (
         <p role="alert" className="text-sm text-[var(--color-destructive)]">
           {error}
@@ -259,7 +292,7 @@ export default function BoardPage() {
               key={c.id}
               stage={c}
               stages={stages}
-              cards={columnCards(items, c.id)}
+              cards={columnCards(items, c.id, f.sortBy !== null)}
               dragId={dragId}
               onDragId={setDragId}
               onDrop={onDrop}
