@@ -11,6 +11,21 @@ import { Note } from "@/components/Note";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 
+// Frozen client contract owned by the Timeline ticket (QH2-50); typed locally until api.ts carries it.
+type StartDateTodo = Todo & { startDate?: string | null };
+type DatesApi = {
+  setTodoDates: (id: string, dates: { startDate?: string | null; dueDate?: string | null }) => Promise<Todo>;
+  addTodo: (
+    title: string,
+    dueDate?: string,
+    note?: string,
+    tags?: string[],
+    status?: undefined,
+    startDate?: string,
+  ) => Promise<Todo>;
+};
+const datesApi = api as unknown as DatesApi;
+
 const TODOS_KEY = ["todos"] as const;
 const NOTE_MAX = 2000;
 const TAGS_KEY = ["tags"] as const;
@@ -97,6 +112,7 @@ export default function HomePage() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [startDate, setStartDate] = useState("");
   const [note, setNote] = useState("");
   const [newTags, setNewTags] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -134,11 +150,12 @@ export default function HomePage() {
     ]);
 
   const add = useMutation({
-    mutationFn: (v: { title: string; dueDate?: string; note?: string; tags?: string[] }) =>
-      api.addTodo(v.title, v.dueDate, v.note, v.tags),
+    mutationFn: (v: { title: string; dueDate?: string; startDate?: string; note?: string; tags?: string[] }) =>
+      datesApi.addTodo(v.title, v.dueDate, v.note, v.tags, undefined, v.startDate),
     onSuccess: () => {
       setTitle("");
       setDueDate("");
+      setStartDate("");
       setNote("");
       setNewTags("");
       return refresh();
@@ -152,6 +169,12 @@ export default function HomePage() {
   });
   const setDue = useMutation({
     mutationFn: (v: { id: string; dueDate: string | null }) => api.setTodoDueDate(v.id, v.dueDate),
+    onSuccess: refresh,
+    onError,
+  });
+  const setStart = useMutation({
+    mutationFn: (v: { id: string; startDate: string | null }) =>
+      datesApi.setTodoDates(v.id, { startDate: v.startDate }),
     onSuccess: refresh,
     onError,
   });
@@ -175,6 +198,10 @@ export default function HomePage() {
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (startDate && dueDate && startDate > dueDate) {
+      setError("Start date must not be after due date");
+      return;
+    }
     const trimmed = title.trim();
     if (!trimmed) {
       setError("Title is required");
@@ -184,6 +211,7 @@ export default function HomePage() {
     add.mutate({
       title: trimmed,
       dueDate: dueDate || undefined,
+      startDate: startDate || undefined,
       note: note.trim() ? note : undefined,
       tags,
     });
@@ -212,6 +240,10 @@ export default function HomePage() {
             <Link href="/board" className="underline">
               Board
             </Link>
+            <span aria-hidden="true">|</span>
+            <Link href="/timeline" className="underline">
+              Timeline
+            </Link>
           </nav>
         </div>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
@@ -222,6 +254,14 @@ export default function HomePage() {
             placeholder="What needs doing?"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+          />
+          <Input
+            type="date"
+            className="w-auto"
+            data-testid="new-todo-start-date"
+            aria-label="New todo start date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
           />
           <Input
             type="date"
@@ -280,7 +320,8 @@ export default function HomePage() {
           </p>
         ) : (
           <ul className="space-y-2">
-            {items.map((t) => {
+            {items.map((item) => {
+              const t: StartDateTodo = item;
               const overdue = !t.done && !!t.dueDate && t.dueDate < today;
               return (
               <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3">
@@ -299,6 +340,24 @@ export default function HomePage() {
                     Overdue
                   </span>
                 )}
+                <input
+                  type="date"
+                  data-testid="todo-start-date"
+                  aria-label={`Start date for "${t.title}"`}
+                  value={t.startDate ?? ""}
+                  onChange={(e) => setStart.mutate({ id: t.id, startDate: e.target.value || null })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid="todo-start-clear"
+                  aria-label={`Clear start date for "${t.title}"`}
+                  disabled={!t.startDate}
+                  onClick={() => setStart.mutate({ id: t.id, startDate: null })}
+                >
+                  Clear
+                </Button>
                 <input
                   type="date"
                   data-testid="todo-due-date"
