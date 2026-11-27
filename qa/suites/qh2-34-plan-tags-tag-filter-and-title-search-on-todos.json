@@ -1,0 +1,778 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-34-tags-filter-search",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-34-tags-filter-search",
+    "email": "qa+qh2-34-tags-filter-search@gomu.ai",
+    "tag": "QA RUN qh2-34-tags-filter-search"
+  },
+  "scenarios": [
+    {
+      "name": "Tag two todos, filter by tags, search by title, combine, clear, and edit tags",
+      "tags": [
+        "happy-path",
+        "tags",
+        "filter",
+        "search"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "new-todo tags input is ready",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "new-todo-tags"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter tags for milk",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-tags"
+          },
+          "value": "Home, Urgent"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the milk todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} milk"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the milk todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the milk todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} milk"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter tags for bread",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-tags"
+          },
+          "value": "home"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the bread todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} bread"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the bread todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bread todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} bread"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a tag chip is shown on the todos",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted tags",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "milk persists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} milk"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread persists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} bread"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tag chips persist after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the home filter chip is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "tag-filter",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no Clear filters control while unfiltered",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "filters-clear"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "filter by the home tag",
+          "target": {
+            "by": "testid",
+            "name": "tag-filter",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the home chip is pressed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "tag-filter",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Clear filters appears once filtered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "filters-clear"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "milk carries home",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread carries home",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} bread",
+            "count": 1
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "also filter by the urgent tag",
+          "target": {
+            "by": "testid",
+            "name": "tag-filter",
+            "nth": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "only milk carries both tags",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread is filtered out by AND",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} bread",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "clear the filters",
+          "target": {
+            "by": "testid",
+            "name": "filters-clear"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Clear filters disappears",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "filters-clear"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "milk is back",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread is back",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} bread",
+            "count": 1
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "search by lower-case title text",
+          "target": {
+            "by": "testid",
+            "name": "todo-search"
+          },
+          "value": "qa run {{run_id}} milk"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "search ignoring case finds milk",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "search hides bread",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} bread",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add the home tag filter to the search",
+          "target": {
+            "by": "testid",
+            "name": "tag-filter",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "search plus tag still shows milk",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 1
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "search for a title that matches nothing",
+          "target": {
+            "by": "testid",
+            "name": "todo-search"
+          },
+          "value": "qa run {{run_id}} zzz-nothing"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty-filter message is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "No todos match"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "clear all filters",
+          "target": {
+            "by": "testid",
+            "name": "filters-clear"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "milk is back after clearing",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread is back after clearing",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} bread",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty-filter message is gone",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "filters-clear"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "narrow to the bread todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-search"
+          },
+          "value": "QA RUN {{run_id}} bread"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "only bread remains",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} milk",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "add a later tag to bread",
+          "target": {
+            "by": "testid",
+            "name": "todo-tag-input"
+          },
+          "value": "later"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the tag",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread now shows a second tag chip",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag",
+              "nth": 1
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to check the added tag persisted",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "narrow to bread again",
+          "target": {
+            "by": "testid",
+            "name": "todo-search"
+          },
+          "value": "QA RUN {{run_id}} bread"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the added tag persisted",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag",
+              "nth": 1
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "remove the first tag from bread",
+          "target": {
+            "by": "testid",
+            "name": "todo-tag-remove",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread now shows only one chip",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag",
+              "nth": 1
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to check the removal persisted",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "narrow to bread once more",
+          "target": {
+            "by": "testid",
+            "name": "todo-search"
+          },
+          "value": "QA RUN {{run_id}} bread"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bread keeps its remaining tag",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the removed tag stayed removed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag",
+              "nth": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another user does not see the first user's tags or todos",
+      "tags": [
+        "happy-path",
+        "tags",
+        "isolation"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user a",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user a",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user a lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter tags for owned",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-tags"
+          },
+          "value": "private"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the owned todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} owned"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the owned todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owned todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} owned"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user a sees a tag filter chip",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "tag-filter",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out as user a",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user b",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b does not see user a's todo",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} owned",
+            "count": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b has no tag chip",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-tag"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b has no tag filter chips",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "tag-filter"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
