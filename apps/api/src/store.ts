@@ -17,12 +17,18 @@ export interface Store {
   updateDisplayName(userId: string, displayName: string): Promise<User>;
   listTodos(userId: string, listId?: string): Promise<Todo[]>;
   /** Null when `listId` is not one of the user's own lists. */
-  createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null): Promise<Todo | null>;
+  createTodo(
+    userId: string,
+    title: string,
+    dueDate?: string | null,
+    listId?: string | null,
+    note?: string | null,
+  ): Promise<Todo | null>;
   /** Null when the todo, or a target `listId`, is not the user's. */
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; listId?: string | null },
+    patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null },
   ): Promise<Todo | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
   listLists(userId: string): Promise<List[]>;
@@ -48,6 +54,7 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     createdAt: (row.createdAt ?? new Date()).toISOString(),
     dueDate: row.dueDate ?? null,
     listId: row.listId ?? null,
+    note: row.note ?? null,
   };
 }
 
@@ -112,17 +119,17 @@ export function createDbStore(): Store {
       const rows = await db.select().from(todos).where(where).orderBy(desc(todos.createdAt));
       return rows.map(toTodo);
     },
-    async createTodo(userId, title, dueDate, listId) {
+    async createTodo(userId, title, dueDate, listId, note) {
       if (listId && !(await ownsList(userId, listId))) return null;
       const [row] = await db
         .insert(todos)
-        .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null, listId: listId ?? null })
+        .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null, listId: listId ?? null, note: note ?? null })
         .returning();
       return toTodo(row);
     },
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
-      const set = { done: patch.done, dueDate: patch.dueDate, listId: patch.listId };
+      const set = { done: patch.done, dueDate: patch.dueDate, listId: patch.listId, note: patch.note };
       if (Object.values(set).every((v) => v === undefined)) {
         const [row] = await db
           .select()

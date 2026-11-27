@@ -58,7 +58,7 @@ function memoryStore() {
         .reverse()
         .map(strip);
     },
-    async createTodo(userId, title, dueDate, listId) {
+    async createTodo(userId, title, dueDate, listId, note) {
       if (listId && !owns(userId, listId)) return null;
       const t = {
         id: randomUUID(),
@@ -68,6 +68,7 @@ function memoryStore() {
         createdAt: new Date().toISOString(),
         dueDate: dueDate ?? null,
         listId: listId ?? null,
+        note: note ?? null,
       };
       todos.push(t);
       return strip(t);
@@ -79,6 +80,7 @@ function memoryStore() {
       if (patch.listId !== undefined) t.listId = patch.listId;
       if (patch.done !== undefined) t.done = patch.done;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
+      if (patch.note !== undefined) t.note = patch.note;
       return strip(t);
     },
     async deleteTodo(userId, id) {
@@ -267,6 +269,27 @@ describe("todo due dates", () => {
       const res = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send(body);
       expect(res.status).toBe(400);
     }
+  });
+});
+
+describe("todo notes", () => {
+  it("round-trips, clears and normalizes the note; rejects oversize", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    const plain = await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "plain" });
+    expect(plain.body.note).toBeNull();
+    const made = await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "x", note: "**bold**" });
+    expect(made.status).toBe(201);
+    const list = await request(app).get("/api/todos").set("Cookie", cookie);
+    expect(list.body.find((t: Todo) => t.id === made.body.id).note).toBe("**bold**");
+    const blank = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ note: "  " });
+    expect(blank.body.note).toBeNull();
+    await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ note: "hi" });
+    const cleared = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ note: null });
+    expect(cleared.body.note).toBeNull();
+    const long = "a".repeat(2001);
+    expect((await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ note: long })).status).toBe(400);
+    expect((await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "y", note: long })).status).toBe(400);
   });
 });
 

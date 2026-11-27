@@ -3,6 +3,9 @@ import { CreateTodoSchema, UpdateTodoSchema, type User } from "@scaffold/shared"
 import { requireUser } from "./auth";
 import type { Store } from "./store";
 
+/** A whitespace-only note is stored as no note. */
+const normalizeNote = (note: string | null | undefined) => (note == null ? note : note.trim() === "" ? null : note);
+
 export function todosRouter(store: Store): Router {
   const router = Router();
   router.use(requireUser(store));
@@ -17,7 +20,7 @@ export function todosRouter(store: Store): Router {
   router.post("/", async (req, res) => {
     const parsed = CreateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Title must be between 1 and 200 characters" });
+      res.status(400).json({ error: "Title must be between 1 and 200 characters and note at most 2000 characters" });
       return;
     }
     const todo = await store.createTodo(
@@ -25,6 +28,7 @@ export function todosRouter(store: Store): Router {
       parsed.data.title,
       parsed.data.dueDate,
       parsed.data.listId,
+      normalizeNote(parsed.data.note),
     );
     if (!todo) {
       res.status(404).json({ error: "List not found" });
@@ -36,13 +40,14 @@ export function todosRouter(store: Store): Router {
   router.patch("/:id", async (req, res) => {
     const parsed = UpdateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Provide done (boolean), dueDate (YYYY-MM-DD or null) and/or listId (string or null)" });
+      res.status(400).json({ error: "Provide done (boolean), dueDate (YYYY-MM-DD or null) listId (string or null) and/or note (string up to 2000 characters or null)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
       done: parsed.data.done,
       dueDate: parsed.data.dueDate,
       listId: parsed.data.listId,
+      note: normalizeNote(parsed.data.note),
     });
     if (!todo) {
       res.status(404).json({ error: "Todo or list not found" });

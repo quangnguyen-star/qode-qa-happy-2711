@@ -27,6 +27,8 @@ export const DueDate = z
     return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
   }, "Invalid calendar date");
 
+export const NoteSchema = z.string().max(2000);
+
 export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -34,6 +36,7 @@ export const TodoSchema = z.object({
   createdAt: z.string(),
   dueDate: DueDate.nullable(),
   listId: z.string().nullable(),
+  note: NoteSchema.nullable(),
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
@@ -41,6 +44,7 @@ export const CreateTodoSchema = z.object({
   title: z.string().trim().min(1).max(200),
   dueDate: DueDate.nullable().optional(),
   listId: z.string().nullable().optional(),
+  note: NoteSchema.nullable().optional(),
 });
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
@@ -49,10 +53,11 @@ export const UpdateTodoSchema = z
     done: z.boolean().optional(),
     dueDate: DueDate.nullable().optional(),
     listId: z.string().nullable().optional(),
+    note: NoteSchema.nullable().optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined,
-    "Provide done, dueDate and/or listId",
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined || v.note !== undefined,
+    "Provide done, dueDate, listId and/or note",
   );
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
 
