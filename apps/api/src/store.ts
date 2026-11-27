@@ -16,8 +16,8 @@ export interface Store {
   deleteSession(tokenHash: string): Promise<void>;
   updateDisplayName(userId: string, displayName: string): Promise<User>;
   listTodos(userId: string): Promise<Todo[]>;
-  createTodo(userId: string, title: string): Promise<Todo>;
-  updateTodo(userId: string, id: string, done: boolean): Promise<Todo | null>;
+  createTodo(userId: string, title: string, dueDate?: string | null): Promise<Todo>;
+  updateTodo(userId: string, id: string, patch: { done?: boolean; dueDate?: string | null }): Promise<Todo | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
 }
 
@@ -27,6 +27,7 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     title: row.title,
     done: row.done,
     createdAt: (row.createdAt ?? new Date()).toISOString(),
+    dueDate: row.dueDate ?? null,
   };
 }
 
@@ -70,14 +71,16 @@ export function createDbStore(): Store {
       const rows = await db.select().from(todos).where(eq(todos.userId, userId)).orderBy(desc(todos.createdAt));
       return rows.map(toTodo);
     },
-    async createTodo(userId, title) {
-      const [row] = await db.insert(todos).values({ id: randomUUID(), userId, title }).returning();
+    async createTodo(userId, title, dueDate) {
+      const [row] = await db
+        .insert(todos)
+        .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null }).returning();
       return toTodo(row);
     },
-    async updateTodo(userId, id, done) {
+    async updateTodo(userId, id, patch) {
       const [row] = await db
         .update(todos)
-        .set({ done })
+        .set({ done: patch.done, dueDate: patch.dueDate })
         .where(and(eq(todos.id, id), eq(todos.userId, userId)))
         .returning();
       return row ? toTodo(row) : null;

@@ -19,16 +19,30 @@ export type User = z.infer<typeof UserSchema>;
 export const UpdateProfileSchema = z.object({ displayName: z.string().trim().min(1).max(50) });
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
+export const DueDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  }, "Invalid calendar date");
+
 export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
   done: z.boolean(),
   createdAt: z.string(),
+  dueDate: DueDate.nullable(),
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
-export const CreateTodoSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export const CreateTodoSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  dueDate: DueDate.nullable().optional(),
+});
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
-export const UpdateTodoSchema = z.object({ done: z.boolean() });
+export const UpdateTodoSchema = z
+  .object({ done: z.boolean().optional(), dueDate: DueDate.nullable().optional() })
+  .refine((v) => v.done !== undefined || v.dueDate !== undefined, "Provide done and/or dueDate");
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;

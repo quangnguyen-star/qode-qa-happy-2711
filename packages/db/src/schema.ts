@@ -1,5 +1,5 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, date, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -27,6 +27,7 @@ export const todos = pgTable(
     title: text("title").notNull(),
     done: boolean("done").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    dueDate: date("due_date"),
   },
   (t) => [index("todos_user_id_idx").on(t.userId)],
 );

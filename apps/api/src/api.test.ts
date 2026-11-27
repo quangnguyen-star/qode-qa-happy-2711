@@ -49,15 +49,23 @@ function memoryStore() {
         .reverse()
         .map(strip);
     },
-    async createTodo(userId, title) {
-      const t = { id: randomUUID(), userId, title, done: false, createdAt: new Date().toISOString() };
+    async createTodo(userId, title, dueDate) {
+      const t = {
+        id: randomUUID(),
+        userId,
+        title,
+        done: false,
+        createdAt: new Date().toISOString(),
+        dueDate: dueDate ?? null,
+      };
       todos.push(t);
       return strip(t);
     },
-    async updateTodo(userId, id, done) {
+    async updateTodo(userId, id, patch) {
       const t = todos.find((x) => x.id === id && x.userId === userId);
       if (!t) return null;
-      t.done = done;
+      if (patch.done !== undefined) t.done = patch.done;
+      if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       return strip(t);
     },
     async deleteTodo(userId, id) {
@@ -169,6 +177,29 @@ describe("todos", () => {
     expect(patch.status).toBe(404);
     expect((await request(app).delete(`/api/todos/${todo.body.id}`).set("Cookie", b.cookie)).status).toBe(404);
     expect((await request(app).get("/api/todos").set("Cookie", a.cookie)).body).toHaveLength(1);
+  });
+});
+
+describe("todo due dates", () => {
+  it("sets, clears and preserves the due date; rejects bad input", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    const plain = await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "plain" });
+    expect(plain.body.dueDate).toBeNull();
+    const made = await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "x", dueDate: "2026-12-01" });
+    expect(made.status).toBe(201);
+    expect(made.body.dueDate).toBe("2026-12-01");
+    const list = await request(app).get("/api/todos").set("Cookie", cookie);
+    expect(list.body.find((t: Todo) => t.id === made.body.id).dueDate).toBe("2026-12-01");
+    const done = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ done: true });
+    expect(done.body.dueDate).toBe("2026-12-01");
+    const cleared = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send({ dueDate: null });
+    expect(cleared.body.dueDate).toBeNull();
+    expect(cleared.body.done).toBe(true);
+    for (const body of [{ dueDate: "2026-13-45" }, { dueDate: "tomorrow" }, {}]) {
+      const res = await request(app).patch(`/api/todos/${made.body.id}`).set("Cookie", cookie).send(body);
+      expect(res.status).toBe(400);
+    }
   });
 });
 

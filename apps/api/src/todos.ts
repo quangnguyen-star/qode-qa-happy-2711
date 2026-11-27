@@ -19,16 +19,19 @@ export function todosRouter(store: Store): Router {
       res.status(400).json({ error: "Title must be between 1 and 200 characters" });
       return;
     }
-    res.status(201).json(await store.createTodo(userId(res.locals), parsed.data.title));
+    res.status(201).json(await store.createTodo(userId(res.locals), parsed.data.title, parsed.data.dueDate));
   });
 
   router.patch("/:id", async (req, res) => {
     const parsed = UpdateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "done must be a boolean" });
+      res.status(400).json({ error: "Provide done (boolean) and/or dueDate (YYYY-MM-DD or null)" });
       return;
     }
-    const todo = await store.updateTodo(userId(res.locals), req.params.id, parsed.data.done);
+    const todo = await store.updateTodo(userId(res.locals), req.params.id, {
+      done: parsed.data.done,
+      dueDate: parsed.data.dueDate,
+    });
     if (!todo) {
       res.status(404).json({ error: "Todo not found" });
       return;
