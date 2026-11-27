@@ -1,0 +1,524 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-47-timeline",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-47-timeline",
+    "email": "qa+qh2-47-timeline@gomu.ai",
+    "tag": "QA RUN qh2-47-timeline"
+  },
+  "scenarios": [
+    {
+      "name": "Dated todo shows as a bar with the today marker",
+      "tags": [
+        "happy-path",
+        "timeline"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add form is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} planned todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-start-date"
+          },
+          "value": "2026-11-20"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the due date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} planned todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "row start date is kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} planned todo\""
+            },
+            "value": "2026-11-20"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "row due date is kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Due date for \"QA RUN {{run_id}} planned todo\""
+            },
+            "value": "2026-12-10"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo bar is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the today marker is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-today"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch to the Week view",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Week",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is still shown in weeks",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the today marker is still shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-today"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch back to the Day view",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Day",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is shown in days",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move a handle with the keyboard and keep the date after reload",
+      "tags": [
+        "happy-path",
+        "timeline",
+        "handle"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} moving todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-start-date"
+          },
+          "value": "2026-11-20"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the due date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} moving todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due handle is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-handle-end",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "focus the due handle",
+          "target": {
+            "by": "testid",
+            "name": "timeline-handle-end",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "move the due date one day later",
+          "key": "ArrowRight"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is still shown after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start date is unchanged",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} moving todo\""
+            },
+            "value": "2026-11-20"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new due date is kept after reload",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Due date for \"QA RUN {{run_id}} moving todo\""
+            },
+            "value": "2026-12-11"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An undated todo sits in the aside, then moves onto the chart",
+      "tags": [
+        "happy-path",
+        "timeline",
+        "unscheduled"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} undated todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} undated todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Unscheduled aside is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-unscheduled"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the undated todo is listed in the aside",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} undated todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set its start date in the aside",
+          "target": {
+            "by": "label",
+            "name": "Start date for \"QA RUN {{run_id}} undated todo\""
+          },
+          "value": "2026-11-25"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set its due date in the aside",
+          "target": {
+            "by": "label",
+            "name": "Due date for \"QA RUN {{run_id}} undated todo\""
+          },
+          "value": "2026-12-05"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is now a bar on the chart",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start date is kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} undated todo\""
+            },
+            "value": "2026-11-25"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date is kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Due date for \"QA RUN {{run_id}} undated todo\""
+            },
+            "value": "2026-12-05"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Signed-out visit to the timeline redirects to sign in",
+      "tags": [
+        "happy-path",
+        "timeline",
+        "auth"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "visit the timeline signed out",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sent to sign in",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        }
+      ]
+    }
+  ]
+}
