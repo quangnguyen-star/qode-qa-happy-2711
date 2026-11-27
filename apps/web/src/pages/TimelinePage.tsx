@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { EffortField } from "@/components/PlanningFields";
@@ -120,7 +125,7 @@ function Header({ range, dayWidth }: { range: Span; dayWidth: number }) {
 }
 
 function barClass(overdue: boolean, done: boolean): string {
-  if (overdue) return "bg-[var(--color-destructive)] text-white";
+  if (overdue) return "bg-[var(--color-destructive)] text-[var(--color-destructive-foreground)]";
   if (done) return "bg-[var(--color-muted)] text-[var(--color-muted-foreground)] line-through";
   return "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]";
 }
@@ -213,17 +218,17 @@ export default function TimelinePage() {
         <div className="flex items-center gap-4 text-sm">
           <div role="group" aria-label="Zoom" className="flex gap-1">
             {(["day", "week"] as const).map((z) => (
-              <button
+              <Button
                 key={z}
                 type="button"
+                size="sm"
+                variant="secondary"
                 aria-pressed={zoom === z}
                 onClick={() => setZoom(z)}
-                className={`rounded-md border border-[var(--color-input)] px-2 py-1 ${
-                  zoom === z ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]" : ""
-                }`}
+                className={zoom === z ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:bg-[var(--color-primary)]" : ""}
               >
                 {z === "day" ? "Day" : "Week"}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -236,12 +241,25 @@ export default function TimelinePage() {
       )}
 
       {todos.isLoading ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+        <div role="status" aria-busy="true" aria-label="Loading timeline" className="space-y-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-9 w-full" />
+          ))}
+        </div>
       ) : todos.isError ? (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {todos.error.message}
-        </p>
+        <ErrorNotice
+          message="Your timeline could not be loaded. Check your connection and try again."
+          retry={() => void todos.refetch()}
+        />
       ) : (
+        <>
+        {scheduled.length === 0 && (
+          <EmptyState
+            title="Nothing scheduled yet"
+            body="Give a todo a start or due date from the Unscheduled list and it shows up here as a bar."
+            action={{ label: "Add a todo", href: "/" }}
+          />
+        )}
         <div className="flex flex-col gap-4 md:flex-row">
           <div
             data-testid="timeline-chart"
@@ -256,11 +274,6 @@ export default function TimelinePage() {
                 className="pointer-events-none absolute bottom-0 top-0 z-20 w-0.5 bg-[var(--color-destructive)]"
                 style={{ left: (todayDay - range.start) * dayWidth + dayWidth / 2 }}
               />
-              {scheduled.length === 0 && (
-                <p className="p-3 text-sm text-[var(--color-muted-foreground)]">
-                  No scheduled todos. Set dates in the Unscheduled list to place them here.
-                </p>
-              )}
               {scheduled.map((t) => {
                 const base = spanOf(t) as Span;
                 const span = drag?.id === t.id ? drag.next : base;
@@ -307,7 +320,7 @@ export default function TimelinePage() {
                         role="img"
                         aria-label={late ? `Finished late: ${t.title}` : `Finished: ${t.title}`}
                         title={`Finished ${t.endDate}`}
-                        className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-white ${
+                        className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-[var(--color-background)] ${
                           late ? "bg-[var(--color-destructive)]" : "bg-[var(--color-foreground)]"
                         }`}
                         style={{ left: (actualEnd - range.start) * dayWidth + dayWidth / 2 - 10 }}
@@ -363,16 +376,20 @@ export default function TimelinePage() {
                       title={t.title}
                       className={t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}
                     />
-                    <Input
-                      type="date"
-                      aria-label={`Start date for "${t.title}"`}
-                      onChange={(e) => setDate(t, "startDate", e.target.value)}
-                    />
-                    <Input
-                      type="date"
-                      aria-label={`Due date for "${t.title}"`}
-                      onChange={(e) => setDate(t, "dueDate", e.target.value)}
-                    />
+                    <Field id={`unscheduled-start-${t.id}`} label="Start date">
+                      <Input
+                        type="date"
+                        aria-label={`Start date for "${t.title}"`}
+                        onChange={(e) => setDate(t, "startDate", e.target.value)}
+                      />
+                    </Field>
+                    <Field id={`unscheduled-due-${t.id}`} label="Due date">
+                      <Input
+                        type="date"
+                        aria-label={`Due date for "${t.title}"`}
+                        onChange={(e) => setDate(t, "dueDate", e.target.value)}
+                      />
+                    </Field>
                     <EffortField
                       todo={t}
                       testId="timeline-effort"
@@ -384,6 +401,7 @@ export default function TimelinePage() {
             )}
           </aside>
         </div>
+        </>
       )}
       <TodoPanel />
     </div>

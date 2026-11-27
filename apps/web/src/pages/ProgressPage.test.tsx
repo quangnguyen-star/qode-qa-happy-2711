@@ -121,8 +121,8 @@ test("shows zero effort and late tiles when there is no effort", async () => {
 test("shows loading, then an alert on failure", async () => {
   mocks.getTodoStats.mockRejectedValue(new Error("boom"));
   setup();
-  expect(screen.getByText(/Loading progress/)).toBeTruthy();
-  expect((await screen.findByRole("alert")).textContent).toContain("boom");
+  expect(screen.getByRole("status", { name: /Loading progress/ })).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toContain("could not be loaded");
 });
 
 test("shows per-stage counts keyed to stage ids, and cancelled todos stay out of recently completed", async () => {

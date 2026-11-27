@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
@@ -80,6 +84,7 @@ function Column({
   const panel = useTodoPanel();
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
   const add = useMutation({
     mutationFn: (t: string) => api.addTodo(t, undefined, undefined, undefined, stage.id),
     onSuccess: () => {
@@ -108,7 +113,7 @@ function Column({
     <section
       data-testid={`board-column-${stage.id}`}
       aria-label={title}
-      className="space-y-3 rounded-md border border-[var(--color-input)] border-t-4 p-3"
+      className="min-w-0 space-y-3 rounded-md border border-[var(--color-input)] border-t-4 p-3"
       style={{ borderTopColor: stage.color }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -119,24 +124,33 @@ function Column({
       }}
     >
       <h2 className="font-medium">{title}</h2>
-      <form onSubmit={submit} className="flex gap-2">
-        <Input
-          aria-label={`New todo title in ${title}`}
-          placeholder="Title"
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-        />
-        <Button type="submit" aria-label={`Add to ${title}`} disabled={add.isPending}>
+      <form onSubmit={submit} noValidate className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <Field id={`new-todo-${stage.id}`} label={`New todo title in ${title}`} error={error ?? undefined}>
+            <Input
+              ref={titleRef}
+              placeholder="Title"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Button
+          type="submit"
+          variant="secondary"
+          aria-label={`Add to ${title}`}
+          disabled={add.isPending}
+          className="mt-6"
+        >
           Add
         </Button>
       </form>
-      {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {error}
-        </p>
-      )}
       {cards.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">No todos</p>
+        <EmptyState
+          title="No todos"
+          body={`Nothing in ${title} yet.`}
+          action={{ label: "Add a todo", onClick: () => titleRef.current?.focus() }}
+        />
       ) : (
         <ul className="space-y-2">
           {cards.map((t) => (
@@ -175,7 +189,7 @@ function Column({
               </div>
               <select
                 aria-label={`Move "${t.title}" to`}
-                className="block h-8 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
+                className="block h-8 max-w-full rounded-md border pointer-coarse:h-11 border-[var(--color-input)] bg-transparent px-2 text-sm"
                 value={stage.id}
                 onChange={(e) => onDrop(t.id, e.target.value, null)}
               >
@@ -244,7 +258,7 @@ export default function BoardPage() {
       <div className="flex items-baseline justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">Board</h1>
         <nav aria-label="View" className="flex gap-2 text-sm">
-          <Link href="/" className="underline">
+          <Link href="/" className="inline-flex items-center underline pointer-coarse:min-h-11">
             List
           </Link>
           <span aria-hidden="true">|</span>
@@ -284,17 +298,23 @@ export default function BoardPage() {
         </p>
       )}
       {stagesQuery.isError && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {stagesQuery.error.message}
-        </p>
+        <ErrorNotice
+          message="The board columns could not be loaded. Check your connection and try again."
+          retry={() => void stagesQuery.refetch()}
+        />
       )}
       {todos.isError && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {todos.error.message}
-        </p>
+        <ErrorNotice
+          message="Your todos could not be loaded. Check your connection and try again."
+          retry={() => void todos.refetch()}
+        />
       )}
       {todos.isLoading || stagesQuery.isLoading ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+        <div role="status" aria-busy="true" aria-label="Loading board" className="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-48 w-full" />
+          ))}
+        </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
           {stages.map((c) => (

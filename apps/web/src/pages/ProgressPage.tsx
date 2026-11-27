@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { AnnotateControl } from "@/components/Annotation";
 import { api, type DueTodo } from "@/lib/api";
 import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
@@ -43,13 +46,27 @@ export default function ProgressPage() {
   const recent = recentlyCompleted(todos.data ?? []);
 
   if (stats.isLoading) {
-    return <p className="text-sm text-[var(--color-muted-foreground)]">Loading progress…</p>;
+    return (
+      <section className="space-y-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {TILES.map((tile) => (
+            <Skeleton key={tile.testId} className="h-16 w-full" />
+          ))}
+        </div>
+        <ListSkeleton rows={2} label="Loading progress" />
+      </section>
+    );
   }
   if (stats.isError || !stats.data) {
     return (
-      <p role="alert" className="text-sm text-[var(--color-destructive)]">
-        {stats.error?.message ?? "Could not load progress"}
-      </p>
+      <section className="space-y-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
+        <ErrorNotice
+          message="Your progress could not be loaded. Check your connection and try again."
+          retry={() => void stats.refetch()}
+        />
+      </section>
     );
   }
 
@@ -69,14 +86,18 @@ export default function ProgressPage() {
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
       {counts.total === 0 ? (
-        <p data-testid="progress-empty" className="text-sm text-[var(--color-muted-foreground)]">
-          No todos yet. Add a todo on the List page and your progress shows up here.
-        </p>
+        <div data-testid="progress-empty">
+          <EmptyState
+            title="No todos yet"
+            body="Add a todo and your progress shows up here."
+            action={{ label: "Add a todo", href: "/" }}
+          />
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {TILES.map((tile, i) => (
-              <div key={tile.testId} data-testid={tile.testId} className="rounded-md border p-3">
+              <div key={tile.testId} data-testid={tile.testId} className="min-w-0 rounded-md border border-[var(--color-input)] p-3">
                 <div className="text-xs text-[var(--color-muted-foreground)]">{tile.label}</div>
                 <div className="text-2xl font-semibold">{values[i]}</div>
               </div>
@@ -89,7 +110,7 @@ export default function ProgressPage() {
                 <li
                   key={st.stageId}
                   data-testid={`progress-stage-${st.stageId}`}
-                  className="rounded-md border border-t-4 p-3"
+                  className="min-w-0 rounded-md border border-[var(--color-input)] border-t-4 p-3"
                   style={{ borderTopColor: st.color }}
                 >
                   <div className="text-xs text-[var(--color-muted-foreground)]">{st.name}</div>
@@ -126,9 +147,15 @@ export default function ProgressPage() {
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={completedPerDay}>
-                  <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(5)} fontSize={11} />
-                  <YAxis allowDecimals={false} width={28} fontSize={11} />
-                  <Tooltip />
+                  <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(5)} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
+                  <YAxis allowDecimals={false} width={28} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--color-card)",
+                      color: "var(--color-card-foreground)",
+                      border: "1px solid var(--color-input)",
+                    }}
+                  />
                   <Bar dataKey="count" name="Completed" fill="var(--color-primary)" isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
