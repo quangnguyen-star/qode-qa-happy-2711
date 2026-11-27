@@ -1,0 +1,395 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-42-board-view",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-42-board-view",
+    "email": "qa+qh2-42-board-view@gomu.ai",
+    "tag": "QA RUN qh2-42-board-view"
+  },
+  "scenarios": [
+    {
+      "name": "Open the board and add a todo into each column",
+      "tags": [
+        "happy-path",
+        "board",
+        "add"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "board-column-todo is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "board-column-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "board-column-in_progress is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "board-column-in_progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "board-column-done is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "board-column-done"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the To do column add input",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "To do",
+            "exact": false
+          },
+          "value": "QA RUN {{run_id}} todo card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Add in the To do column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "To do",
+            "exact": false
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card added to To do appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the In progress column add input",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "In progress",
+            "exact": false
+          },
+          "value": "QA RUN {{run_id}} doing card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Add in the In progress column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "In progress",
+            "exact": false
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card added to In progress appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} doing card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the Done column add input",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "Done",
+            "exact": false
+          },
+          "value": "QA RUN {{run_id}} done card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Add in the Done column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Done",
+            "exact": false
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card added to Done appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} done card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the cards persist after reload",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} doing card"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Move a card between columns with Move to and keep it after reload",
+      "tags": [
+        "happy-path",
+        "board",
+        "move"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the To do column add input",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "To do",
+            "exact": false
+          },
+          "value": "QA RUN {{run_id}} moving card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click Add in the To do column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "To do",
+            "exact": false
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card appears in To do",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} moving card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the card to In progress with its Move to select (real drag is not expressible in the suite schema)",
+          "target": {
+            "by": "role",
+            "role": "combobox",
+            "name": "Move to",
+            "exact": false,
+            "nth": 0
+          },
+          "value": "In progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a card is shown on the board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "board-card"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the moved card is still on the board after reload",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} moving card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the card on to Done with its Move to select",
+          "target": {
+            "by": "role",
+            "role": "combobox",
+            "name": "Move to",
+            "exact": false,
+            "nth": 0
+          },
+          "value": "Done"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list view",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card moved to Done shows in the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} moving card"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A todo ticked done in the list shows in Done on the board",
+      "tags": [
+        "happy-path",
+        "board",
+        "done"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list view",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} list done"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears in the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list done"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} list done\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "follow the Board link",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Board",
+            "exact": false
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on the board",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/board"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Done column is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "board-column-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the done todo shows on the board",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list done"
+          }
+        }
+      ]
+    }
+  ]
+}
