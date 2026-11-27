@@ -428,6 +428,15 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the shared list to load its todos",
+          "target": {
+            "by": "text",
+            "name": "QA RUN {{run_id}} list"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the shared todo is visible",
