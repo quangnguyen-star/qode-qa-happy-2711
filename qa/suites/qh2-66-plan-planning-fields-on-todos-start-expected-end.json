@@ -822,9 +822,9 @@
             "Qa-{{run_id}}-pw4"
           ],
           "capture": {
-            "planned": "$.effortPlanned",
-            "done": "$.effortDone",
-            "late": "$.finishedLate"
+            "planned": "$.effort.planned",
+            "done": "$.effort.done",
+            "late": "$.lateCount"
           }
         },
         {

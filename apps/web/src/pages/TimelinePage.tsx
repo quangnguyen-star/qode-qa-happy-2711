@@ -306,6 +306,22 @@ export default function TimelinePage() {
                       className="absolute top-1 z-10 flex h-7 items-center gap-2"
                       style={{ left: (Math.max(span.end, actualEnd ?? span.end) - range.start + 1) * dayWidth + 4 }}
                     >
+                      <Input
+                        type="date"
+                        className="h-8 w-auto"
+                        data-testid="timeline-start-date"
+                        aria-label={`Start date for "${t.title}"`}
+                        value={t.startDate ?? ""}
+                        onChange={(e) => setDate(t, "startDate", e.target.value)}
+                      />
+                      <Input
+                        type="date"
+                        className="h-8 w-auto"
+                        data-testid="timeline-expected-end"
+                        aria-label={`Expected end for "${t.title}"`}
+                        value={t.dueDate ?? ""}
+                        onChange={(e) => setDate(t, "dueDate", e.target.value)}
+                      />
                       <EffortField
                         todo={t}
                         testId="timeline-effort"
