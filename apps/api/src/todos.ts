@@ -114,12 +114,12 @@ export function todosRouter(store: Store): Router {
       parsed.data.listId,
       normalizeNote(parsed.data.note),
       parsed.data.tags,
-      parsed.data.status,
+      parsed.data.stageId,
       parsed.data.startDate,
       parsed.data.effortHours,
     );
     if (!todo) {
-      res.status(404).json({ error: "List not found" });
+      res.status(404).json({ error: "List or stage not found" });
       return;
     }
     res.status(201).json(todo);
@@ -132,12 +132,16 @@ export function todosRouter(store: Store): Router {
   router.put("/board", async (req, res) => {
     const parsed = MoveTodosSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Provide status (todo, in_progress or done) and orderedIds (at most 500 distinct ids)" });
+      res.status(400).json({ error: "Provide stageId and orderedIds (at most 500 distinct ids)" });
       return;
     }
-    const moved = await store.moveTodos(userId(res.locals), parsed.data.status, parsed.data.orderedIds);
+    const moved = await store.moveTodos(userId(res.locals), parsed.data.stageId, parsed.data.orderedIds);
     if (!moved) {
-      res.status(404).json({ error: "Todo not found" });
+      res.status(404).json({ error: "Todo or stage not found" });
+      return;
+    }
+    if ("refused" in moved) {
+      res.status(409).json({ error: moved.refused });
       return;
     }
     res.json(moved);
@@ -154,7 +158,7 @@ export function todosRouter(store: Store): Router {
         res.status(400).json({ error: START_AFTER_DUE });
         return;
       }
-      res.status(400).json({ error: "Provide done (boolean), status (todo, in_progress or done), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), effortHours (0 to 999 or null), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
+      res.status(400).json({ error: "Provide done (boolean), stageId (string), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), effortHours (0 to 999 or null), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
@@ -165,14 +169,18 @@ export function todosRouter(store: Store): Router {
       listId: parsed.data.listId,
       note: normalizeNote(parsed.data.note),
       tags: parsed.data.tags,
-      status: parsed.data.status,
+      stageId: parsed.data.stageId,
     });
     if (todo === "start_after_due") {
       res.status(400).json({ error: START_AFTER_DUE });
       return;
     }
     if (!todo) {
-      res.status(404).json({ error: "Todo or list not found" });
+      res.status(404).json({ error: "Todo, list or stage not found" });
+      return;
+    }
+    if ("refused" in todo) {
+      res.status(409).json({ error: todo.refused });
       return;
     }
     res.json(todo);

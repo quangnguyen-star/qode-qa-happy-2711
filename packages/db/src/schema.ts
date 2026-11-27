@@ -52,6 +52,24 @@ export const listShares = pgTable(
   (t) => [primaryKey({ columns: [t.listId, t.userId] }), index("list_shares_user_id_idx").on(t.userId)],
 );
 
+/** A column of a user's own workflow; `category` is fixed at creation and drives done/completed_at. */
+export const stages = pgTable(
+  "stages",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+    position: integer("position").notNull(),
+    category: text("category").notNull(),
+    allowedNext: text("allowed_next").array(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [index("stages_user_id_idx").on(t.userId)],
+);
+
 export const todos = pgTable(
   "todos",
   {
@@ -71,6 +89,7 @@ export const todos = pgTable(
     note: text("note"),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     listId: text("list_id").references(() => lists.id, { onDelete: "set null" }),
+    stageId: text("stage_id").references(() => stages.id),
   },
   (t) => [index("todos_user_id_idx").on(t.userId), index("todos_list_id_idx").on(t.listId), index("todos_tags_idx").using("gin", t.tags)],
 );

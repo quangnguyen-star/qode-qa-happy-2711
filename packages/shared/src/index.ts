@@ -43,8 +43,66 @@ export const AttachmentSchema = z.object({
 });
 export type Attachment = z.infer<typeof AttachmentSchema>;
 
-export const TodoStatusSchema = z.enum(["todo", "in_progress", "done"]);
-export type TodoStatus = z.infer<typeof TodoStatusSchema>;
+export const StageCategorySchema = z.enum(["backlog", "not_started", "in_progress", "done", "cancelled"]);
+export type StageCategory = z.infer<typeof StageCategorySchema>;
+
+export const StageSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+  position: z.number().int(),
+  category: StageCategorySchema,
+  allowedNext: z.array(z.string()).nullable(),
+});
+export type Stage = z.infer<typeof StageSchema>;
+
+const StageName = z.string().trim().min(1).max(40);
+const StageColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const AllowedNext = z.array(z.string()).nullable();
+
+export const CreateStageSchema = z.object({
+  name: StageName,
+  color: StageColor,
+  category: StageCategorySchema,
+  allowedNext: AllowedNext.optional(),
+});
+export type CreateStage = z.infer<typeof CreateStageSchema>;
+
+/** The category is fixed at creation, so it is not accepted here. */
+export const UpdateStageSchema = z
+  .object({ name: StageName.optional(), color: StageColor.optional(), allowedNext: AllowedNext.optional() })
+  .strict()
+  .refine((v) => v.name !== undefined || v.color !== undefined || v.allowedNext !== undefined, "Provide name, color and/or allowedNext");
+export type UpdateStage = z.infer<typeof UpdateStageSchema>;
+
+export const ReorderStagesSchema = z.object({
+  orderedIds: z
+    .array(z.string())
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, "orderedIds must not contain duplicates"),
+});
+export type ReorderStages = z.infer<typeof ReorderStagesSchema>;
+
+/** The stages every user starts with, in order. */
+export const DEFAULT_STAGES: { name: string; color: string; category: StageCategory }[] = [
+  { name: "To do", color: "#9ca3af", category: "not_started" },
+  { name: "In progress", color: "#3b82f6", category: "in_progress" },
+  { name: "Done", color: "#22c55e", category: "done" },
+];
+
+/** The one refusal message used by every surface (HTTP, MCP, web) for a disallowed move. */
+export const moveRefusal = (from: string, to: string, allowed: string[]) =>
+  `Moving from "${from}" to "${to}" is not allowed. Allowed moves from "${from}": ${allowed.length > 0 ? allowed.join(", ") : "none"}.`;
+
+/** Null when a todo may move from `from` to `to`; otherwise the refusal message. Staying in the same stage is always allowed. */
+export const stageMoveRefusal = (from: Stage, to: Stage, all: Stage[]): string | null => {
+  if (from.id === to.id || from.allowedNext === null || from.allowedNext.includes(to.id)) return null;
+  const allowed = from.allowedNext.flatMap((id) => all.find((s) => s.id === id)?.name ?? []);
+  return moveRefusal(from.name, to.name, allowed);
+};
+
+export const TodoStageSchema = z.object({ id: z.string(), name: z.string(), color: z.string(), category: StageCategorySchema });
+export type TodoStage = z.infer<typeof TodoStageSchema>;
 
 export const NoteSourceSchema = z.enum(["user", "claude"]);
 export type NoteSource = z.infer<typeof NoteSourceSchema>;
@@ -61,7 +119,8 @@ export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
   done: z.boolean(),
-  status: TodoStatusSchema.default("todo"),
+  stageId: z.string(),
+  stage: TodoStageSchema,
   position: z.number(),
   createdAt: z.string(),
   dueDate: DueDate.nullable(),
@@ -77,7 +136,19 @@ export const TodoSchema = z.object({
 export type Todo = z.infer<typeof TodoSchema>;
 
 export const TodoStatsSchema = z.object({
-  counts: z.object({ todo: z.number().int(), inProgress: z.number().int(), done: z.number().int(), total: z.number().int() }),
+  counts: z.object({
+    byCategory: z.object({
+      backlog: z.number().int(),
+      notStarted: z.number().int(),
+      inProgress: z.number().int(),
+      done: z.number().int(),
+      cancelled: z.number().int(),
+    }),
+    total: z.number().int(),
+  }),
+  byStage: z.array(
+    z.object({ stageId: z.string(), name: z.string(), color: z.string(), category: StageCategorySchema, count: z.number().int() }),
+  ),
   completionPercent: z.number().int(),
   overdue: z.number().int(),
   completedPerDay: z.array(z.object({ date: z.string(), count: z.number().int() })),
@@ -108,7 +179,7 @@ export const CreateTodoSchema = z
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
-    status: TodoStatusSchema.optional(),
+    stageId: z.string().optional(),
   })
   .refine(startNotAfterDue, START_AFTER_DUE);
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
@@ -122,17 +193,17 @@ export const UpdateTodoSchema = z
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
-    status: TodoStatusSchema.optional(),
+    stageId: z.string().optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.status !== undefined,
-    "Provide done, dueDate, startDate, effortHours, listId, note, tags and/or status",
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.stageId !== undefined,
+    "Provide done, dueDate, startDate, effortHours, listId, note, tags and/or stageId",
   )
   .refine(startNotAfterDue, START_AFTER_DUE);
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
 
 export const MoveTodosSchema = z.object({
-  status: TodoStatusSchema,
+  stageId: z.string(),
   orderedIds: z
     .array(z.string())
     .max(500)

@@ -11,9 +11,9 @@ const schemaReady = await (async () => {
   try {
     const { rows } = await getPool().query(
       `select count(*)::int as n from information_schema.columns
-       where table_name = 'todos' and column_name in ('in_progress', 'position', 'start_date', 'completed_at', 'effort_hours')`,
+       where table_name = 'todos' and column_name in ('in_progress', 'position', 'start_date', 'completed_at', 'effort_hours', 'stage_id')`,
     );
-    return rows[0].n === 5;
+    return rows[0].n === 6;
   } catch {
     return false;
   }
@@ -29,6 +29,11 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
     userIds.push(user.id);
     return user.id;
   };
+  const stageOf = async (userId: string, name: string) => {
+    const found = (await store.listStages(userId)).find((s) => s.name === name);
+    if (!found) throw new Error(`no stage ${name}`);
+    return found.id;
+  };
   const today = () => new Date().toISOString().slice(0, 10);
 
   afterAll(async () => {
@@ -38,7 +43,7 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
 
   it("returns zeros and a zero-filled 14 day series for a user with no todos", async () => {
     const stats = await store.getTodoStats(await newUser());
-    expect(stats.counts).toEqual({ todo: 0, inProgress: 0, done: 0, total: 0 });
+    expect(stats.counts).toEqual({ byCategory: { backlog: 0, notStarted: 0, inProgress: 0, done: 0, cancelled: 0 }, total: 0 });
     expect(stats.completionPercent).toBe(0);
     expect(stats.overdue).toBe(0);
     expect(stats.completedPerDay).toHaveLength(STATS_DAYS);
@@ -50,12 +55,12 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
     const id = await newUser();
     await store.createTodo(id, "past due", "2000-01-01");
     await store.createTodo(id, "open");
-    await store.createTodo(id, "doing", null, null, null, [], "in_progress");
+    await store.createTodo(id, "doing", null, null, null, [], await stageOf(id, "In progress"));
     const finished = await store.createTodo(id, "finished", "2000-01-01");
     if (!finished) throw new Error("todo not created");
     await store.updateTodo(id, finished.id, { done: true });
     const stats = await store.getTodoStats(id);
-    expect(stats.counts).toEqual({ todo: 2, inProgress: 1, done: 1, total: 4 });
+    expect(stats.counts).toEqual({ byCategory: { backlog: 0, notStarted: 2, inProgress: 1, done: 1, cancelled: 0 }, total: 4 });
     expect(stats.completionPercent).toBe(25);
     expect(stats.overdue).toBe(1);
     expect(stats.completedPerDay[STATS_DAYS - 1]).toEqual({ date: today(), count: 1 });
@@ -63,10 +68,10 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
 
   it("sums effort as numbers with null counted as zero", async () => {
     const id = await newUser();
-    await store.createTodo(id, "open", null, null, null, [], "todo", null, 4.5);
+    await store.createTodo(id, "open", null, null, null, [], undefined, null, 4.5);
     await store.createTodo(id, "no effort");
-    await store.createTodo(id, "finished", null, null, null, [], "done", null, 0.3);
-    const doneLater = await store.createTodo(id, "finished later", null, null, null, [], "in_progress", null, 0.2);
+    await store.createTodo(id, "finished", null, null, null, [], await stageOf(id, "Done"), null, 0.3);
+    const doneLater = await store.createTodo(id, "finished later", null, null, null, [], await stageOf(id, "In progress"), null, 0.2);
     if (!doneLater) throw new Error("todo not created");
     await store.updateTodo(id, doneLater.id, { done: true });
     const stats = await store.getTodoStats(id);
@@ -82,10 +87,10 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
 
   it("counts a done todo as late only when it has a due date before its end date", async () => {
     const id = await newUser();
-    await store.createTodo(id, "late", "2000-01-01", null, null, [], "done");
-    await store.createTodo(id, "on time", "2999-01-01", null, null, [], "done");
-    await store.createTodo(id, "due today", today(), null, null, [], "done");
-    await store.createTodo(id, "no due date", null, null, null, [], "done");
+    await store.createTodo(id, "late", "2000-01-01", null, null, [], await stageOf(id, "Done"));
+    await store.createTodo(id, "on time", "2999-01-01", null, null, [], await stageOf(id, "Done"));
+    await store.createTodo(id, "due today", today(), null, null, [], await stageOf(id, "Done"));
+    await store.createTodo(id, "no due date", null, null, null, [], await stageOf(id, "Done"));
     await store.createTodo(id, "open and overdue", "2000-01-01");
     const stats = await store.getTodoStats(id);
     expect(stats.lateCount).toBe(1);
@@ -94,7 +99,7 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
 
   it("round-trips effortHours as a number and exposes endDate only while done", async () => {
     const id = await newUser();
-    const made = await store.createTodo(id, "x", null, null, null, [], "todo", null, 12.5);
+    const made = await store.createTodo(id, "x", null, null, null, [], undefined, null, 12.5);
     if (!made) throw new Error("todo not created");
     expect(made.effortHours).toBe(12.5);
     expect(made.endDate).toBeNull();

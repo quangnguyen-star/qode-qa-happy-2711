@@ -29,6 +29,127 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TodoStats" }
         "401": { description: Not signed in }
+  /stages:
+    get:
+      operationId: listStages
+      summary: The caller's stages ordered by position; the three defaults are provisioned on first access
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Stage" } }
+        "401": { description: Not signed in }
+    post:
+      operationId: createStage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateStage" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stage" }
+        "400": { description: Invalid name, color or category, or allowedNext names a stage that is not the caller's }
+        "401": { description: Not signed in }
+  /stages/order:
+    put:
+      operationId: reorderStages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderedIds]
+              properties:
+                orderedIds: { type: array, items: { type: string }, description: Exactly the caller's stage ids }
+      responses:
+        "200":
+          description: The stages in their new order
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Stage" } }
+        "400": { description: orderedIds is not exactly the caller's stage ids }
+        "401": { description: Not signed in }
+  /stages/{id}:
+    patch:
+      operationId: updateStage
+      summary: Rename, recolor or change allowedNext; the category cannot change
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 40 }
+                color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+                allowedNext: { type: array, nullable: true, items: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stage" }
+        "400": { description: Invalid body, or allowedNext names a stage that is not the caller's }
+        "404": { description: Stage not found }
+    delete:
+      operationId: deleteStage
+      summary: Deletes a stage, moving its todos to moveTo (they follow the target category's done and end-date rules)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: moveTo, in: query, required: false, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "400": { description: moveTo is not another of the caller's stages }
+        "404": { description: Stage not found }
+        "409":
+          description: The only Done or only Not started stage, or the stage has todos and moveTo is missing (then todoCount is set)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error: { type: string }
+                  todoCount: { type: integer }
+  /todos/board:
+    put:
+      operationId: moveTodos
+      summary: Moves todos into a stage and orders them there
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stageId, orderedIds]
+              properties:
+                stageId: { type: string }
+                orderedIds: { type: array, items: { type: string }, maxItems: 500 }
+      responses:
+        "200":
+          description: The moved todos
+        "400": { description: Invalid body }
+        "404": { description: A todo or the stage is not the caller's }
+        "409":
+          description: 'The move is not allowed; error reads: Moving from "A" to "B" is not allowed. Allowed moves from "A": X, Y.'
+  /todos/{id}:
+    patch:
+      operationId: updateTodo
+      summary: Update a todo; stageId moves it, done true/false moves it to the first Done / Not started stage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "404": { description: Todo, list or stage not found }
+        "409": { description: The move is not allowed by the source stage's allowedNext (same message as PUT /todos/board) }
   /todos/{id}/attachments:
     post:
       operationId: addTodoAttachment
@@ -74,6 +195,27 @@ paths:
         "404": { description: Not found }
 components:
   schemas:
+    StageCategory:
+      type: string
+      enum: [backlog, not_started, in_progress, done, cancelled]
+    Stage:
+      type: object
+      required: [id, name, color, position, category, allowedNext]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { type: string }
+        position: { type: integer }
+        category: { $ref: "#/components/schemas/StageCategory" }
+        allowedNext: { type: array, nullable: true, items: { type: string }, description: "null = any stage, empty = no moves out" }
+    CreateStage:
+      type: object
+      required: [name, color, category]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$" }
+        category: { $ref: "#/components/schemas/StageCategory" }
+        allowedNext: { type: array, nullable: true, items: { type: string } }
     Attachment:
       type: object
       required: [id, contentType, size, createdAt]
@@ -88,16 +230,34 @@ components:
       items: { $ref: "#/components/schemas/Attachment" }
     TodoStats:
       type: object
-      required: [counts, completionPercent, overdue, completedPerDay, effort, lateCount]
+      required: [counts, byStage, completionPercent, overdue, completedPerDay, effort, lateCount]
       properties:
         counts:
           type: object
-          required: [todo, inProgress, done, total]
+          description: total excludes cancelled
+          required: [byCategory, total]
           properties:
-            todo: { type: integer }
-            inProgress: { type: integer }
-            done: { type: integer }
+            byCategory:
+              type: object
+              required: [backlog, notStarted, inProgress, done, cancelled]
+              properties:
+                backlog: { type: integer }
+                notStarted: { type: integer }
+                inProgress: { type: integer }
+                done: { type: integer }
+                cancelled: { type: integer }
             total: { type: integer }
+        byStage:
+          type: array
+          items:
+            type: object
+            required: [stageId, name, color, category, count]
+            properties:
+              stageId: { type: string }
+              name: { type: string }
+              color: { type: string }
+              category: { $ref: "#/components/schemas/StageCategory" }
+              count: { type: integer }
         completionPercent: { type: integer }
         overdue: { type: integer }
         completedPerDay:

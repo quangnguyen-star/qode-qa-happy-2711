@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, arrayContains, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, db, listShares, lists, sessions, todoAnnotations, todoNotes, todoAttachments, todos, users } from "@scaffold/db";
-import type { Annotation, AnnotationView, ApiKey, Attachment, NoteSource, TodoNote, List, ListShare, SharedList, Todo, TodoStats, TodoStatus, User } from "@scaffold/shared";
+import pino from "pino";
+import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
+import { apiKeys, db, listShares, lists, sessions, stages, todoAnnotations, todoNotes, todoAttachments, todos, users } from "@scaffold/db";
+import { DEFAULT_STAGES, stageMoveRefusal, type Annotation, type AnnotationView, type ApiKey, type Attachment, type CreateStage, type NoteSource, type Stage, type StageCategory, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -15,6 +16,9 @@ export interface TodoFilter {
 export const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
 
 export type AddAttachmentResult = Attachment | "not_found" | "limit";
+
+/** Failures of a stage write; the router maps each to an HTTP status. */
+export type StageError = "not_found" | "last_of_category" | "needs_move_to" | "bad_move_to" | "bad_allowed_next";
 
 export interface UserRecord extends User {
   passwordHash: string;
@@ -32,7 +36,24 @@ export interface Store {
   listTodos(userId: string, opts?: TodoFilter): Promise<Todo[]>;
   /** The user's distinct tags, sorted. */
   listTags(userId: string): Promise<string[]>;
-  /** Null when `listId` is not one of the user's own lists. */
+  /** Creates the user's default stages and assigns every todo without one; idempotent. Called implicitly by every stage and todo read/write. */
+  ensureWorkflow(userId: string): Promise<void>;
+  /** The user's stages ordered by position; provisions the defaults on first access. */
+  listStages(userId: string): Promise<Stage[]>;
+  /** "bad_allowed_next" when `allowedNext` names a stage that is not the user's. */
+  createStage(userId: string, input: CreateStage): Promise<Stage | "bad_allowed_next">;
+  /** The category cannot change. */
+  updateStage(userId: string, id: string, patch: UpdateStage): Promise<Stage | "not_found" | "bad_allowed_next">;
+  /** "not_found" unless `orderedIds` is exactly the user's stage ids. */
+  reorderStages(userId: string, orderedIds: string[]): Promise<Stage[] | "not_found">;
+  /**
+   * "last_of_category" for the only Done or Not started stage; "needs_move_to" when todos exist and `moveTo` is missing;
+   * "bad_move_to" unless `moveTo` is another of the user's stages. Moved todos follow the target category's done/end-date rules.
+   */
+  deleteStage(userId: string, id: string, moveTo?: string): Promise<true | StageError>;
+  /** Case-insensitive name, or id; "ambiguous" when several stages share the name. */
+  resolveStage(userId: string, nameOrId: string): Promise<Stage | "ambiguous" | null>;
+  /** Null when `listId` or `stageId` is not the user's; the todo starts in the lowest-position Not started stage by default. */
   createTodo(
     userId: string,
     title: string,
@@ -40,18 +61,21 @@ export interface Store {
     listId?: string | null,
     note?: string | null,
     tags?: string[],
-    status?: TodoStatus,
+    stageId?: string,
     startDate?: string | null,
     effortHours?: number | null,
   ): Promise<Todo | null>;
-  /** Null when the todo, or a target `listId`, is not the user's; "start_after_due" when the merged dates are out of order. */
+  /**
+   * Null when the todo, a target `listId` or a target `stageId` is not the user's; "start_after_due" when the merged dates are out of order;
+   * `{ refused }` (the message) when the stage's allowedNext forbids the move. `done` true/false moves to the first Done / Not started stage.
+   */
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus; title?: string },
-  ): Promise<Todo | "start_after_due" | null>;
-  /** Sets `status` and position=index for each id, atomically. Null (and no change) when any id is not the user's. */
-  moveTodos(userId: string, status: TodoStatus, orderedIds: string[]): Promise<Todo[] | null>;
+    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; stageId?: string; title?: string },
+  ): Promise<Todo | "start_after_due" | { refused: string } | null>;
+  /** Sets the stage and position=index for each id, atomically. Null (and no change) when any id or the stage is not the user's; `{ refused }` when a move is disallowed. */
+  moveTodos(userId: string, stageId: string, orderedIds: string[]): Promise<Todo[] | null | { refused: string }>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
   /** Aggregates over all of the user's todos; days are UTC and `completedPerDay` is the last 14, oldest first, zero-filled. */
   getTodoStats(userId: string): Promise<TodoStats>;
@@ -99,33 +123,34 @@ export interface Store {
   listSharedTodos(userId: string, listId: string): Promise<Todo[] | null>;
 }
 
-const statusOf = (row: Pick<typeof todos.$inferSelect, "done" | "inProgress">): TodoStatus =>
-  row.done ? "done" : row.inProgress ? "in_progress" : "todo";
-
-const flagsOf = (status: TodoStatus) => ({ done: status === "done", inProgress: status === "in_progress" });
-
 export const STATS_DAYS = 14;
 
-/** Completion stamp for a write that sets `status`: kept when the todo is already done, cleared when it is not done. */
-const completedAtFor = (status: TodoStatus) =>
-  status === "done" ? sql`case when ${todos.done} then ${todos.completedAt} else now() end` : null;
+/** Completion stamp for a write into a stage of `category`: kept when the todo is already done, cleared when the stage is not Done. */
+const completedAtFor = (category: StageCategory) =>
+  category === "done" ? sql`case when ${todos.done} then ${todos.completedAt} else now() end` : null;
 
 /** Effort as a typed numeric parameter; Postgres stores numeric(4,1) and hands it back as a string. */
 const effortParam = (hours: number | null | undefined) =>
   hours == null ? hours : sql`${hours.toFixed(1)}::numeric(4,1)`;
 
-/** Column predicate matching `statusOf`. */
-const inColumn = (status: TodoStatus) =>
-  status === "done"
-    ? eq(todos.done, true)
-    : and(eq(todos.done, false), eq(todos.inProgress, status === "in_progress"));
+function toStage(row: typeof stages.$inferSelect): Stage {
+  return {
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    position: row.position,
+    category: row.category as StageCategory,
+    allowedNext: row.allowedNext ?? null,
+  };
+}
 
-function toTodo(row: typeof todos.$inferSelect): Todo {
+function toTodo(row: typeof todos.$inferSelect, stage: Stage): Todo {
   return {
     id: row.id,
     title: row.title,
     done: row.done,
-    status: statusOf(row),
+    stageId: stage.id,
+    stage: { id: stage.id, name: stage.name, color: stage.color, category: stage.category },
     position: row.position,
     createdAt: (row.createdAt ?? new Date()).toISOString(),
     dueDate: row.dueDate ?? null,
@@ -136,6 +161,19 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     note: row.note ?? null,
     tags: row.tags ?? [],
   };
+}
+
+/** Attaches each row's stage with one query; every todo has a stage once its owner's workflow is ensured. */
+async function withStages(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> {
+  if (rows.length === 0) return [];
+  const ids = [...new Set(rows.flatMap((r) => (r.stageId ? [r.stageId] : [])))];
+  const found = ids.length > 0 ? await db.select().from(stages).where(inArray(stages.id, ids)) : [];
+  const byId = new Map(found.map((r) => [r.id, toStage(r)]));
+  return rows.map((row) => {
+    const stage = row.stageId ? byId.get(row.stageId) : undefined;
+    if (!stage) throw new Error(`todo ${row.id} has no stage`);
+    return toTodo(row, stage);
+  });
 }
 
 function toAttachment(row: Omit<typeof todoAttachments.$inferSelect, "data">): Attachment {
@@ -163,10 +201,11 @@ async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Tod
     .orderBy(todoAttachments.createdAt);
   const ids = rows.map((r) => r.id);
   const notes = await db.select().from(todoNotes).where(inArray(todoNotes.todoId, ids)).orderBy(todoNotes.createdAt);
-  return rows.map((row) => ({
-    ...toTodo(row),
-    attachments: atts.filter((a) => a.todoId === row.id).map(toAttachment),
-    notes: notes.filter((n) => n.todoId === row.id).map(toTodoNote),
+  const withStage = await withStages(rows);
+  return withStage.map((todo) => ({
+    ...todo,
+    attachments: atts.filter((a) => a.todoId === todo.id).map(toAttachment),
+    notes: notes.filter((n) => n.todoId === todo.id).map(toTodoNote),
   }));
 }
 
@@ -210,13 +249,57 @@ async function shareCountOf(listId: string): Promise<number> {
 
 type Db = Pick<typeof db, "select">;
 
-/** Next position at the bottom of the user's column. */
-async function nextPosition(tx: Db, userId: string, status: TodoStatus, excludeId?: string): Promise<number> {
+/** Next position at the bottom of the user's stage. */
+async function nextPosition(tx: Db, userId: string, stageId: string, excludeId?: string): Promise<number> {
   const [row] = await tx
     .select({ max: sql<number | null>`max(${todos.position})` })
     .from(todos)
-    .where(and(eq(todos.userId, userId), inColumn(status), excludeId ? ne(todos.id, excludeId) : undefined));
+    .where(and(eq(todos.userId, userId), eq(todos.stageId, stageId), excludeId ? ne(todos.id, excludeId) : undefined));
   return row?.max == null ? 0 : row.max + 1;
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const loadStages = async (q: Db, userId: string): Promise<Stage[]> =>
+  (await q.select().from(stages).where(eq(stages.userId, userId)).orderBy(asc(stages.position))).map(toStage);
+
+const firstOf = (all: Stage[], category: StageCategory) => all.find((s) => s.category === category);
+
+/** Users whose workflow this process has already ensured; a todo or stage write never leaves one half-provisioned. */
+const ensured = new Set<string>();
+
+/** Provisions the three default stages and gives every legacy todo the stage matching its done/in_progress flags. Serialized per user. */
+async function ensureWorkflow(userId: string): Promise<void> {
+  if (ensured.has(userId)) return;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+    let all = await loadStages(tx, userId);
+    if (all.length === 0) {
+      const rows = await tx
+        .insert(stages)
+        .values(DEFAULT_STAGES.map((d, i) => ({ id: randomUUID(), userId, name: d.name, color: d.color, position: i, category: d.category })))
+        .returning();
+      all = rows.map(toStage).sort((a, b) => a.position - b.position);
+    }
+    const notStarted = firstOf(all, "not_started") ?? all[0];
+    const doneStage = firstOf(all, "done") ?? notStarted;
+    const doing = firstOf(all, "in_progress") ?? notStarted;
+    const orphan = and(eq(todos.userId, userId), isNull(todos.stageId));
+    await tx.update(todos).set({ stageId: doneStage.id }).where(and(orphan, eq(todos.done, true)));
+    await tx.update(todos).set({ stageId: doing.id }).where(and(orphan, eq(todos.inProgress, true)));
+    await tx.update(todos).set({ stageId: notStarted.id }).where(orphan);
+  });
+  ensured.add(userId);
+}
+
+/** Startup backfill for every user; a failure is logged and the API falls back to provisioning each user on first access. */
+export async function backfillWorkflows(): Promise<void> {
+  try {
+    const rows = await db.select({ id: users.id }).from(users);
+    for (const row of rows) await ensureWorkflow(row.id);
+  } catch (err) {
+    pino().error({ err }, "workflow backfill failed; stages will be provisioned per user on first access");
+  }
 }
 
 const UNIQUE_VIOLATION = "23505";
@@ -256,7 +339,104 @@ export function createDbStore(): Store {
       const [row] = await db.update(users).set({ displayName }).where(eq(users.id, userId)).returning();
       return { id: row.id, email: row.email, displayName: row.displayName };
     },
+    ensureWorkflow,
+    async listStages(userId) {
+      await ensureWorkflow(userId);
+      return loadStages(db, userId);
+    },
+    async createStage(userId, input) {
+      await ensureWorkflow(userId);
+      const all = await loadStages(db, userId);
+      const allowedNext = input.allowedNext == null ? null : [...new Set(input.allowedNext)];
+      if (allowedNext && !allowedNext.every((id) => all.some((s) => s.id === id))) return "bad_allowed_next";
+      const [row] = await db
+        .insert(stages)
+        .values({
+          id: randomUUID(),
+          userId,
+          name: input.name,
+          color: input.color,
+          category: input.category,
+          allowedNext,
+          position: Math.max(-1, ...all.map((s) => s.position)) + 1,
+        })
+        .returning();
+      return toStage(row);
+    },
+    async updateStage(userId, id, patch) {
+      await ensureWorkflow(userId);
+      const all = await loadStages(db, userId);
+      if (!all.some((s) => s.id === id)) return "not_found";
+      const allowedNext = patch.allowedNext == null ? patch.allowedNext : [...new Set(patch.allowedNext)];
+      if (allowedNext && !allowedNext.every((sid) => all.some((s) => s.id === sid))) return "bad_allowed_next";
+      const [row] = await db
+        .update(stages)
+        .set({ name: patch.name, color: patch.color, allowedNext })
+        .where(and(eq(stages.id, id), eq(stages.userId, userId)))
+        .returning();
+      return toStage(row);
+    },
+    async reorderStages(userId, orderedIds) {
+      await ensureWorkflow(userId);
+      return db.transaction(async (tx) => {
+        const all = await loadStages(tx, userId);
+        if (orderedIds.length !== all.length || !orderedIds.every((id) => all.some((s) => s.id === id))) return "not_found" as const;
+        for (const [position, id] of orderedIds.entries()) {
+          await tx.update(stages).set({ position }).where(and(eq(stages.id, id), eq(stages.userId, userId)));
+        }
+        return loadStages(tx, userId);
+      });
+    },
+    async deleteStage(userId, id, moveTo) {
+      await ensureWorkflow(userId);
+      return db.transaction(async (tx: Tx) => {
+        const all = await loadStages(tx, userId);
+        const stage = all.find((s) => s.id === id);
+        if (!stage) return "not_found" as const;
+        if ((stage.category === "done" || stage.category === "not_started") && !all.some((s) => s.id !== id && s.category === stage.category)) {
+          return "last_of_category" as const;
+        }
+        const target = moveTo === undefined ? undefined : all.find((s) => s.id === moveTo && s.id !== id);
+        if (moveTo !== undefined && !target) return "bad_move_to" as const;
+        const inStage = await tx
+          .select()
+          .from(todos)
+          .where(and(eq(todos.userId, userId), eq(todos.stageId, id)))
+          .orderBy(asc(todos.position))
+          .for("update");
+        if (inStage.length > 0) {
+          if (!target) return "needs_move_to" as const;
+          const base = await nextPosition(tx, userId, target.id);
+          for (const [i, row] of inStage.entries()) {
+            await tx
+              .update(todos)
+              .set({ stageId: target.id, done: target.category === "done", completedAt: completedAtFor(target.category), position: base + i })
+              .where(eq(todos.id, row.id));
+          }
+        }
+        for (const other of all) {
+          if (other.id !== id && other.allowedNext?.includes(id)) {
+            await tx
+              .update(stages)
+              .set({ allowedNext: other.allowedNext.filter((sid) => sid !== id) })
+              .where(eq(stages.id, other.id));
+          }
+        }
+        await tx.delete(stages).where(and(eq(stages.id, id), eq(stages.userId, userId)));
+        return true as const;
+      });
+    },
+    async resolveStage(userId, nameOrId) {
+      await ensureWorkflow(userId);
+      const all = await loadStages(db, userId);
+      const byId = all.find((s) => s.id === nameOrId);
+      if (byId) return byId;
+      const wanted = nameOrId.trim().toLowerCase();
+      const named = all.filter((s) => s.name.toLowerCase() === wanted);
+      return named.length > 1 ? "ambiguous" : (named[0] ?? null);
+    },
     async listTodos(userId, opts = {}) {
+      await ensureWorkflow(userId);
       const where = and(
         eq(todos.userId, userId),
         opts.listId ? eq(todos.listId, opts.listId) : undefined,
@@ -273,9 +453,13 @@ export function createDbStore(): Store {
         .where(eq(todos.userId, userId));
       return rows.map((r) => r.tag).sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate, effortHours) {
+    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours) {
       if (listId && !(await ownsList(userId, listId))) return null;
-      const position = await nextPosition(db, userId, status);
+      await ensureWorkflow(userId);
+      const all = await loadStages(db, userId);
+      const stage = stageId === undefined ? firstOf(all, "not_started") : all.find((s) => s.id === stageId);
+      if (!stage) return null;
+      const position = await nextPosition(db, userId, stage.id);
       const [row] = await db
         .insert(todos)
         .values({
@@ -288,70 +472,96 @@ export function createDbStore(): Store {
           listId: listId ?? null,
           note: note ?? null,
           tags: tags ?? [],
-          ...flagsOf(status),
-          completedAt: status === "done" ? new Date() : null,
+          stageId: stage.id,
+          done: stage.category === "done",
+          completedAt: stage.category === "done" ? new Date() : null,
           position,
         })
         .returning();
-      return { ...toTodo(row), attachments: [] };
+      return { ...toTodo(row, stage), attachments: [] };
     },
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
-      const target: TodoStatus | undefined = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
+      await ensureWorkflow(userId);
       const set = { title: patch.title, dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags };
-      if (!target && Object.values(set).every((v) => v === undefined)) {
-        const [row] = await db
+      const result = await db.transaction(async (tx) => {
+        const [current] = await tx
           .select()
           .from(todos)
           .where(and(eq(todos.id, id), eq(todos.userId, userId)))
-          .limit(1);
-        return row ? (await withAttachments([row]))[0] : null;
-      }
-      const result = await db.transaction(async (tx) => {
+          .for("update");
+        if (!current) return null;
         if (patch.startDate !== undefined || patch.dueDate !== undefined) {
-          const [current] = await tx
-            .select({ startDate: todos.startDate, dueDate: todos.dueDate })
-            .from(todos)
-            .where(and(eq(todos.id, id), eq(todos.userId, userId)))
-            .for("update");
-          if (!current) return null;
           const start = patch.startDate !== undefined ? patch.startDate : current.startDate;
           const due = patch.dueDate !== undefined ? patch.dueDate : current.dueDate;
           if (start && due && start > due) return "start_after_due" as const;
         }
-        const move = target ? { ...flagsOf(target), completedAt: completedAtFor(target), position: await nextPosition(tx, userId, target, id) } : {};
-        return tx
+        const all = await loadStages(tx, userId);
+        let target: Stage | undefined;
+        if (patch.stageId !== undefined) {
+          target = all.find((s) => s.id === patch.stageId);
+          if (!target) return null;
+        } else if (patch.done === true && !current.done) {
+          target = firstOf(all, "done");
+        } else if (patch.done === false && current.done) {
+          target = firstOf(all, "not_started");
+        }
+        let move = {};
+        if (target && target.id !== current.stageId) {
+          const from = all.find((s) => s.id === current.stageId);
+          const refused = from ? stageMoveRefusal(from, target, all) : null;
+          if (refused) return { refused };
+          move = {
+            stageId: target.id,
+            done: target.category === "done",
+            completedAt: completedAtFor(target.category),
+            position: await nextPosition(tx, userId, target.id, id),
+          };
+        }
+        if (Object.values(set).every((v) => v === undefined) && Object.keys(move).length === 0) return current;
+        const [row] = await tx
           .update(todos)
           .set({ ...set, ...move })
           .where(and(eq(todos.id, id), eq(todos.userId, userId)))
-          .returning()
-          .then(([row]) => row ?? null);
+          .returning();
+        return row;
       });
-      if (result === "start_after_due") return result;
-      return result ? (await withAttachments([result]))[0] : null;
+      if (result === "start_after_due" || !result) return result;
+      if ("refused" in result) return result;
+      return (await withAttachments([result]))[0];
     },
-    async moveTodos(userId, status, orderedIds) {
+    async moveTodos(userId, stageId, orderedIds) {
+      await ensureWorkflow(userId);
       const rows = await db.transaction(async (tx) => {
+        const all = await loadStages(tx, userId);
+        const target = all.find((s) => s.id === stageId);
+        if (!target) return null;
         if (orderedIds.length > 0) {
           const owned = await tx
-            .select({ id: todos.id })
+            .select()
             .from(todos)
             .where(and(eq(todos.userId, userId), inArray(todos.id, orderedIds)))
             .for("update");
           if (owned.length !== orderedIds.length) return null;
+          for (const row of owned) {
+            const from = all.find((s) => s.id === row.stageId);
+            const refused = from ? stageMoveRefusal(from, target, all) : null;
+            if (refused) return { refused };
+          }
         }
         const out: (typeof todos.$inferSelect)[] = [];
         for (const [position, id] of orderedIds.entries()) {
           const [row] = await tx
             .update(todos)
-            .set({ ...flagsOf(status), completedAt: completedAtFor(status), position })
+            .set({ stageId: target.id, done: target.category === "done", completedAt: completedAtFor(target.category), position })
             .where(and(eq(todos.id, id), eq(todos.userId, userId)))
             .returning();
           out.push(row);
         }
         return out;
       });
-      return rows ? withAttachments(rows) : null;
+      if (!rows || !Array.isArray(rows)) return rows;
+      return withAttachments(rows);
     },
     async deleteTodo(userId, id) {
       const rows = await db
@@ -361,21 +571,31 @@ export function createDbStore(): Store {
       return rows.length > 0;
     },
     async getTodoStats(userId) {
+      await ensureWorkflow(userId);
       const today = new Date().toISOString().slice(0, 10);
       const windowStart = new Date(Date.parse(today) - (STATS_DAYS - 1) * 86_400_000).toISOString();
+      const live = sql`${stages.category} <> 'cancelled'`;
       const [row] = await db
         .select({
-          todo: sql<number>`count(*) filter (where not ${todos.done} and not ${todos.inProgress})::int`,
-          inProgress: sql<number>`count(*) filter (where not ${todos.done} and ${todos.inProgress})::int`,
           done: sql<number>`count(*) filter (where ${todos.done})::int`,
-          total: sql<number>`count(*)::int`,
-          overdue: sql<number>`count(*) filter (where not ${todos.done} and ${todos.dueDate} < ${today}::date)::int`,
+          total: sql<number>`count(*) filter (where ${live})::int`,
+          overdue: sql<number>`count(*) filter (where ${live} and not ${todos.done} and ${todos.dueDate} < ${today}::date)::int`,
           plannedEffort: sql<number>`coalesce(sum(${todos.effortHours}), 0)::float8`,
           doneEffort: sql<number>`coalesce(sum(${todos.effortHours}) filter (where ${todos.done}), 0)::float8`,
-          lateCount: sql<number>`count(*) filter (where ${todos.done} and ${todos.completedAt} is not null and (${todos.completedAt} at time zone 'UTC')::date > ${todos.dueDate})::int`,
+          lateCount: sql<number>`count(*) filter (where ${live} and ${todos.done} and ${todos.completedAt} is not null and (${todos.completedAt} at time zone 'UTC')::date > ${todos.dueDate})::int`,
         })
         .from(todos)
+        .innerJoin(stages, eq(stages.id, todos.stageId))
         .where(eq(todos.userId, userId));
+      const stageRows = await db
+        .select({ stageId: stages.id, name: stages.name, color: stages.color, category: stages.category, n: count(todos.id) })
+        .from(stages)
+        .leftJoin(todos, eq(todos.stageId, stages.id))
+        .where(eq(stages.userId, userId))
+        .groupBy(stages.id)
+        .orderBy(asc(stages.position));
+      const byStage = stageRows.map((r) => ({ stageId: r.stageId, name: r.name, color: r.color, category: r.category as StageCategory, count: Number(r.n) }));
+      const inCategory = (c: StageCategory) => byStage.filter((r) => r.category === c).reduce((n, r) => n + r.count, 0);
       const perDay = await db
         .select({
           date: sql<string>`to_char(${todos.completedAt} at time zone 'UTC', 'YYYY-MM-DD')`,
@@ -396,7 +616,17 @@ export function createDbStore(): Store {
         return { date, count: byDate.get(date) ?? 0 };
       });
       return {
-        counts: { todo: row.todo, inProgress: row.inProgress, done: row.done, total: row.total },
+        counts: {
+          byCategory: {
+            backlog: inCategory("backlog"),
+            notStarted: inCategory("not_started"),
+            inProgress: inCategory("in_progress"),
+            done: inCategory("done"),
+            cancelled: inCategory("cancelled"),
+          },
+          total: row.total,
+        },
+        byStage,
         completionPercent: row.total === 0 ? 0 : Math.round((row.done / row.total) * 100),
         overdue: row.overdue,
         completedPerDay,
@@ -584,8 +814,10 @@ export function createDbStore(): Store {
         .where(and(eq(listShares.listId, listId), eq(listShares.userId, userId)))
         .limit(1);
       if (!share) return null;
+      const [list] = await db.select({ userId: lists.userId }).from(lists).where(eq(lists.id, listId)).limit(1);
+      if (list) await ensureWorkflow(list.userId);
       const rows = await db.select().from(todos).where(eq(todos.listId, listId)).orderBy(desc(todos.createdAt));
-      return rows.map((row) => ({ ...toTodo(row), tags: [] }));
+      return (await withStages(rows)).map((todo) => ({ ...todo, tags: [] }));
     },
   };
 }

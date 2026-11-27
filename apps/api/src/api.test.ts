@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Annotation, ApiKey, Attachment, List, TodoNote, Todo, TodoStats } from "@scaffold/shared";
+import { DEFAULT_STAGES, stageMoveRefusal, type Annotation, type ApiKey, type Attachment, type List, type Stage, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import { hashToken } from "./auth";
 import type { Store, UserRecord } from "./store";
@@ -32,8 +32,29 @@ function memoryStore() {
     shareCount: shares.filter((x) => x.listId === l.id).length,
   });
   const atts: { todoId: string; userId: string; contentType: Attachment["contentType"]; data: Buffer; meta: Attachment }[] = [];
-  const nextPos = (userId: string, status: Todo["status"], excludeId?: string) =>
-    Math.max(-1, ...todos.filter((t) => t.userId === userId && t.status === status && t.id !== excludeId).map((t) => t.position)) + 1;
+  const stageRows: (Stage & { userId: string })[] = [];
+  const stagesOf = (userId: string): Stage[] => {
+    if (!stageRows.some((s) => s.userId === userId)) {
+      DEFAULT_STAGES.forEach((d, i) => stageRows.push({ id: randomUUID(), userId, position: i, allowedNext: null, ...d }));
+    }
+    return stageRows
+      .filter((s) => s.userId === userId)
+      .sort((a, b) => a.position - b.position)
+      .map(({ userId: _userId, ...stage }) => ({ ...stage }));
+  };
+  const firstOf = (userId: string, category: Stage["category"]) => stagesOf(userId).find((s) => s.category === category);
+  const nextPos = (userId: string, stageId: string, excludeId?: string) =>
+    Math.max(-1, ...todos.filter((t) => t.userId === userId && t.stageId === stageId && t.id !== excludeId).map((t) => t.position)) + 1;
+  const place = (t: StoredTodo, stage: Stage) => {
+    const wasDone = t.done;
+    t.stageId = stage.id;
+    t.stage = { id: stage.id, name: stage.name, color: stage.color, category: stage.category };
+    t.done = stage.category === "done";
+    if (!t.done) t.completedAt = null;
+    else if (!wasDone) t.completedAt = new Date();
+    t.endDate = t.done ? (t.completedAt?.toISOString().slice(0, 10) ?? null) : null;
+  };
+  const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
   const strip = ({ userId: _userId, completedAt: _completedAt, ...todo }: StoredTodo): Todo => todo;
   const withAtts = (t: StoredTodo): Todo => ({
     ...strip(t),
@@ -66,7 +87,78 @@ function memoryStore() {
       u.displayName = displayName;
       return { id: u.id, email: u.email, displayName: u.displayName };
     },
+    async ensureWorkflow(userId) {
+      stagesOf(userId);
+    },
+    async listStages(userId) {
+      return stagesOf(userId);
+    },
+    async createStage(userId, input) {
+      const all = stagesOf(userId);
+      if (input.allowedNext && !input.allowedNext.every((id) => all.some((s) => s.id === id))) return "bad_allowed_next";
+      const stage = {
+        id: randomUUID(),
+        userId,
+        name: input.name,
+        color: input.color,
+        category: input.category,
+        allowedNext: input.allowedNext ?? null,
+        position: Math.max(-1, ...all.map((s) => s.position)) + 1,
+      };
+      stageRows.push(stage);
+      return stagesOf(userId).find((s) => s.id === stage.id) as Stage;
+    },
+    async updateStage(userId, id, patch) {
+      const all = stagesOf(userId);
+      const row = stageRows.find((s) => s.id === id && s.userId === userId);
+      if (!row) return "not_found";
+      if (patch.allowedNext && !patch.allowedNext.every((sid) => all.some((s) => s.id === sid))) return "bad_allowed_next";
+      if (patch.name !== undefined) row.name = patch.name;
+      if (patch.color !== undefined) row.color = patch.color;
+      if (patch.allowedNext !== undefined) row.allowedNext = patch.allowedNext;
+      for (const t of todos) if (t.stageId === id) t.stage = { id, name: row.name, color: row.color, category: row.category };
+      return stagesOf(userId).find((s) => s.id === id) as Stage;
+    },
+    async reorderStages(userId, orderedIds) {
+      const all = stagesOf(userId);
+      if (!sameIds(orderedIds, all.map((s) => s.id))) return "not_found";
+      orderedIds.forEach((id, i) => {
+        const row = stageRows.find((s) => s.id === id);
+        if (row) row.position = i;
+      });
+      return stagesOf(userId);
+    },
+    async deleteStage(userId, id, moveTo) {
+      const all = stagesOf(userId);
+      const stage = all.find((s) => s.id === id);
+      if (!stage) return "not_found";
+      if ((stage.category === "done" || stage.category === "not_started") && !all.some((s) => s.id !== id && s.category === stage.category)) {
+        return "last_of_category";
+      }
+      const target = moveTo === undefined ? undefined : all.find((s) => s.id === moveTo && s.id !== id);
+      if (moveTo !== undefined && !target) return "bad_move_to";
+      const inStage = todos.filter((t) => t.userId === userId && t.stageId === id).sort((a, b) => a.position - b.position);
+      if (inStage.length > 0) {
+        if (!target) return "needs_move_to";
+        const base = nextPos(userId, target.id);
+        inStage.forEach((t, i) => {
+          place(t, target);
+          t.position = base + i;
+        });
+      }
+      for (const row of stageRows) if (row.userId === userId && row.allowedNext) row.allowedNext = row.allowedNext.filter((sid) => sid !== id);
+      stageRows.splice(stageRows.findIndex((s) => s.id === id), 1);
+      return true;
+    },
+    async resolveStage(userId, nameOrId) {
+      const all = stagesOf(userId);
+      const byId = all.find((s) => s.id === nameOrId);
+      if (byId) return byId;
+      const named = all.filter((s) => s.name.toLowerCase() === nameOrId.trim().toLowerCase());
+      return named.length > 1 ? "ambiguous" : (named[0] ?? null);
+    },
     async listTodos(userId, opts = {}) {
+      stagesOf(userId);
       const q = opts.q?.toLowerCase();
       return todos
         .filter(
@@ -82,16 +174,19 @@ function memoryStore() {
     async listTags(userId) {
       return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate, effortHours) {
+    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours) {
       if (listId && !owns(userId, listId)) return null;
-      const t = {
+      const stage = stageId === undefined ? firstOf(userId, "not_started") : stagesOf(userId).find((s) => s.id === stageId);
+      if (!stage) return null;
+      const t: StoredTodo = {
         id: randomUUID(),
         userId,
         title,
-        done: status === "done",
-        completedAt: status === "done" ? new Date() : null,
-        status,
-        position: nextPos(userId, status),
+        done: false,
+        completedAt: null,
+        stageId: stage.id,
+        stage: { id: stage.id, name: stage.name, color: stage.color, category: stage.category },
+        position: nextPos(userId, stage.id),
         createdAt: new Date().toISOString(),
         dueDate: dueDate ?? null,
         startDate: startDate ?? null,
@@ -101,7 +196,7 @@ function memoryStore() {
         note: note ?? null,
         tags: tags ?? [],
       };
-      if (t.done) t.endDate = t.completedAt?.toISOString().slice(0, 10) ?? null;
+      place(t, stage);
       todos.push(t);
       return withAtts(t);
     },
@@ -112,16 +207,21 @@ function memoryStore() {
       const start = patch.startDate !== undefined ? patch.startDate : t.startDate;
       const due = patch.dueDate !== undefined ? patch.dueDate : t.dueDate;
       if (start && due && start > due) return "start_after_due";
-      if (patch.listId !== undefined) t.listId = patch.listId;
-      const target = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
-      if (target) {
-        t.position = nextPos(userId, target, id);
-        if (target !== "done") t.completedAt = null;
-        else if (!t.done) t.completedAt = new Date();
-        t.status = target;
-        t.done = target === "done";
-        t.endDate = t.done ? (t.completedAt?.toISOString().slice(0, 10) ?? null) : null;
+      const all = stagesOf(userId);
+      let target: Stage | undefined;
+      if (patch.stageId !== undefined) {
+        target = all.find((s) => s.id === patch.stageId);
+        if (!target) return null;
+      } else if (patch.done === true && !t.done) target = firstOf(userId, "done");
+      else if (patch.done === false && t.done) target = firstOf(userId, "not_started");
+      if (target && target.id !== t.stageId) {
+        const from = all.find((s) => s.id === t.stageId);
+        const refused = from ? stageMoveRefusal(from, target, all) : null;
+        if (refused) return { refused };
+        t.position = nextPos(userId, target.id, id);
+        place(t, target);
       }
+      if (patch.listId !== undefined) t.listId = patch.listId;
       if (patch.effortHours !== undefined) t.effortHours = patch.effortHours;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.startDate !== undefined) t.startDate = patch.startDate;
@@ -130,15 +230,18 @@ function memoryStore() {
       if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
     },
-    async moveTodos(userId, status, orderedIds) {
+    async moveTodos(userId, stageId, orderedIds) {
+      const all = stagesOf(userId);
+      const target = all.find((s) => s.id === stageId);
       const rows = orderedIds.map((id) => todos.find((x) => x.id === id && x.userId === userId));
-      if (rows.some((r) => !r)) return null;
+      if (!target || rows.some((r) => !r)) return null;
+      for (const t of rows as StoredTodo[]) {
+        const from = all.find((s) => s.id === t.stageId);
+        const refused = from ? stageMoveRefusal(from, target, all) : null;
+        if (refused) return { refused };
+      }
       return (rows as StoredTodo[]).map((t, i) => {
-        if (status !== "done") t.completedAt = null;
-        else if (!t.done) t.completedAt = new Date();
-        t.status = status;
-        t.done = status === "done";
-        t.endDate = t.done ? (t.completedAt?.toISOString().slice(0, 10) ?? null) : null;
+        place(t, target);
         t.position = i;
         return withAtts(t);
       });
@@ -152,23 +255,31 @@ function memoryStore() {
       return true;
     },
     async getTodoStats(userId) {
+      const all = stagesOf(userId);
       const mine = todos.filter((t) => t.userId === userId);
+      const live = mine.filter((t) => t.stage.category !== "cancelled");
       const today = new Date().toISOString().slice(0, 10);
       const done = mine.filter((t) => t.done).length;
+      const inCategory = (c: Stage["category"]) => mine.filter((t) => t.stage.category === c).length;
       return {
         counts: {
-          todo: mine.filter((t) => t.status === "todo").length,
-          inProgress: mine.filter((t) => t.status === "in_progress").length,
-          done,
-          total: mine.length,
+          byCategory: {
+            backlog: inCategory("backlog"),
+            notStarted: inCategory("not_started"),
+            inProgress: inCategory("in_progress"),
+            done: inCategory("done"),
+            cancelled: inCategory("cancelled"),
+          },
+          total: live.length,
         },
-        completionPercent: mine.length === 0 ? 0 : Math.round((done / mine.length) * 100),
-        overdue: mine.filter((t) => !t.done && t.dueDate !== null && t.dueDate < today).length,
+        byStage: all.map((s) => ({ stageId: s.id, name: s.name, color: s.color, category: s.category, count: mine.filter((t) => t.stageId === s.id).length })),
+        completionPercent: live.length === 0 ? 0 : Math.round((done / live.length) * 100),
+        overdue: live.filter((t) => !t.done && t.dueDate !== null && t.dueDate < today).length,
         effort: {
           planned: mine.reduce((n, t) => n + (t.effortHours ?? 0), 0),
           done: mine.filter((t) => t.done).reduce((n, t) => n + (t.effortHours ?? 0), 0),
         },
-        lateCount: mine.filter((t) => t.done && t.dueDate !== null && t.endDate !== null && t.endDate > t.dueDate).length,
+        lateCount: live.filter((t) => t.done && t.dueDate !== null && t.endDate !== null && t.endDate > t.dueDate).length,
         completedPerDay: Array.from({ length: 14 }, (_, i) => {
           const date = new Date(Date.parse(today) - (13 - i) * 86_400_000).toISOString().slice(0, 10);
           return { date, count: mine.filter((t) => t.done && t.completedAt?.toISOString().slice(0, 10) === date).length };
@@ -302,6 +413,13 @@ function memoryStore() {
     },
   };
   return { store, users, sessions, atts, apiKeys, notes };
+}
+
+async function stageByName(app: ReturnType<typeof createApp>, cookie: string, name: string): Promise<Stage> {
+  const list = (await request(app).get("/api/stages").set("Cookie", cookie)).body as Stage[];
+  const found = list.find((s) => s.name === name);
+  if (!found) throw new Error(`no stage ${name}`);
+  return found;
 }
 
 async function signup(app: ReturnType<typeof createApp>, email: string, password = validPassword) {
@@ -477,9 +595,9 @@ describe("todo effort and end date", () => {
   it("reports late todos and summed effort in the stats", async () => {
     const app = createApp(memoryStore().store);
     const { cookie } = await signup(app, "a@example.com");
-    await post(app, cookie, { title: "late", dueDate: "2000-01-01", status: "done", effortHours: 2.5 });
-    await post(app, cookie, { title: "on time", dueDate: "2999-01-01", status: "done", effortHours: 1 });
-    await post(app, cookie, { title: "no due", status: "done" });
+    await post(app, cookie, { title: "late", dueDate: "2000-01-01", stageId: (await stageByName(app, cookie, "Done")).id, effortHours: 2.5 });
+    await post(app, cookie, { title: "on time", dueDate: "2999-01-01", stageId: (await stageByName(app, cookie, "Done")).id, effortHours: 1 });
+    await post(app, cookie, { title: "no due", stageId: (await stageByName(app, cookie, "Done")).id });
     await post(app, cookie, { title: "open", effortHours: 4 });
     const stats = (await request(app).get("/api/todos/stats").set("Cookie", cookie)).body as TodoStats;
     expect(stats.lateCount).toBe(1);
@@ -874,7 +992,8 @@ describe("todo stats", () => {
     const app = createApp(memoryStore().store);
     const { cookie } = await signup(app, "a@example.com");
     const s = await stats(app, cookie);
-    expect(s.counts).toEqual({ todo: 0, inProgress: 0, done: 0, total: 0 });
+    expect(s.counts).toEqual({ byCategory: { backlog: 0, notStarted: 0, inProgress: 0, done: 0, cancelled: 0 }, total: 0 });
+    expect(s.byStage.map((r) => r.name)).toEqual(["To do", "In progress", "Done"]);
     expect(s.completionPercent).toBe(0);
     expect(s.overdue).toBe(0);
     expect(s.completedPerDay).toHaveLength(14);
@@ -883,14 +1002,17 @@ describe("todo stats", () => {
     expect(s.completedPerDay[0].date < s.completedPerDay[13].date).toBe(true);
   });
 
-  it("counts statuses and rounds the completion percent", async () => {
+  it("counts categories and rounds the completion percent", async () => {
     const app = createApp(memoryStore().store);
     const { cookie } = await signup(app, "a@example.com");
-    for (const status of ["todo", "todo", "in_progress", "done"]) await add(app, cookie, { title: "t", status });
-    await add(app, cookie, { title: "d", status: "done" });
-    await add(app, cookie, { title: "d", status: "done" });
+    const doneId = (await stageByName(app, cookie, "Done")).id;
+    const doingId = (await stageByName(app, cookie, "In progress")).id;
+    for (const stageId of [undefined, undefined, doingId, doneId]) await add(app, cookie, { title: "t", stageId });
+    await add(app, cookie, { title: "d", stageId: doneId });
+    await add(app, cookie, { title: "d", stageId: doneId });
     const s = await stats(app, cookie);
-    expect(s.counts).toEqual({ todo: 2, inProgress: 1, done: 3, total: 6 });
+    expect(s.counts).toEqual({ byCategory: { backlog: 0, notStarted: 2, inProgress: 1, done: 3, cancelled: 0 }, total: 6 });
+    expect(s.byStage.map((r) => r.count)).toEqual([2, 1, 3]);
     expect(s.completionPercent).toBe(50);
     expect(s.completedPerDay[13].count).toBe(3);
   });
@@ -899,7 +1021,7 @@ describe("todo stats", () => {
     const app = createApp(memoryStore().store);
     const { cookie } = await signup(app, "a@example.com");
     await add(app, cookie, { title: "late", dueDate: "2000-01-01" });
-    await add(app, cookie, { title: "late but done", dueDate: "2000-01-01", status: "done" });
+    await add(app, cookie, { title: "late but done", dueDate: "2000-01-01", stageId: (await stageByName(app, cookie, "Done")).id });
     await add(app, cookie, { title: "later", dueDate: "2999-01-01" });
     expect((await stats(app, cookie)).overdue).toBe(1);
   });
@@ -908,7 +1030,7 @@ describe("todo stats", () => {
     const app = createApp(memoryStore().store);
     const a = await signup(app, "a@example.com");
     const b = await signup(app, "b@example.com", otherPassword);
-    await add(app, b.cookie, { title: "theirs", status: "done", dueDate: "2000-01-01" });
+    await add(app, b.cookie, { title: "theirs", stageId: (await stageByName(app, b.cookie, "Done")).id, dueDate: "2000-01-01" });
     const s = await stats(app, a.cookie);
     expect(s.counts.total).toBe(0);
     expect(s.completedPerDay.every((d) => d.count === 0)).toBe(true);
@@ -923,8 +1045,151 @@ describe("todo stats", () => {
     expect((await stats(app, cookie)).completedPerDay[13].count).toBe(1);
     await request(app).patch(`/api/todos/${id}`).set("Cookie", cookie).send({ done: false });
     expect((await stats(app, cookie)).completedPerDay[13].count).toBe(0);
-    await request(app).put("/api/todos/board").set("Cookie", cookie).send({ status: "done", orderedIds: [id] });
+    await request(app).put("/api/todos/board").set("Cookie", cookie).send({ stageId: (await stageByName(app, cookie, "Done")).id, orderedIds: [id] });
     expect((await stats(app, cookie)).completedPerDay[13].count).toBe(1);
+  });
+});
+
+describe("stages", () => {
+  const setup = async () => {
+    const app = createApp(memoryStore().store);
+    const a = await signup(app, "a@example.com");
+    const b = await signup(app, "b@example.com", otherPassword);
+    return { app, a, b };
+  };
+  const addTodo = async (app: ReturnType<typeof createApp>, cookie: string, body: object = {}) =>
+    (await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "t", ...body })).body as Todo;
+  const create = (app: ReturnType<typeof createApp>, cookie: string, body: object) =>
+    request(app).post("/api/stages").set("Cookie", cookie).send(body);
+
+  it("provisions the three defaults on first access and starts todos in To do", async () => {
+    const { app, a } = await setup();
+    const list = (await request(app).get("/api/stages").set("Cookie", a.cookie)).body as Stage[];
+    expect(list.map((s) => [s.name, s.category, s.allowedNext])).toEqual([
+      ["To do", "not_started", null],
+      ["In progress", "in_progress", null],
+      ["Done", "done", null],
+    ]);
+    const todo = await addTodo(app, a.cookie);
+    expect(todo.stage).toMatchObject({ name: "To do", category: "not_started" });
+    expect(todo.stageId).toBe(list[0].id);
+    expect((await request(app).get("/api/stages")).status).toBe(401);
+  });
+
+  it("creates, updates and reorders stages and validates the input", async () => {
+    const { app, a } = await setup();
+    const created = await create(app, a.cookie, { name: " Review ", color: "#ff0000", category: "in_progress" });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: "Review", color: "#ff0000", category: "in_progress", allowedNext: null, position: 3 });
+    expect((await create(app, a.cookie, { name: "", color: "#ff0000", category: "done" })).status).toBe(400);
+    expect((await create(app, a.cookie, { name: "x", color: "red", category: "done" })).status).toBe(400);
+    expect((await create(app, a.cookie, { name: "x", color: "#ff0000", category: "nope" })).status).toBe(400);
+    expect((await create(app, a.cookie, { name: "x".repeat(41), color: "#ff0000", category: "done" })).status).toBe(400);
+    const url = `/api/stages/${created.body.id}`;
+    const renamed = await request(app).patch(url).set("Cookie", a.cookie).send({ name: "QA", color: "#00ff00" });
+    expect(renamed.body).toMatchObject({ name: "QA", color: "#00ff00", category: "in_progress" });
+    expect((await request(app).patch(url).set("Cookie", a.cookie).send({ category: "done" })).status).toBe(400);
+    expect((await request(app).patch("/api/stages/nope").set("Cookie", a.cookie).send({ name: "x" })).status).toBe(404);
+    const ids = ((await request(app).get("/api/stages").set("Cookie", a.cookie)).body as Stage[]).map((s) => s.id);
+    const reversed = [...ids].reverse();
+    const order = await request(app).put("/api/stages/order").set("Cookie", a.cookie).send({ orderedIds: reversed });
+    expect(order.status).toBe(200);
+    expect((order.body as Stage[]).map((s) => s.id)).toEqual(reversed);
+    expect((await request(app).put("/api/stages/order").set("Cookie", a.cookie).send({ orderedIds: ids.slice(1) })).status).toBe(400);
+  });
+
+  it("rejects another user's stage ids everywhere", async () => {
+    const { app, a, b } = await setup();
+    const theirs = await stageByName(app, b.cookie, "Done");
+    const todo = await addTodo(app, a.cookie);
+    expect((await request(app).patch(`/api/stages/${theirs.id}`).set("Cookie", a.cookie).send({ name: "x" })).status).toBe(404);
+    expect((await request(app).delete(`/api/stages/${theirs.id}`).set("Cookie", a.cookie)).status).toBe(404);
+    expect((await create(app, a.cookie, { name: "x", color: "#ff0000", category: "backlog", allowedNext: [theirs.id] })).status).toBe(400);
+    expect((await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", a.cookie).send({ stageId: theirs.id })).status).toBe(404);
+    expect((await request(app).put("/api/todos/board").set("Cookie", a.cookie).send({ stageId: theirs.id, orderedIds: [todo.id] })).status).toBe(404);
+    expect((await request(app).post("/api/todos").set("Cookie", a.cookie).send({ title: "x", stageId: theirs.id })).status).toBe(404);
+  });
+
+  it("sets done and endDate on a move into Done and clears them on reopening", async () => {
+    const { app, a } = await setup();
+    const todo = await addTodo(app, a.cookie);
+    const doneStage = await stageByName(app, a.cookie, "Done");
+    const todoStage = await stageByName(app, a.cookie, "To do");
+    const url = `/api/todos/${todo.id}`;
+    const done = await request(app).patch(url).set("Cookie", a.cookie).send({ stageId: doneStage.id });
+    expect(done.body).toMatchObject({ done: true, stageId: doneStage.id, endDate: new Date().toISOString().slice(0, 10) });
+    const reopened = await request(app).patch(url).set("Cookie", a.cookie).send({ stageId: todoStage.id });
+    expect(reopened.body).toMatchObject({ done: false, endDate: null, stage: { category: "not_started" } });
+    const ticked = await request(app).patch(url).set("Cookie", a.cookie).send({ done: true });
+    expect(ticked.body).toMatchObject({ done: true, stageId: doneStage.id });
+    const unticked = await request(app).patch(url).set("Cookie", a.cookie).send({ done: false });
+    expect(unticked.body).toMatchObject({ done: false, stageId: todoStage.id, endDate: null });
+  });
+
+  it("excludes cancelled todos from totals, percent, overdue and late counts", async () => {
+    const { app, a } = await setup();
+    const cancelled = (await create(app, a.cookie, { name: "Dropped", color: "#444444", category: "cancelled" })).body as Stage;
+    const doneStage = await stageByName(app, a.cookie, "Done");
+    await addTodo(app, a.cookie, { stageId: doneStage.id });
+    await addTodo(app, a.cookie, { stageId: cancelled.id, dueDate: "2000-01-01" });
+    const s = (await request(app).get("/api/todos/stats").set("Cookie", a.cookie)).body as TodoStats;
+    expect(s.counts.total).toBe(1);
+    expect(s.counts.byCategory.cancelled).toBe(1);
+    expect(s.completionPercent).toBe(100);
+    expect(s.overdue).toBe(0);
+    expect(s.byStage.find((r) => r.stageId === cancelled.id)?.count).toBe(1);
+  });
+
+  it("refuses the only Done or only Not started stage and moves todos when deleting another", async () => {
+    const { app, a } = await setup();
+    const doneStage = await stageByName(app, a.cookie, "Done");
+    const todoStage = await stageByName(app, a.cookie, "To do");
+    expect((await request(app).delete(`/api/stages/${doneStage.id}`).set("Cookie", a.cookie)).status).toBe(409);
+    expect((await request(app).delete(`/api/stages/${todoStage.id}`).set("Cookie", a.cookie)).status).toBe(409);
+    const doing = await stageByName(app, a.cookie, "In progress");
+    const todo = await addTodo(app, a.cookie, { stageId: doing.id });
+    const blocked = await request(app).delete(`/api/stages/${doing.id}`).set("Cookie", a.cookie);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body).toMatchObject({ todoCount: 1 });
+    expect((await request(app).delete(`/api/stages/${doing.id}?moveTo=${doing.id}`).set("Cookie", a.cookie)).status).toBe(400);
+    expect((await request(app).delete(`/api/stages/${doing.id}?moveTo=nope`).set("Cookie", a.cookie)).status).toBe(400);
+    expect((await request(app).delete(`/api/stages/${doing.id}?moveTo=${doneStage.id}`).set("Cookie", a.cookie)).status).toBe(204);
+    const moved = ((await request(app).get("/api/todos").set("Cookie", a.cookie)).body as Todo[]).find((t) => t.id === todo.id);
+    expect(moved).toMatchObject({ stageId: doneStage.id, done: true, endDate: new Date().toISOString().slice(0, 10) });
+    expect(((await request(app).get("/api/stages").set("Cookie", a.cookie)).body as Stage[]).map((s) => s.name)).toEqual(["To do", "Done"]);
+  });
+
+  it("removes a deleted stage from other stages' allowedNext", async () => {
+    const { app, a } = await setup();
+    const extra = (await create(app, a.cookie, { name: "Extra", color: "#123456", category: "backlog" })).body as Stage;
+    const todoStage = await stageByName(app, a.cookie, "To do");
+    await request(app).patch(`/api/stages/${todoStage.id}`).set("Cookie", a.cookie).send({ allowedNext: [extra.id] });
+    await request(app).delete(`/api/stages/${extra.id}`).set("Cookie", a.cookie);
+    expect((await stageByName(app, a.cookie, "To do")).allowedNext).toEqual([]);
+  });
+
+  it("answers a disallowed move with 409 and the exact message on both PATCH and the board", async () => {
+    const { app, a } = await setup();
+    const todoStage = await stageByName(app, a.cookie, "To do");
+    const doing = await stageByName(app, a.cookie, "In progress");
+    const doneStage = await stageByName(app, a.cookie, "Done");
+    await request(app).patch(`/api/stages/${todoStage.id}`).set("Cookie", a.cookie).send({ allowedNext: [doing.id] });
+    const todo = await addTodo(app, a.cookie);
+    const message = 'Moving from "To do" to "Done" is not allowed. Allowed moves from "To do": In progress.';
+    const patched = await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", a.cookie).send({ stageId: doneStage.id });
+    expect(patched.status).toBe(409);
+    expect(patched.body).toEqual({ error: message });
+    const ticked = await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", a.cookie).send({ done: true });
+    expect(ticked.status).toBe(409);
+    const board = await request(app).put("/api/todos/board").set("Cookie", a.cookie).send({ stageId: doneStage.id, orderedIds: [todo.id] });
+    expect(board.status).toBe(409);
+    expect(board.body).toEqual({ error: message });
+    expect((await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", a.cookie).send({ stageId: doing.id })).status).toBe(200);
+    await request(app).patch(`/api/stages/${doing.id}`).set("Cookie", a.cookie).send({ allowedNext: [] });
+    const none = await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", a.cookie).send({ stageId: doneStage.id });
+    expect(none.body).toEqual({ error: 'Moving from "In progress" to "Done" is not allowed. Allowed moves from "In progress": none.' });
+    const reorder = await request(app).put("/api/todos/board").set("Cookie", a.cookie).send({ stageId: doing.id, orderedIds: [todo.id] });
+    expect(reorder.status).toBe(200);
   });
 });
 
