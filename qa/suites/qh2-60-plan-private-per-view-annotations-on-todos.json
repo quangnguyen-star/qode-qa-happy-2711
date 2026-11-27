@@ -119,7 +119,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "nth": -1
+            "name": "Annotation text for \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} list note"
         },
@@ -130,7 +131,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Save",
+            "name": "Save annotation for \"QA RUN {{run_id}} annotate list todo\"",
             "exact": true
           }
         },
@@ -240,7 +241,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "nth": -1
+            "name": "Annotation text for \"QA RUN {{run_id}} annotate list todo\"",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} list note edited"
         },
@@ -251,7 +253,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Save",
+            "name": "Save annotation for \"QA RUN {{run_id}} annotate list todo\"",
             "exact": true
           }
         },
@@ -443,7 +445,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "nth": -1
+            "name": "Annotation text for \"QA RUN {{run_id}} per view todo\"",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} list only note"
         },
@@ -454,7 +457,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Save",
+            "name": "Save annotation for \"QA RUN {{run_id}} per view todo\"",
             "exact": true
           }
         },
@@ -524,7 +527,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "nth": -1
+            "name": "Annotation text for \"QA RUN {{run_id}} per view todo\"",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} board only note"
         },
@@ -535,7 +539,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Save",
+            "name": "Save annotation for \"QA RUN {{run_id}} per view todo\"",
             "exact": true
           }
         },
@@ -776,7 +780,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "nth": -1
+            "name": "Annotation text for \"QA RUN {{run_id}} private todo\"",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} private note"
         },
@@ -787,7 +792,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Save",
+            "name": "Save annotation for \"QA RUN {{run_id}} private todo\"",
             "exact": true
           }
         },
@@ -1076,7 +1081,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "nth": -1
+            "name": "Annotation text for \"QA RUN {{run_id}} recent todo\"",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} recent note"
         },
@@ -1087,7 +1093,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Save",
+            "name": "Save annotation for \"QA RUN {{run_id}} recent todo\"",
             "exact": true
           }
         },
