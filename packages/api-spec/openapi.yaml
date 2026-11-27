@@ -19,6 +19,16 @@ paths:
                 properties:
                   status:
                     type: string
+  /todos/stats:
+    get:
+      operationId: getTodoStats
+      responses:
+        "200":
+          description: Counts, completion percent, overdue and the last 14 UTC days of completions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TodoStats" }
+        "401": { description: Not signed in }
   /todos/{id}/attachments:
     post:
       operationId: addTodoAttachment
@@ -76,3 +86,26 @@ components:
       description: Todos gain an optional attachments array on the owner's GET, POST and PATCH /todos (omitted on shared-list todos; bytes never in JSON).
       type: array
       items: { $ref: "#/components/schemas/Attachment" }
+    TodoStats:
+      type: object
+      required: [counts, completionPercent, overdue, completedPerDay]
+      properties:
+        counts:
+          type: object
+          required: [todo, inProgress, done, total]
+          properties:
+            todo: { type: integer }
+            inProgress: { type: integer }
+            done: { type: integer }
+            total: { type: integer }
+        completionPercent: { type: integer }
+        overdue: { type: integer }
+        completedPerDay:
+          type: array
+          description: 14 UTC days, oldest first, ending today, zero-filled
+          items:
+            type: object
+            required: [date, count]
+            properties:
+              date: { type: string, format: date }
+              count: { type: integer }

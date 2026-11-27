@@ -120,6 +120,10 @@ export function todosRouter(store: Store): Router {
     res.status(201).json(todo);
   });
 
+  router.get("/stats", async (_req, res) => {
+    res.json(await store.getTodoStats(userId(res.locals)));
+  });
+
   router.put("/board", async (req, res) => {
     const parsed = MoveTodosSchema.safeParse(req.body);
     if (!parsed.success) {

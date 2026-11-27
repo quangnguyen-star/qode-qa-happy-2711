@@ -62,6 +62,14 @@ export const TodoSchema = z.object({
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
+export const TodoStatsSchema = z.object({
+  counts: z.object({ todo: z.number().int(), inProgress: z.number().int(), done: z.number().int(), total: z.number().int() }),
+  completionPercent: z.number().int(),
+  overdue: z.number().int(),
+  completedPerDay: z.array(z.object({ date: z.string(), count: z.number().int() })),
+});
+export type TodoStats = z.infer<typeof TodoStatsSchema>;
+
 export const START_AFTER_DUE = "Start date must not be after due date";
 const startNotAfterDue = (v: { startDate?: string | null; dueDate?: string | null }) =>
   !v.startDate || !v.dueDate || v.startDate <= v.dueDate;

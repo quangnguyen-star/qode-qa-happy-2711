@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, arrayContains, count, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
 import { db, listShares, lists, sessions, todoAttachments, todos, users } from "@scaffold/db";
-import type { Attachment, List, ListShare, SharedList, Todo, TodoStatus, User } from "@scaffold/shared";
+import type { Attachment, List, ListShare, SharedList, Todo, TodoStats, TodoStatus, User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -52,6 +52,8 @@ export interface Store {
   /** Sets `status` and position=index for each id, atomically. Null (and no change) when any id is not the user's. */
   moveTodos(userId: string, status: TodoStatus, orderedIds: string[]): Promise<Todo[] | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
+  /** Aggregates over all of the user's todos; days are UTC and `completedPerDay` is the last 14, oldest first, zero-filled. */
+  getTodoStats(userId: string): Promise<TodoStats>;
   /** "not_found" unless the todo is the user's; "limit" when it already has MAX_ATTACHMENTS (checked atomically). */
   addAttachment(
     userId: string,
@@ -85,6 +87,12 @@ const statusOf = (row: Pick<typeof todos.$inferSelect, "done" | "inProgress">): 
   row.done ? "done" : row.inProgress ? "in_progress" : "todo";
 
 const flagsOf = (status: TodoStatus) => ({ done: status === "done", inProgress: status === "in_progress" });
+
+export const STATS_DAYS = 14;
+
+/** Completion stamp for a write that sets `status`: kept when the todo is already done, cleared when it is not done. */
+const completedAtFor = (status: TodoStatus) =>
+  status === "done" ? sql`case when ${todos.done} then ${todos.completedAt} else now() end` : null;
 
 /** Column predicate matching `statusOf`. */
 const inColumn = (status: TodoStatus) =>
@@ -234,6 +242,7 @@ export function createDbStore(): Store {
           note: note ?? null,
           tags: tags ?? [],
           ...flagsOf(status),
+          completedAt: status === "done" ? new Date() : null,
           position,
         })
         .returning();
@@ -263,7 +272,7 @@ export function createDbStore(): Store {
           const due = patch.dueDate !== undefined ? patch.dueDate : current.dueDate;
           if (start && due && start > due) return "start_after_due" as const;
         }
-        const move = target ? { ...flagsOf(target), position: await nextPosition(tx, userId, target, id) } : {};
+        const move = target ? { ...flagsOf(target), completedAt: completedAtFor(target), position: await nextPosition(tx, userId, target, id) } : {};
         return tx
           .update(todos)
           .set({ ...set, ...move })
@@ -288,7 +297,7 @@ export function createDbStore(): Store {
         for (const [position, id] of orderedIds.entries()) {
           const [row] = await tx
             .update(todos)
-            .set({ ...flagsOf(status), position })
+            .set({ ...flagsOf(status), completedAt: completedAtFor(status), position })
             .where(and(eq(todos.id, id), eq(todos.userId, userId)))
             .returning();
           out.push(row);
@@ -303,6 +312,44 @@ export function createDbStore(): Store {
         .where(and(eq(todos.id, id), eq(todos.userId, userId)))
         .returning({ id: todos.id });
       return rows.length > 0;
+    },
+    async getTodoStats(userId) {
+      const today = new Date().toISOString().slice(0, 10);
+      const [row] = await db
+        .select({
+          todo: sql<number>`count(*) filter (where not ${todos.done} and not ${todos.inProgress})::int`,
+          inProgress: sql<number>`count(*) filter (where not ${todos.done} and ${todos.inProgress})::int`,
+          done: sql<number>`count(*) filter (where ${todos.done})::int`,
+          total: sql<number>`count(*)::int`,
+          overdue: sql<number>`count(*) filter (where not ${todos.done} and ${todos.dueDate} < ${today}::date)::int`,
+        })
+        .from(todos)
+        .where(eq(todos.userId, userId));
+      const perDay = await db
+        .select({
+          date: sql<string>`to_char(${todos.completedAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+          n: sql<number>`count(*)::int`,
+        })
+        .from(todos)
+        .where(
+          and(
+            eq(todos.userId, userId),
+            eq(todos.done, true),
+            sql`${todos.completedAt} >= (${today}::date - ${STATS_DAYS - 1}) at time zone 'UTC'`,
+          ),
+        )
+        .groupBy(sql`1`);
+      const byDate = new Map(perDay.map((r) => [r.date, r.n]));
+      const completedPerDay = Array.from({ length: STATS_DAYS }, (_, i) => {
+        const date = new Date(Date.parse(today) - (STATS_DAYS - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+        return { date, count: byDate.get(date) ?? 0 };
+      });
+      return {
+        counts: { todo: row.todo, inProgress: row.inProgress, done: row.done, total: row.total },
+        completionPercent: row.total === 0 ? 0 : Math.round((row.done / row.total) * 100),
+        overdue: row.overdue,
+        completedPerDay,
+      };
     },
     async addAttachment(userId, todoId, contentType, data) {
       return db.transaction(async (tx) => {

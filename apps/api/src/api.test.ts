@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { Attachment, List, Todo } from "@scaffold/shared";
+import type { Attachment, List, Todo, TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import type { Store, UserRecord } from "./store";
 
@@ -9,7 +9,7 @@ import type { Store, UserRecord } from "./store";
 const validPassword = randomUUID();
 const otherPassword = randomUUID();
 
-type StoredTodo = Todo & { userId: string };
+type StoredTodo = Todo & { userId: string; completedAt: Date | null };
 
 function memoryStore() {
   const users: UserRecord[] = [];
@@ -27,7 +27,7 @@ function memoryStore() {
   const atts: { todoId: string; userId: string; contentType: Attachment["contentType"]; data: Buffer; meta: Attachment }[] = [];
   const nextPos = (userId: string, status: Todo["status"], excludeId?: string) =>
     Math.max(-1, ...todos.filter((t) => t.userId === userId && t.status === status && t.id !== excludeId).map((t) => t.position)) + 1;
-  const strip = ({ userId: _userId, ...todo }: StoredTodo): Todo => todo;
+  const strip = ({ userId: _userId, completedAt: _completedAt, ...todo }: StoredTodo): Todo => todo;
   const withAtts = (t: StoredTodo): Todo => ({
     ...strip(t),
     attachments: atts.filter((a) => a.todoId === t.id).map((a) => a.meta),
@@ -82,6 +82,7 @@ function memoryStore() {
         userId,
         title,
         done: status === "done",
+        completedAt: status === "done" ? new Date() : null,
         status,
         position: nextPos(userId, status),
         createdAt: new Date().toISOString(),
@@ -105,6 +106,8 @@ function memoryStore() {
       const target = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
       if (target) {
         t.position = nextPos(userId, target, id);
+        if (target !== "done") t.completedAt = null;
+        else if (!t.done) t.completedAt = new Date();
         t.status = target;
         t.done = target === "done";
       }
@@ -118,6 +121,8 @@ function memoryStore() {
       const rows = orderedIds.map((id) => todos.find((x) => x.id === id && x.userId === userId));
       if (rows.some((r) => !r)) return null;
       return (rows as StoredTodo[]).map((t, i) => {
+        if (status !== "done") t.completedAt = null;
+        else if (!t.done) t.completedAt = new Date();
         t.status = status;
         t.done = status === "done";
         t.position = i;
@@ -130,6 +135,25 @@ function memoryStore() {
       todos.splice(i, 1);
       for (let j = atts.length - 1; j >= 0; j--) if (atts[j].todoId === id) atts.splice(j, 1);
       return true;
+    },
+    async getTodoStats(userId) {
+      const mine = todos.filter((t) => t.userId === userId);
+      const today = new Date().toISOString().slice(0, 10);
+      const done = mine.filter((t) => t.done).length;
+      return {
+        counts: {
+          todo: mine.filter((t) => t.status === "todo").length,
+          inProgress: mine.filter((t) => t.status === "in_progress").length,
+          done,
+          total: mine.length,
+        },
+        completionPercent: mine.length === 0 ? 0 : Math.round((done / mine.length) * 100),
+        overdue: mine.filter((t) => !t.done && t.dueDate !== null && t.dueDate < today).length,
+        completedPerDay: Array.from({ length: 14 }, (_, i) => {
+          const date = new Date(Date.parse(today) - (13 - i) * 86_400_000).toISOString().slice(0, 10);
+          return { date, count: mine.filter((t) => t.done && t.completedAt?.toISOString().slice(0, 10) === date).length };
+        }),
+      };
     },
     async addAttachment(userId, todoId, contentType, data) {
       if (!todos.some((x) => x.id === todoId && x.userId === userId)) return "not_found";
@@ -700,5 +724,74 @@ describe("tags and search", () => {
     expect(await titles("?q=theirs")).toEqual([]);
     expect(await titles("?tags=a")).toEqual(["mine too", "mine"]);
     expect((await request(app).get("/api/tags")).status).toBe(401);
+  });
+});
+
+describe("todo stats", () => {
+  const stats = async (app: ReturnType<typeof createApp>, cookie: string) =>
+    (await request(app).get("/api/todos/stats").set("Cookie", cookie)).body as TodoStats;
+  const add = (app: ReturnType<typeof createApp>, cookie: string, body: object) =>
+    request(app).post("/api/todos").set("Cookie", cookie).send(body);
+
+  it("requires a session", async () => {
+    const app = createApp(memoryStore().store);
+    expect((await request(app).get("/api/todos/stats")).status).toBe(401);
+  });
+
+  it("is all zeros with 14 zero-filled days for a new user", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    const s = await stats(app, cookie);
+    expect(s.counts).toEqual({ todo: 0, inProgress: 0, done: 0, total: 0 });
+    expect(s.completionPercent).toBe(0);
+    expect(s.overdue).toBe(0);
+    expect(s.completedPerDay).toHaveLength(14);
+    expect(s.completedPerDay.every((d) => d.count === 0)).toBe(true);
+    expect(s.completedPerDay[13].date).toBe(new Date().toISOString().slice(0, 10));
+    expect(s.completedPerDay[0].date < s.completedPerDay[13].date).toBe(true);
+  });
+
+  it("counts statuses and rounds the completion percent", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    for (const status of ["todo", "todo", "in_progress", "done"]) await add(app, cookie, { title: "t", status });
+    await add(app, cookie, { title: "d", status: "done" });
+    await add(app, cookie, { title: "d", status: "done" });
+    const s = await stats(app, cookie);
+    expect(s.counts).toEqual({ todo: 2, inProgress: 1, done: 3, total: 6 });
+    expect(s.completionPercent).toBe(50);
+    expect(s.completedPerDay[13].count).toBe(3);
+  });
+
+  it("overdue excludes done todos and future due dates", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    await add(app, cookie, { title: "late", dueDate: "2000-01-01" });
+    await add(app, cookie, { title: "late but done", dueDate: "2000-01-01", status: "done" });
+    await add(app, cookie, { title: "later", dueDate: "2999-01-01" });
+    expect((await stats(app, cookie)).overdue).toBe(1);
+  });
+
+  it("excludes another user's todos", async () => {
+    const app = createApp(memoryStore().store);
+    const a = await signup(app, "a@example.com");
+    const b = await signup(app, "b@example.com", otherPassword);
+    await add(app, b.cookie, { title: "theirs", status: "done", dueDate: "2000-01-01" });
+    const s = await stats(app, a.cookie);
+    expect(s.counts.total).toBe(0);
+    expect(s.completedPerDay.every((d) => d.count === 0)).toBe(true);
+  });
+
+  it("completing then un-completing moves the chart count", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    const { id } = (await add(app, cookie, { title: "t" })).body as Todo;
+    expect((await stats(app, cookie)).completedPerDay[13].count).toBe(0);
+    await request(app).patch(`/api/todos/${id}`).set("Cookie", cookie).send({ done: true });
+    expect((await stats(app, cookie)).completedPerDay[13].count).toBe(1);
+    await request(app).patch(`/api/todos/${id}`).set("Cookie", cookie).send({ done: false });
+    expect((await stats(app, cookie)).completedPerDay[13].count).toBe(0);
+    await request(app).put("/api/todos/board").set("Cookie", cookie).send({ status: "done", orderedIds: [id] });
+    expect((await stats(app, cookie)).completedPerDay[13].count).toBe(1);
   });
 });
