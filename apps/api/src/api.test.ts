@@ -25,6 +25,8 @@ function memoryStore() {
     shareCount: shares.filter((x) => x.listId === l.id).length,
   });
   const atts: { todoId: string; userId: string; contentType: Attachment["contentType"]; data: Buffer; meta: Attachment }[] = [];
+  const nextPos = (userId: string, status: Todo["status"], excludeId?: string) =>
+    Math.max(-1, ...todos.filter((t) => t.userId === userId && t.status === status && t.id !== excludeId).map((t) => t.position)) + 1;
   const strip = ({ userId: _userId, ...todo }: StoredTodo): Todo => todo;
   const withAtts = (t: StoredTodo): Todo => ({
     ...strip(t),
@@ -73,13 +75,15 @@ function memoryStore() {
     async listTags(userId) {
       return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags) {
+    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo") {
       if (listId && !owns(userId, listId)) return null;
       const t = {
         id: randomUUID(),
         userId,
         title,
-        done: false,
+        done: status === "done",
+        status,
+        position: nextPos(userId, status),
         createdAt: new Date().toISOString(),
         dueDate: dueDate ?? null,
         listId: listId ?? null,
@@ -94,11 +98,26 @@ function memoryStore() {
       if (!t) return null;
       if (patch.listId && !owns(userId, patch.listId)) return null;
       if (patch.listId !== undefined) t.listId = patch.listId;
-      if (patch.done !== undefined) t.done = patch.done;
+      const target = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
+      if (target) {
+        t.position = nextPos(userId, target, id);
+        t.status = target;
+        t.done = target === "done";
+      }
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.note !== undefined) t.note = patch.note;
       if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
+    },
+    async moveTodos(userId, status, orderedIds) {
+      const rows = orderedIds.map((id) => todos.find((x) => x.id === id && x.userId === userId));
+      if (rows.some((r) => !r)) return null;
+      return (rows as StoredTodo[]).map((t, i) => {
+        t.status = status;
+        t.done = status === "done";
+        t.position = i;
+        return withAtts(t);
+      });
     },
     async deleteTodo(userId, id) {
       const i = todos.findIndex((x) => x.id === id && x.userId === userId);

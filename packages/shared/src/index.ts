@@ -43,10 +43,15 @@ export const AttachmentSchema = z.object({
 });
 export type Attachment = z.infer<typeof AttachmentSchema>;
 
+export const TodoStatusSchema = z.enum(["todo", "in_progress", "done"]);
+export type TodoStatus = z.infer<typeof TodoStatusSchema>;
+
 export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
   done: z.boolean(),
+  status: TodoStatusSchema.default("todo"),
+  position: z.number(),
   createdAt: z.string(),
   dueDate: DueDate.nullable(),
   listId: z.string().nullable(),
@@ -62,6 +67,7 @@ export const CreateTodoSchema = z.object({
   listId: z.string().nullable().optional(),
   note: NoteSchema.nullable().optional(),
   tags: TagsSchema.optional(),
+  status: TodoStatusSchema.optional(),
 });
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
@@ -72,12 +78,22 @@ export const UpdateTodoSchema = z
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
+    status: TodoStatusSchema.optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined,
-    "Provide done, dueDate, listId, note and/or tags",
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.status !== undefined,
+    "Provide done, dueDate, listId, note, tags and/or status",
   );
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
+
+export const MoveTodosSchema = z.object({
+  status: TodoStatusSchema,
+  orderedIds: z
+    .array(z.string())
+    .max(500)
+    .refine((ids) => new Set(ids).size === ids.length, "orderedIds must not contain duplicates"),
+});
+export type MoveTodos = z.infer<typeof MoveTodosSchema>;
 
 export const ListSchema = z.object({
   id: z.string(),

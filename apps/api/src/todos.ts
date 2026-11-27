@@ -1,5 +1,5 @@
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import { CreateTodoSchema, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
+import { CreateTodoSchema, MoveTodosSchema, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
 import { requireUser } from "./auth";
 import type { Store } from "./store";
 
@@ -106,6 +106,7 @@ export function todosRouter(store: Store): Router {
       parsed.data.listId,
       normalizeNote(parsed.data.note),
       parsed.data.tags,
+      parsed.data.status,
     );
     if (!todo) {
       res.status(404).json({ error: "List not found" });
@@ -114,10 +115,24 @@ export function todosRouter(store: Store): Router {
     res.status(201).json(todo);
   });
 
+  router.put("/board", async (req, res) => {
+    const parsed = MoveTodosSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Provide status (todo, in_progress or done) and orderedIds (at most 500 distinct ids)" });
+      return;
+    }
+    const moved = await store.moveTodos(userId(res.locals), parsed.data.status, parsed.data.orderedIds);
+    if (!moved) {
+      res.status(404).json({ error: "Todo not found" });
+      return;
+    }
+    res.json(moved);
+  });
+
   router.patch("/:id", async (req, res) => {
     const parsed = UpdateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Provide done (boolean), dueDate (YYYY-MM-DD or null) listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
+      res.status(400).json({ error: "Provide done (boolean), status (todo, in_progress or done), dueDate (YYYY-MM-DD or null) listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
@@ -126,6 +141,7 @@ export function todosRouter(store: Store): Router {
       listId: parsed.data.listId,
       note: normalizeNote(parsed.data.note),
       tags: parsed.data.tags,
+      status: parsed.data.status,
     });
     if (!todo) {
       res.status(404).json({ error: "Todo or list not found" });

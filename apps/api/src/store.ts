@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { and, arrayContains, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, arrayContains, count, desc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
 import { db, listShares, lists, sessions, todoAttachments, todos, users } from "@scaffold/db";
-import type { Attachment, List, ListShare, SharedList, Todo, User } from "@scaffold/shared";
+import type { Attachment, List, ListShare, SharedList, Todo, TodoStatus, User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -40,13 +40,16 @@ export interface Store {
     listId?: string | null,
     note?: string | null,
     tags?: string[],
+    status?: TodoStatus,
   ): Promise<Todo | null>;
   /** Null when the todo, or a target `listId`, is not the user's. */
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null; tags?: string[] },
+    patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus },
   ): Promise<Todo | null>;
+  /** Sets `status` and position=index for each id, atomically. Null (and no change) when any id is not the user's. */
+  moveTodos(userId: string, status: TodoStatus, orderedIds: string[]): Promise<Todo[] | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
   /** "not_found" unless the todo is the user's; "limit" when it already has MAX_ATTACHMENTS (checked atomically). */
   addAttachment(
@@ -77,11 +80,24 @@ export interface Store {
   listSharedTodos(userId: string, listId: string): Promise<Todo[] | null>;
 }
 
+const statusOf = (row: Pick<typeof todos.$inferSelect, "done" | "inProgress">): TodoStatus =>
+  row.done ? "done" : row.inProgress ? "in_progress" : "todo";
+
+const flagsOf = (status: TodoStatus) => ({ done: status === "done", inProgress: status === "in_progress" });
+
+/** Column predicate matching `statusOf`. */
+const inColumn = (status: TodoStatus) =>
+  status === "done"
+    ? eq(todos.done, true)
+    : and(eq(todos.done, false), eq(todos.inProgress, status === "in_progress"));
+
 function toTodo(row: typeof todos.$inferSelect): Todo {
   return {
     id: row.id,
     title: row.title,
     done: row.done,
+    status: statusOf(row),
+    position: row.position,
     createdAt: (row.createdAt ?? new Date()).toISOString(),
     dueDate: row.dueDate ?? null,
     listId: row.listId ?? null,
@@ -137,6 +153,17 @@ async function shareCountOf(listId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
+type Db = Pick<typeof db, "select">;
+
+/** Next position at the bottom of the user's column. */
+async function nextPosition(tx: Db, userId: string, status: TodoStatus, excludeId?: string): Promise<number> {
+  const [row] = await tx
+    .select({ max: sql<number | null>`max(${todos.position})` })
+    .from(todos)
+    .where(and(eq(todos.userId, userId), inColumn(status), excludeId ? ne(todos.id, excludeId) : undefined));
+  return row?.max == null ? 0 : row.max + 1;
+}
+
 const UNIQUE_VIOLATION = "23505";
 
 export function createDbStore(): Store {
@@ -190,18 +217,30 @@ export function createDbStore(): Store {
         .where(eq(todos.userId, userId));
       return rows.map((r) => r.tag).sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags) {
+    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo") {
       if (listId && !(await ownsList(userId, listId))) return null;
+      const position = await nextPosition(db, userId, status);
       const [row] = await db
         .insert(todos)
-        .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null, listId: listId ?? null, note: note ?? null, tags: tags ?? [] })
+        .values({
+          id: randomUUID(),
+          userId,
+          title,
+          dueDate: dueDate ?? null,
+          listId: listId ?? null,
+          note: note ?? null,
+          tags: tags ?? [],
+          ...flagsOf(status),
+          position,
+        })
         .returning();
       return { ...toTodo(row), attachments: [] };
     },
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
-      const set = { done: patch.done, dueDate: patch.dueDate, listId: patch.listId, note: patch.note, tags: patch.tags };
-      if (Object.values(set).every((v) => v === undefined)) {
+      const target: TodoStatus | undefined = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
+      const set = { dueDate: patch.dueDate, listId: patch.listId, note: patch.note, tags: patch.tags };
+      if (!target && Object.values(set).every((v) => v === undefined)) {
         const [row] = await db
           .select()
           .from(todos)
@@ -209,12 +248,38 @@ export function createDbStore(): Store {
           .limit(1);
         return row ? (await withAttachments([row]))[0] : null;
       }
-      const [row] = await db
-        .update(todos)
-        .set(set)
-        .where(and(eq(todos.id, id), eq(todos.userId, userId)))
-        .returning();
+      const [row] = await db.transaction(async (tx) => {
+        const move = target ? { ...flagsOf(target), position: await nextPosition(tx, userId, target, id) } : {};
+        return tx
+          .update(todos)
+          .set({ ...set, ...move })
+          .where(and(eq(todos.id, id), eq(todos.userId, userId)))
+          .returning();
+      });
       return row ? (await withAttachments([row]))[0] : null;
+    },
+    async moveTodos(userId, status, orderedIds) {
+      const rows = await db.transaction(async (tx) => {
+        if (orderedIds.length > 0) {
+          const owned = await tx
+            .select({ id: todos.id })
+            .from(todos)
+            .where(and(eq(todos.userId, userId), inArray(todos.id, orderedIds)))
+            .for("update");
+          if (owned.length !== orderedIds.length) return null;
+        }
+        const out: (typeof todos.$inferSelect)[] = [];
+        for (const [position, id] of orderedIds.entries()) {
+          const [row] = await tx
+            .update(todos)
+            .set({ ...flagsOf(status), position })
+            .where(and(eq(todos.id, id), eq(todos.userId, userId)))
+            .returning();
+          out.push(row);
+        }
+        return out;
+      });
+      return rows ? withAttachments(rows) : null;
     },
     async deleteTodo(userId, id) {
       const rows = await db

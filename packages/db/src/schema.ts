@@ -61,6 +61,8 @@ export const todos = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     done: boolean("done").notNull().default(false),
+    inProgress: boolean("in_progress").notNull().default(false),
+    position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     dueDate: date("due_date"),
     note: text("note"),
