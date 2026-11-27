@@ -14,6 +14,7 @@ export interface Store {
   createSession(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
   findSessionUser(tokenHash: string): Promise<{ user: User; expiresAt: Date } | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  updateDisplayName(userId: string, displayName: string): Promise<User>;
   listTodos(userId: string): Promise<Todo[]>;
   createTodo(userId: string, title: string): Promise<Todo>;
   updateTodo(userId: string, id: string, done: boolean): Promise<Todo | null>;
@@ -36,7 +37,7 @@ export function createDbStore(): Store {
     async createUser(email, passwordHash) {
       try {
         const [row] = await db.insert(users).values({ id: randomUUID(), email, passwordHash }).returning();
-        return { id: row.id, email: row.email };
+        return { id: row.id, email: row.email, displayName: row.displayName };
       } catch (err) {
         if ((err as { code?: string }).code === UNIQUE_VIOLATION) return null;
         throw err;
@@ -44,22 +45,26 @@ export function createDbStore(): Store {
     },
     async findUserByEmail(email) {
       const [row] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-      return row ? { id: row.id, email: row.email, passwordHash: row.passwordHash } : null;
+      return row ? { id: row.id, email: row.email, displayName: row.displayName, passwordHash: row.passwordHash } : null;
     },
     async createSession(tokenHash, userId, expiresAt) {
       await db.insert(sessions).values({ tokenHash, userId, expiresAt });
     },
     async findSessionUser(tokenHash) {
       const [row] = await db
-        .select({ id: users.id, email: users.email, expiresAt: sessions.expiresAt })
+        .select({ id: users.id, email: users.email, displayName: users.displayName, expiresAt: sessions.expiresAt })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .where(eq(sessions.tokenHash, tokenHash))
         .limit(1);
-      return row ? { user: { id: row.id, email: row.email }, expiresAt: row.expiresAt } : null;
+      return row ? { user: { id: row.id, email: row.email, displayName: row.displayName }, expiresAt: row.expiresAt } : null;
     },
     async deleteSession(tokenHash) {
       await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+    },
+    async updateDisplayName(userId, displayName) {
+      const [row] = await db.update(users).set({ displayName }).where(eq(users.id, userId)).returning();
+      return { id: row.id, email: row.email, displayName: row.displayName };
     },
     async listTodos(userId) {
       const rows = await db.select().from(todos).where(eq(todos.userId, userId)).orderBy(desc(todos.createdAt));

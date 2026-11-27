@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { type NextFunction, type Request, type RequestHandler, type Response, Router } from "express";
-import { CredentialsSchema, type User } from "@scaffold/shared";
+import { CredentialsSchema, UpdateProfileSchema, type User } from "@scaffold/shared";
 import type { Store } from "./store";
 
 const COOKIE_NAME = "sid";
@@ -108,7 +108,7 @@ export function authRouter(store: Store): Router {
       return;
     }
     await startSession(store, res, record.id);
-    res.status(200).json({ id: record.id, email: record.email });
+    res.status(200).json({ id: record.id, email: record.email, displayName: record.displayName });
   });
 
   router.post("/logout", async (req, res) => {
@@ -120,6 +120,16 @@ export function authRouter(store: Store): Router {
 
   router.get("/me", requireUser(store), (_req, res) => {
     res.json(res.locals.user as User);
+  });
+
+  router.patch("/profile", requireUser(store), async (req, res) => {
+    const parsed = UpdateProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Enter a display name of 1–50 characters" });
+      return;
+    }
+    const user = await store.updateDisplayName((res.locals.user as User).id, parsed.data.displayName);
+    res.status(200).json(user);
   });
 
   return router;

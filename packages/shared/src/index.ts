@@ -13,8 +13,11 @@ export const CredentialsSchema = z.object({
 });
 export type Credentials = z.infer<typeof CredentialsSchema>;
 
-export const UserSchema = z.object({ id: z.string(), email: z.string() });
+export const UserSchema = z.object({ id: z.string(), email: z.string(), displayName: z.string().nullable() });
 export type User = z.infer<typeof UserSchema>;
+
+export const UpdateProfileSchema = z.object({ displayName: z.string().trim().min(1).max(50) });
+export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
 export const TodoSchema = z.object({
   id: z.string(),
