@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { api, type CreatedApiKey, type McpTool } from "@/lib/api";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
+import { api, type ApiKey, type CreatedApiKey, type McpTool } from "@/lib/api";
 
 const KEYS_KEY = ["api-keys"] as const;
 const NAME_MAX = 60;
@@ -24,10 +30,63 @@ function toolParams(tool: McpTool): { name: string; type: string; required: bool
   }));
 }
 
+function KeyRow({ k, onRevoked }: { k: ApiKey; onRevoked: (id: string) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const { remove } = useUndoableDelete({
+    label: "API key",
+    commit: async () => {
+      await api.deleteApiKey(k.id);
+      onRevoked(k.id);
+    },
+    onHide: () => setHidden(true),
+    onRestore: () => setHidden(false),
+  });
+
+  if (hidden) return null;
+
+  return (
+    <li
+      data-testid={`api-key-row-${k.id}`}
+      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+    >
+      <span className="break-words">
+        <span className="font-medium">{k.name}</span>{" "}
+        <code data-testid={`api-key-prefix-${k.id}`}>{k.prefix}</code>{" "}
+        <span data-testid={`api-key-last-used-${k.id}`}>Last used: {lastUsed(k.lastUsedAt)}</span>
+      </span>
+      {confirming ? (
+        <ConfirmInline
+          message={`Revoke "${k.name}"? Anything using it will stop working.`}
+          confirmLabel="Revoke"
+          onConfirm={() => {
+            setConfirming(false);
+            remove();
+          }}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          data-testid={`api-key-revoke-${k.id}`}
+          aria-label={`Revoke key "${k.name}"`}
+          onClick={() => setConfirming(true)}
+        >
+          Revoke
+        </Button>
+      )}
+    </li>
+  );
+}
+
 export default function SettingsPage() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -35,6 +94,8 @@ export default function SettingsPage() {
   const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => api.listApiKeys() });
 
   const tools = useQuery({ queryKey: ["mcp-tools"], queryFn: () => api.listMcpTools() });
+
+  const isEmpty = !!keys.data && keys.data.length === 0;
 
   const create = useMutation({
     mutationFn: (keyName: string) => api.createApiKey(keyName),
@@ -45,33 +106,24 @@ export default function SettingsPage() {
       setName("");
       queryClient.invalidateQueries({ queryKey: KEYS_KEY });
     },
-    onError: (err: Error) => setError(err.message),
+    onError: () => setError("We could not create the key. Check your connection and try again."),
   });
 
-  const revoke = useMutation({
-    mutationFn: (id: string) => api.deleteApiKey(id),
-    onSuccess: (_void, id) => {
-      if (created?.id === id) setCreated(null);
-      queryClient.invalidateQueries({ queryKey: KEYS_KEY });
-    },
-    onError: (err: Error) => setError(err.message),
-  });
+  function onRevoked(id: string) {
+    if (created?.id === id) setCreated(null);
+    queryClient.invalidateQueries({ queryKey: KEYS_KEY });
+  }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNameError(null);
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
-      setError(NAME_ERROR);
+      setNameError(NAME_ERROR);
       return;
     }
     create.mutate(trimmed);
-  }
-
-  function onRevoke(id: string, keyName: string) {
-    setError(null);
-    if (!window.confirm(`Revoke API key "${keyName}"? Anything using it will stop working.`)) return;
-    revoke.mutate(id);
   }
 
   async function onCopy() {
@@ -105,20 +157,24 @@ export default function SettingsPage() {
           <div className="space-y-2" data-testid="mcp-tools">
             <h3 className="text-sm font-semibold">Tools</h3>
             {tools.isLoading ? (
-              <p data-testid="mcp-tools-loading" className="text-sm text-[var(--color-muted-foreground)]">
-                Loading tools...
-              </p>
+              <div data-testid="mcp-tools-loading">
+                <ListSkeleton rows={3} label="Loading tools" />
+              </div>
             ) : tools.isError ? (
-              <p role="alert" data-testid="mcp-tools-error" className="text-sm text-[var(--color-destructive)]">
-                Could not load tools: {tools.error.message}
-              </p>
+              <div data-testid="mcp-tools-error">
+                <ErrorNotice
+                  title="Could not load tools"
+                  message="The tool list did not load. Check your connection and try again."
+                  retry={() => void tools.refetch()}
+                />
+              </div>
             ) : tools.data && tools.data.length > 0 ? (
               <ul className="space-y-2">
                 {tools.data.map((t) => {
                   const params = toolParams(t);
                   return (
-                    <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded border p-2 text-sm">
-                      <code data-testid={`mcp-tool-name-${t.name}`} className="font-medium">{t.name}</code>
+                    <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded-md border border-[var(--color-border)] p-2 text-sm">
+                      <code data-testid={`mcp-tool-name-${t.name}`} className="break-all font-medium">{t.name}</code>
                       <p data-testid={`mcp-tool-description-${t.name}`} className="text-[var(--color-muted-foreground)]">
                         {t.description}
                       </p>
@@ -143,29 +199,30 @@ export default function SettingsPage() {
               </p>
             )}
           </div>
-          <form onSubmit={onSubmit} noValidate className="flex items-end gap-2">
-            <div className="flex-1 space-y-1">
-              <label htmlFor="api-key-name" className="text-sm font-medium">
-                Key name
-              </label>
-              <Input
-                id="api-key-name"
-                data-testid="api-key-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
+          <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-2">
+            <div className="min-w-0 flex-1 basis-48">
+              <Field id="api-key-name" label="Key name" error={nameError ?? undefined}>
+                <Input
+                  ref={nameInput}
+                  data-testid="api-key-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </Field>
             </div>
-            <Button type="submit" data-testid="api-key-create" disabled={create.isPending}>
+            <Button
+              type="submit"
+              variant={isEmpty ? "secondary" : "primary"}
+              data-testid="api-key-create"
+              disabled={create.isPending}
+              className="mt-6"
+            >
               Create key
             </Button>
           </form>
-          {error && (
-            <p role="alert" data-testid="api-keys-error" className="text-sm text-[var(--color-destructive)]">
-              {error}
-            </p>
-          )}
+          {error && <ErrorNotice title="Something went wrong" message={error} />}
           {created && (
-            <div data-testid="api-key-created" className="space-y-2 rounded border p-3 text-sm">
+            <div data-testid="api-key-created" className="space-y-2 rounded-md border border-[var(--color-border)] p-3 text-sm">
               <p>
                 New key <strong>{created.name}</strong>
               </p>
@@ -183,48 +240,33 @@ export default function SettingsPage() {
                   </span>
                 )}
                 {copyFailed && (
-                  <span data-testid="api-key-copy-failed">Copy failed, select the key and copy it manually</span>
+                  <span role="alert" data-testid="api-key-copy-failed">Copy failed, select the key and copy it manually</span>
                 )}
               </div>
             </div>
           )}
           {keys.isLoading ? (
-            <p className="text-sm text-[var(--color-muted-foreground)]">Loading keys…</p>
+            <ListSkeleton rows={2} label="Loading keys" />
           ) : keys.isError ? (
-            <p role="alert" className="text-sm text-[var(--color-destructive)]">
-              {keys.error.message}
-            </p>
-          ) : keys.data && keys.data.length > 0 ? (
-            <ul className="space-y-2">
-              {keys.data.map((k) => (
-                <li
-                  key={k.id}
-                  data-testid={`api-key-row-${k.id}`}
-                  className="flex items-center justify-between gap-2 text-sm"
-                >
-                  <span>
-                    <span className="font-medium">{k.name}</span>{" "}
-                    <code data-testid={`api-key-prefix-${k.id}`}>{k.prefix}</code>{" "}
-                    <span data-testid={`api-key-last-used-${k.id}`}>Last used: {lastUsed(k.lastUsedAt)}</span>
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid={`api-key-revoke-${k.id}`}
-                    aria-label={`Revoke key "${k.name}"`}
-                    disabled={revoke.isPending}
-                    onClick={() => onRevoke(k.id, k.name)}
-                  >
-                    Revoke
-                  </Button>
-                </li>
+            <ErrorNotice
+              title="Could not load your keys"
+              message="Your API keys did not load. Check your connection and try again."
+              retry={() => void keys.refetch()}
+            />
+          ) : isEmpty ? (
+            <div data-testid="api-keys-empty">
+              <EmptyState
+                title="No API keys yet"
+                body="Create a key to connect an MCP client to your todos."
+                action={{ label: "Create a key", onClick: () => nameInput.current?.focus() }}
+              />
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {keys.data?.map((k) => (
+                <KeyRow key={k.id} k={k} onRevoked={onRevoked} />
               ))}
             </ul>
-          ) : (
-            <p data-testid="api-keys-empty" className="text-sm text-[var(--color-muted-foreground)]">
-              No API keys yet. Create one above to connect an MCP client.
-            </p>
           )}
         </section>
         <section aria-labelledby="workflow-heading" className="space-y-2">
@@ -234,7 +276,7 @@ export default function SettingsPage() {
           <p className="text-sm text-[var(--color-muted-foreground)]">
             Define your own stages and which stage a todo can move to next.
           </p>
-          <Link href="/workflow" data-testid="workflow-link" className="text-sm underline">
+          <Link href="/workflow" data-testid="workflow-link" className="inline-flex min-h-11 items-center text-sm underline">
             Edit workflow stages
           </Link>
         </section>

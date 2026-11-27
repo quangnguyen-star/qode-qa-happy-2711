@@ -49,9 +49,9 @@ test("an invalid name shows an error and leaves the user unchanged", async () =>
   const client = setup("Ada");
   await userEvent.clear(screen.getByTestId("profile-display-name"));
   await userEvent.click(screen.getByTestId("profile-save"));
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Enter a display name of 1–50 characters",
-  );
+  const message = await screen.findByText("Enter a display name of 1–50 characters");
+  expect(screen.getByTestId("profile-display-name").getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByTestId("profile-display-name").getAttribute("aria-describedby")).toBe(message.id);
   expect(fetchMock).not.toHaveBeenCalled();
   expect(client.getQueryData<{ displayName: string }>(ME_KEY)?.displayName).toBe("Ada");
 });

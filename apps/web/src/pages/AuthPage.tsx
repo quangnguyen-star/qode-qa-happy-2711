@@ -4,9 +4,25 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { ME_KEY } from "@/lib/auth";
+
+type FieldErrors = { email?: string; password?: string };
+
+function failureMessage(err: Error, isLogin: boolean): string {
+  if (err instanceof ApiError && err.status === 401) {
+    return "That email and password do not match. Check them and try again.";
+  }
+  if (err instanceof ApiError && err.status === 409) {
+    return "An account with this email already exists. Log in instead.";
+  }
+  return isLogin
+    ? "We could not log you in. Check your connection and try again."
+    : "We could not create your account. Check your connection and try again.";
+}
 
 export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const isLogin = mode === "login";
@@ -15,6 +31,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const auth = useMutation({
     mutationFn: isLogin ? api.login : api.signup,
@@ -22,7 +39,7 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
       queryClient.setQueryData(ME_KEY, user);
       navigate("/");
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error) => setError(failureMessage(err, isLogin)),
   });
 
   function onSubmit(e: React.FormEvent) {
@@ -30,9 +47,15 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
     setError(null);
     const parsed = CredentialsSchema.safeParse({ email, password });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Invalid email or password");
+      const next: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if ((key === "email" || key === "password") && !next[key]) next[key] = issue.message;
+      }
+      setFieldErrors(next);
       return;
     }
+    setFieldErrors({});
     auth.mutate(parsed.data);
   }
 
@@ -41,44 +64,32 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">{isLogin ? "Log in" : "Sign up"}</h1>
         <form onSubmit={onSubmit} noValidate className="space-y-3">
-          <div className="space-y-1">
-            <label htmlFor="email" className="text-sm font-medium">
-              Email
-            </label>
+          <Field id="email" label="Email" error={fieldErrors.email}>
             <Input
-              id="email"
               data-testid="email"
               type="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="password" className="text-sm font-medium">
-              Password
-            </label>
+          </Field>
+          <Field id="password" label="Password" error={fieldErrors.password}>
             <Input
-              id="password"
               data-testid="password"
               type="password"
               autoComplete={isLogin ? "current-password" : "new-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-[var(--color-destructive)]">
-              {error}
-            </p>
-          )}
-          <Button type="submit" data-testid="submit" disabled={auth.isPending}>
+          </Field>
+          {error && <ErrorNotice title={isLogin ? "Could not log in" : "Could not sign up"} message={error} />}
+          <Button type="submit" variant="primary" data-testid="submit" disabled={auth.isPending}>
             {isLogin ? "Log in" : "Sign up"}
           </Button>
         </form>
         <p className="text-sm text-[var(--color-muted-foreground)]">
           {isLogin ? "No account yet? " : "Already have an account? "}
-          <Link href={isLogin ? "/signup" : "/login"} className="underline">
+          <Link href={isLogin ? "/signup" : "/login"} className="inline-flex min-h-11 items-center underline">
             {isLogin ? "Sign up" : "Log in"}
           </Link>
         </p>

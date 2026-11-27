@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import SettingsPage from "./SettingsPage";
 
@@ -19,7 +20,9 @@ function setup() {
   if (!vi.isMockFunction(api.listMcpTools)) vi.spyOn(api, "listMcpTools").mockResolvedValue([]);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <SettingsPage />
+      <ToastProvider>
+        <SettingsPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -37,7 +40,7 @@ test("rejects an empty name without calling the api", async () => {
   const create = vi.spyOn(api, "createApiKey");
   setup();
   await userEvent.click(await screen.findByTestId("api-key-create"));
-  expect(screen.getByRole("alert").textContent).toContain("1–60");
+  expect(screen.getByText(/1–60/).textContent).toContain("Enter a key name");
   expect(create).not.toHaveBeenCalled();
 });
 
@@ -51,19 +54,45 @@ test("creating a key shows it once with the notice", async () => {
   expect(screen.getByTestId("api-key-notice").textContent).toContain("won't be shown again");
 });
 
-test("revoke asks for confirmation and calls the api only when confirmed", async () => {
-  vi.spyOn(api, "listApiKeys").mockResolvedValueOnce([row]).mockResolvedValue([]);
-  const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+test("empty list shows one primary action that focuses the key name", async () => {
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([]);
   setup();
-  const button = await screen.findByTestId("api-key-revoke-k1");
-  await userEvent.click(button);
-  expect(del).not.toHaveBeenCalled();
-  await userEvent.click(button);
-  await waitFor(() => expect(del).toHaveBeenCalledWith("k1"));
-  await waitFor(() => expect(screen.queryByTestId("api-key-row-k1")).toBeNull());
-  expect(confirm).toHaveBeenCalledTimes(2);
+  await userEvent.click(await screen.findByRole("button", { name: "Create a key" }));
+  expect(document.activeElement).toBe(screen.getByTestId("api-key-name"));
 });
+
+test("revoke confirms inline, hides the row, and Undo restores it without a server call", async () => {
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
+  const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
+  expect(del).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+  await waitFor(() => expect(screen.queryByTestId("api-key-row-k1")).toBeNull());
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(screen.getByTestId("api-key-prefix-k1").textContent).toBe("tdk_ab12"));
+  expect(del).not.toHaveBeenCalled();
+});
+
+test("cancelling the inline confirmation keeps the key", async () => {
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
+  const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByTestId("api-key-row-k1")).toBeTruthy();
+  expect(del).not.toHaveBeenCalled();
+});
+
+test("without Undo the server revoke fires after 5 seconds", async () => {
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
+  const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
+  await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+  expect(del).not.toHaveBeenCalled();
+  await waitFor(() => expect(del).toHaveBeenCalledWith("k1"), { timeout: 7000 });
+}, 10000);
 
 test("Tools section lists each tool with description and parameters", async () => {
   vi.spyOn(api, "listApiKeys").mockResolvedValue([]);
@@ -83,5 +112,5 @@ test("Tools section shows empty and error states", async () => {
   spy.mockRejectedValue(new Error("boom"));
   cleanup();
   setup();
-  await waitFor(() => expect(screen.getByTestId("mcp-tools-error").textContent).toContain("boom"));
+  await waitFor(() => expect(screen.getByTestId("mcp-tools-error").textContent).toContain("Could not load tools"));
 });

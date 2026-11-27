@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError, api, type ProfileUser } from "@/lib/api";
 import { ME_KEY } from "@/lib/auth";
@@ -12,6 +14,7 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState(user.displayName ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const save = useMutation({
@@ -25,17 +28,18 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
         queryClient.setQueryData(ME_KEY, null);
         return;
       }
-      setError(err.message);
+      setError("We could not save your profile. Check your connection and try again.");
     },
   });
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNameError(null);
     setSaved(false);
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > 50) {
-      setError(NAME_ERROR);
+      setNameError(NAME_ERROR);
       return;
     }
     save.mutate(trimmed);
@@ -49,28 +53,20 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
           Email: <span data-testid="profile-email">{user.email}</span>
         </p>
         <form onSubmit={onSubmit} noValidate className="space-y-3">
-          <div className="space-y-1">
-            <label htmlFor="display-name" className="text-sm font-medium">
-              Display name
-            </label>
+          <Field id="display-name" label="Display name" error={nameError ?? undefined}>
             <Input
-              id="display-name"
               data-testid="profile-display-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-[var(--color-destructive)]">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <ErrorNotice title="Could not save" message={error} />}
           {saved && !error && (
-            <p role="status" data-testid="profile-saved" className="text-sm">
+            <p role="status" data-testid="profile-saved" className="text-sm text-[var(--color-success)]">
               Profile saved
             </p>
           )}
-          <Button type="submit" data-testid="profile-save" disabled={save.isPending}>
+          <Button type="submit" variant="primary" data-testid="profile-save" disabled={save.isPending}>
             Save
           </Button>
         </form>
