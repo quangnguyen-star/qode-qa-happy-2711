@@ -1,21 +1,62 @@
-import { Link, Route, Switch } from "wouter";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, Redirect, Route, Switch } from "wouter";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { ME_KEY, useMe } from "@/lib/auth";
+import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 
 export default function App() {
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const user = me.data ?? null;
+
+  const logout = useMutation({
+    mutationFn: api.logout,
+    onSuccess: () => {
+      queryClient.setQueryData(ME_KEY, null);
+      queryClient.removeQueries({ queryKey: ["todos"] });
+    },
+  });
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <header className="mb-8 flex items-baseline justify-between">
         <Link href="/" className="text-xl font-semibold tracking-tight">
           qa-happy-2711
         </Link>
-        <span className="text-sm text-gray-500">React · Vite · Tailwind</span>
+        {user && (
+          <div className="flex items-center gap-3 text-sm">
+            <span data-testid="user-email">{user.email}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="logout"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+            >
+              Sign out
+            </Button>
+          </div>
+        )}
       </header>
-      <Switch>
-        <Route path="/" component={HomePage} />
-        <Route>
-          <p className="text-gray-500">Not found.</p>
-        </Route>
-      </Switch>
+      {me.isLoading ? (
+        <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+      ) : me.isError ? (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {me.error.message}
+        </p>
+      ) : (
+        <Switch>
+          <Route path="/">{user ? <HomePage /> : <Redirect to="/login" />}</Route>
+          <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
+          <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
+          <Route>
+            <p className="text-gray-500">Not found.</p>
+          </Route>
+        </Switch>
+      )}
     </div>
   );
 }
