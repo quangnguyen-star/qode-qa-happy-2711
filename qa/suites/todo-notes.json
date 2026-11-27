@@ -1,0 +1,953 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-26-todo-notes",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-26-todo-notes",
+    "email": "qa+qh2-26-todo-notes@gomu.ai",
+    "tag": "QA RUN qh2-26-todo-notes"
+  },
+  "scenarios": [
+    {
+      "name": "Add a todo with a Markdown note, see it rendered, reload, edit it, then clear it",
+      "tags": [
+        "happy-path",
+        "notes"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for n1",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter n1 email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-n1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter n1 password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as n1",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "n1 lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "write the markdown note",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-note"
+          },
+          "value": "**QA RUN {{run_id}} bold** and *QA RUN {{run_id}} italic*\n\n- QA RUN {{run_id}} item\n\n[QA RUN {{run_id}} link](https://e.com)"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note element is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-note"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bold text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} bold"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "italic text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} italic"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the link renders as a link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "name": "QA RUN {{run_id}} link"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list line renders as a list item",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "name": "QA RUN {{run_id}} item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note element is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-note"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bold text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} bold"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "italic text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} italic"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the link renders as a link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "name": "QA RUN {{run_id}} link"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list line renders as a list item",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "name": "QA RUN {{run_id}} item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the note editor",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-edit"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "replace the note",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-input"
+          },
+          "value": "QA RUN {{run_id}} edited **QA RUN {{run_id}} strong2**"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-save"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edited note is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} edited"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after edit",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edited note persists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} edited"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the note editor again",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-edit"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "clear the note",
+          "target": {
+            "by": "role",
+            "name": "Clear"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no note is rendered after clearing",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-note"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after clearing",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is still listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no note remains after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-note"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unsafe HTML in a note is stripped and never runs",
+      "tags": [
+        "notes",
+        "security"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for n2",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter n2 email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-n2@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter n2 password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as n2",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "n2 lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "write the markdown note",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-note"
+          },
+          "value": "QA RUN {{run_id}} safe <script>document.title='QA RUN {{run_id}} pwned'</script> <img src=x onerror=\"document.body.innerText='QA RUN {{run_id}} pwned'\"> <iframe src=\"https://e.com\"></iframe> [QA RUN {{run_id}} badlink](javascript:alert(1))"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} xss todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} xss todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note element is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-note"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the harmless text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} safe"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page still works",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no javascript link is rendered",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "name": "QA RUN {{run_id}} badlink"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo still renders after reload",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} xss todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page still works after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the harmless note text persists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} safe"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the payload never replaced the page",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} pwned",
+            "count": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "A shared list shows the rendered note read-only to the recipient",
+      "tags": [
+        "notes",
+        "sharing"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for b",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "b lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter a email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter a password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as a",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} shared todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} shared todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a new list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-name"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list item is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the todo into the list",
+          "target": {
+            "by": "testid",
+            "name": "todo-move"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the note editor",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-edit"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "write the note",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-input"
+          },
+          "value": "**QA RUN {{run_id}} sharedbold** note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "testid",
+            "name": "todo-note-save"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} sharedbold"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note persists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} sharedbold"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the share dialog",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email to share",
+          "target": {
+            "by": "testid",
+            "name": "share-email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "share the list",
+          "target": {
+            "by": "testid",
+            "name": "share-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the share is saved",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "share-remove"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login for b",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign in as b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "b is signed in",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the shared lists page",
+          "url": "/shared"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared list is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "shared-list-item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the shared list to load its todos",
+          "target": {
+            "by": "text",
+            "name": "QA RUN {{run_id}} list"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared todo is visible",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} shared todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rendered note is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-note"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rendered note text is shown",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} sharedbold"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no note edit toggle for the recipient",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-note-edit"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no note input for the recipient",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-note-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no note save for the recipient",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-note-save"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
