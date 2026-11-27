@@ -1,16 +1,37 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-// Example relational table: nothing in the starter uses it. Replace it with your own tables;
-// run `npm run db:generate` then `npm run db:migrate` to apply changes. The app gets a
-// database only when apps/api/package.json depends on @scaffold/db (see ../src/index.ts).
-export const notes = pgTable("notes", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(),
-  title: text("title").notNull(),
-  body: text("body").notNull().default(""),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
-// Zod schemas derived from the table — keeps DB and validation in lockstep.
-export const insertNoteSchema = createInsertSchema(notes);
-export const selectNoteSchema = createSelectSchema(notes);
+export const sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const todos = pgTable(
+  "todos",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    done: boolean("done").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [index("todos_user_id_idx").on(t.userId)],
+);
+
+// Zod schemas derived from the tables — keeps DB and validation in lockstep.
+export const insertUserSchema = createInsertSchema(users);
+export const selectUserSchema = createSelectSchema(users);
+export const insertTodoSchema = createInsertSchema(todos);
+export const selectTodoSchema = createSelectSchema(todos);

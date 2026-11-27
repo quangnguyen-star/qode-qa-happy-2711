@@ -6,3 +6,26 @@ import { z } from "zod";
  */
 export const HealthSchema = z.object({ status: z.string() });
 export type Health = z.infer<typeof HealthSchema>;
+
+export const CredentialsSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+});
+export type Credentials = z.infer<typeof CredentialsSchema>;
+
+export const UserSchema = z.object({ id: z.string(), email: z.string() });
+export type User = z.infer<typeof UserSchema>;
+
+export const TodoSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  done: z.boolean(),
+  createdAt: z.string(),
+});
+export type Todo = z.infer<typeof TodoSchema>;
+
+export const CreateTodoSchema = z.object({ title: z.string().trim().min(1).max(200) });
+export type CreateTodo = z.infer<typeof CreateTodoSchema>;
+
+export const UpdateTodoSchema = z.object({ done: z.boolean() });
+export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
