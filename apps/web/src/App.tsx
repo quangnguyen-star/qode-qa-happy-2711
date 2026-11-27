@@ -8,6 +8,7 @@ import BoardPage from "./pages/BoardPage";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
+import TimelinePage from "./pages/TimelinePage";
 import SharedWithMePage from "./pages/SharedWithMePage";
 
 export default function App() {
@@ -27,7 +28,7 @@ export default function App() {
   });
 
   return (
-    <div className={`mx-auto px-4 py-10 ${location === "/board" ? "max-w-5xl" : "max-w-2xl"}`}>
+    <div className={`mx-auto px-4 py-10 ${location === "/board" || location === "/timeline" ? "max-w-5xl" : "max-w-2xl"}`}>
       <header className="mb-8 flex items-baseline justify-between">
         <Link href="/" className="text-xl font-semibold tracking-tight">
           qa-happy-2711
@@ -42,9 +43,17 @@ export default function App() {
               <span data-testid="user-email" className="text-[var(--color-muted-foreground)]">
                 {user.email}
               </span>
-              <Link href="/board" className="underline">
-                Board
-              </Link>
+              <nav aria-label="View" className="flex items-center gap-2">
+                <Link href="/" className="underline">
+                  List
+                </Link>
+                <Link href="/board" className="underline">
+                  Board
+                </Link>
+                <Link href="/timeline" className="underline">
+                  Timeline
+                </Link>
+              </nav>
               <Link href="/shared" className="underline">
                 Shared with me
               </Link>
@@ -75,6 +84,7 @@ export default function App() {
         <Switch>
           <Route path="/">{user ? <HomePage /> : <Redirect to="/login" />}</Route>
           <Route path="/board">{user ? <BoardPage /> : <Redirect to="/login" />}</Route>
+          <Route path="/timeline">{user ? <TimelinePage /> : <Redirect to="/login" />}</Route>
           <Route path="/profile">{user ? <ProfilePage user={user} /> : <Redirect to="/login" />}</Route>
           <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>

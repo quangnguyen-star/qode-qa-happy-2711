@@ -74,6 +74,7 @@ function unwrapUser(body: User | { user: User }): User {
 // Matches the frozen contract; replace with the shared Todo once it carries dueDate.
 export type DueTodo = Todo & {
   dueDate: string | null;
+  startDate: string | null;
   listId?: string | null;
   note?: string | null;
   attachments?: Attachment[];
@@ -138,12 +139,13 @@ export const api = {
     request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
-  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], status?: TodoStatus) =>
+  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], status?: TodoStatus, startDate?: string) =>
     request<DueTodo>(
       "/api/todos",
       json("POST", {
         title,
         ...(status ? { status } : {}),
+        ...(startDate ? { startDate } : {}),
         ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
       }),
@@ -156,6 +158,8 @@ export const api = {
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { done })),
   setTodoDueDate: (id: string, dueDate: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { dueDate })),
+  setTodoDates: (id: string, dates: { startDate?: string | null; dueDate?: string | null }) =>
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", dates)),
   uploadAttachment: (todoId: string, file: File) =>
     uploadRequest(`/api/todos/${encodeURIComponent(todoId)}/attachments`, file),
   deleteAttachment: (todoId: string, attId: string) =>

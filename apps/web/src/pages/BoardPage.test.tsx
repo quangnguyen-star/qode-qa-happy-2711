@@ -10,7 +10,7 @@ const todo = (id: string, status: DueTodo["status"], position: number, done = fa
   title: `T-${id}`,
   done,
   createdAt: "2026-01-01",
-  dueDate: null,
+  dueDate: null, startDate: null,
   status,
   position,
 });

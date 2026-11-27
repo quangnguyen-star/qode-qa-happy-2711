@@ -1,0 +1,327 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { api, type DueTodo } from "@/lib/api";
+
+export const TIMELINE_KEY = ["todos", "timeline"] as const;
+
+export type Zoom = "day" | "week";
+export const DAY_WIDTH: Record<Zoom, number> = { day: 40, week: 14 };
+
+const MS_PER_DAY = 86_400_000;
+const PAD_DAYS = 3;
+const MIN_SPAN_DAYS = 14;
+const ROW_HEIGHT = 36;
+
+// Dates are whole UTC days since the epoch, so arithmetic never crosses a DST boundary.
+export function toDay(date: string): number {
+  return Math.round(Date.parse(`${date}T00:00:00Z`) / MS_PER_DAY);
+}
+
+export function fromDay(day: number): string {
+  return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+function localToday(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export type Span = { start: number; end: number };
+
+// A todo with a single date is a one-day bar on that date.
+export function spanOf(t: Pick<DueTodo, "startDate" | "dueDate">): Span | null {
+  const a = t.startDate ?? t.dueDate;
+  const b = t.dueDate ?? t.startDate;
+  if (!a || !b) return null;
+  return { start: toDay(a), end: toDay(b) };
+}
+
+export function isUnscheduled(t: Pick<DueTodo, "startDate" | "dueDate">): boolean {
+  return !t.startDate && !t.dueDate;
+}
+
+// Earliest start to latest due, padded, never narrower than today +-14 days.
+export function windowOf(todos: DueTodo[], today: number): Span {
+  let start = today - MIN_SPAN_DAYS;
+  let end = today + MIN_SPAN_DAYS;
+  for (const t of todos) {
+    const s = spanOf(t);
+    if (!s) continue;
+    start = Math.min(start, s.start - PAD_DAYS);
+    end = Math.max(end, s.end + PAD_DAYS);
+  }
+  return { start, end };
+}
+
+export type Handle = "start" | "end";
+
+// Move one end by `delta` whole days; it stops at the other end.
+export function moveHandle(span: Span, handle: Handle, delta: number): Span {
+  if (handle === "start") return { ...span, start: Math.min(span.start + delta, span.end) };
+  return { ...span, end: Math.max(span.end + delta, span.start) };
+}
+
+type DatePatch = { startDate?: string; dueDate?: string };
+
+function patchFor(handle: Handle, next: Span): DatePatch {
+  return handle === "start" ? { startDate: fromDay(next.start) } : { dueDate: fromDay(next.end) };
+}
+
+type DragState = { id: string; handle: Handle; origin: Span; startX: number; next: Span };
+
+function weekday(day: number): number {
+  return new Date(day * MS_PER_DAY).getUTCDay();
+}
+
+function Header({ range, dayWidth }: { range: Span; dayWidth: number }) {
+  const days: number[] = [];
+  for (let d = range.start; d <= range.end; d++) days.push(d);
+  const weeks: { start: number; length: number }[] = [];
+  for (const d of days) {
+    const last = weeks[weeks.length - 1];
+    if (last && weekday(d) !== 1) last.length += 1;
+    else weeks.push({ start: d, length: 1 });
+  }
+  return (
+    <div aria-hidden="true" className="sticky top-0 z-10 bg-[var(--color-background)] text-xs">
+      <div className="flex border-b border-[var(--color-input)]">
+        {weeks.map((w) => (
+          <div
+            key={w.start}
+            style={{ width: w.length * dayWidth }}
+            className="overflow-hidden whitespace-nowrap border-l border-[var(--color-input)] px-1"
+          >
+            Week of {fromDay(w.start).slice(5)}
+          </div>
+        ))}
+      </div>
+      <div className="flex border-b border-[var(--color-input)] text-[var(--color-muted-foreground)]">
+        {days.map((d) => (
+          <div
+            key={d}
+            style={{ width: dayWidth }}
+            className="overflow-hidden border-l border-[var(--color-input)] text-center"
+          >
+            {fromDay(d).slice(8)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function barClass(overdue: boolean, done: boolean): string {
+  if (overdue) return "bg-[var(--color-destructive)] text-white";
+  if (done) return "bg-[var(--color-muted)] text-[var(--color-muted-foreground)] line-through";
+  return "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]";
+}
+
+export default function TimelinePage() {
+  const queryClient = useQueryClient();
+  const [zoom, setZoom] = useState<Zoom>("day");
+  const [error, setError] = useState<string | null>(null);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+
+  const todos = useQuery({ queryKey: TIMELINE_KEY, queryFn: () => api.listTodos() });
+
+  const save = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: DatePatch }) => api.setTodoDates(id, patch),
+    onMutate: async ({ id, patch }) => {
+      setError(null);
+      await queryClient.cancelQueries({ queryKey: TIMELINE_KEY });
+      const previous = queryClient.getQueryData<DueTodo[]>(TIMELINE_KEY);
+      queryClient.setQueryData<DueTodo[]>(TIMELINE_KEY, (old) =>
+        old?.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+      );
+      return { previous };
+    },
+    onError: (err: Error, _vars, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(TIMELINE_KEY, ctx.previous);
+      setError(err.message);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
+  });
+
+  const today = localToday();
+  const todayDay = toDay(today);
+  const all = todos.data ?? [];
+  const scheduled = all.filter((t) => !isUnscheduled(t));
+  const unscheduled = all.filter(isUnscheduled);
+  const range = windowOf(all, todayDay);
+  const dayWidth = DAY_WIDTH[zoom];
+  const chartWidth = (range.end - range.start + 1) * dayWidth;
+
+  function commit(todo: DueTodo, handle: Handle, origin: Span, next: Span) {
+    if (next.start === origin.start && next.end === origin.end) return;
+    save.mutate({ id: todo.id, patch: patchFor(handle, next) });
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, t: DueTodo, handle: Handle, origin: Span) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const state = { id: t.id, handle, origin, startX: e.clientX, next: origin };
+    dragRef.current = state;
+    setDrag(state);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const cur = dragRef.current;
+    if (!cur) return;
+    const delta = Math.round((e.clientX - cur.startX) / dayWidth);
+    const next = moveHandle(cur.origin, cur.handle, delta);
+    if (next.start === cur.next.start && next.end === cur.next.end) return;
+    const updated = { ...cur, next };
+    dragRef.current = updated;
+    setDrag(updated);
+  }
+
+  function endDrag(t: DueTodo, cancelled: boolean) {
+    const cur = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (cur && !cancelled) commit(t, cur.handle, cur.origin, cur.next);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent, t: DueTodo, handle: Handle, origin: Span) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    commit(t, handle, origin, moveHandle(origin, handle, e.key === "ArrowLeft" ? -1 : 1));
+  }
+
+  function setDate(t: DueTodo, key: "startDate" | "dueDate", value: string) {
+    if (value) save.mutate({ id: t.id, patch: { [key]: value } });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Timeline</h1>
+        <div className="flex items-center gap-4 text-sm">
+          <div role="group" aria-label="Zoom" className="flex gap-1">
+            {(["day", "week"] as const).map((z) => (
+              <button
+                key={z}
+                type="button"
+                aria-pressed={zoom === z}
+                onClick={() => setZoom(z)}
+                className={`rounded-md border border-[var(--color-input)] px-2 py-1 ${
+                  zoom === z ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]" : ""
+                }`}
+              >
+                {z === "day" ? "Day" : "Week"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {error}
+        </p>
+      )}
+
+      {todos.isLoading ? (
+        <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+      ) : todos.isError ? (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {todos.error.message}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-4 md:flex-row">
+          <div
+            data-testid="timeline-chart"
+            className="min-w-0 flex-1 overflow-x-auto rounded-md border border-[var(--color-input)]"
+          >
+            <div className="relative" style={{ width: chartWidth }}>
+              <Header range={range} dayWidth={dayWidth} />
+              <div
+                data-testid="timeline-today"
+                role="presentation"
+                title={`Today, ${today}`}
+                className="pointer-events-none absolute bottom-0 top-0 z-20 w-0.5 bg-[var(--color-destructive)]"
+                style={{ left: (todayDay - range.start) * dayWidth + dayWidth / 2 }}
+              />
+              {scheduled.length === 0 && (
+                <p className="p-3 text-sm text-[var(--color-muted-foreground)]">
+                  No scheduled todos. Set dates in the Unscheduled list to place them here.
+                </p>
+              )}
+              {scheduled.map((t) => {
+                const base = spanOf(t) as Span;
+                const span = drag?.id === t.id ? drag.next : base;
+                const overdue = !t.done && !!t.dueDate && t.dueDate < today;
+                return (
+                  <div key={t.id} className="relative" style={{ height: ROW_HEIGHT }}>
+                    <div
+                      data-testid="timeline-bar"
+                      className={`absolute top-1 flex h-7 items-center rounded-md px-3 text-sm ${barClass(overdue, t.done)}`}
+                      style={{
+                        left: (span.start - range.start) * dayWidth,
+                        width: (span.end - span.start + 1) * dayWidth,
+                      }}
+                    >
+                      <span className="min-w-0 truncate">{t.title}</span>
+                      {overdue && <span className="ml-2 shrink-0 text-xs font-semibold">Overdue</span>}
+                      {(["start", "end"] as const).map((handle) => (
+                        <button
+                          key={handle}
+                          type="button"
+                          data-testid={`timeline-handle-${handle}`}
+                          aria-label={`${handle === "start" ? "Start" : "End"} date of "${t.title}"`}
+                          title={`${fromDay(span.start)} to ${fromDay(span.end)}`}
+                          className={`absolute top-0 h-full w-2 cursor-ew-resize touch-none bg-black/30 focus-visible:outline focus-visible:outline-2 ${
+                            handle === "start" ? "left-0 rounded-l-md" : "right-0 rounded-r-md"
+                          }`}
+                          onPointerDown={(e) => onPointerDown(e, t, handle, base)}
+                          onPointerMove={onPointerMove}
+                          onPointerUp={() => endDrag(t, false)}
+                          onPointerCancel={() => endDrag(t, true)}
+                          onKeyDown={(e) => onKeyDown(e, t, handle, base)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <aside
+            data-testid="timeline-unscheduled"
+            aria-label="Unscheduled"
+            className="w-full space-y-3 rounded-md border border-[var(--color-input)] p-3 md:w-64"
+          >
+            <h2 className="font-medium">Unscheduled</h2>
+            {unscheduled.length === 0 ? (
+              <p className="text-sm text-[var(--color-muted-foreground)]">Every todo has a date.</p>
+            ) : (
+              <ul className="space-y-3">
+                {unscheduled.map((t) => (
+                  <li key={t.id} className="space-y-1 text-sm">
+                    <span className={t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}>
+                      {t.title}
+                    </span>
+                    <Input
+                      type="date"
+                      aria-label={`Start date for "${t.title}"`}
+                      onChange={(e) => setDate(t, "startDate", e.target.value)}
+                    />
+                    <Input
+                      type="date"
+                      aria-label={`Due date for "${t.title}"`}
+                      onChange={(e) => setDate(t, "dueDate", e.target.value)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

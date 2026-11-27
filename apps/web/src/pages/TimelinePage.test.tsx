@@ -1,0 +1,83 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import type { DueTodo } from "@/lib/api";
+import TimelinePage, { fromDay, moveHandle, spanOf, toDay, windowOf } from "./TimelinePage";
+
+const todo = (over: Partial<DueTodo>): DueTodo => ({
+  id: "a",
+  title: "Plan",
+  done: false,
+  createdAt: "2026-01-01",
+  dueDate: null,
+  startDate: null,
+  ...over,
+});
+
+const mocks = vi.hoisted(() => ({ listTodos: vi.fn(), setTodoDates: vi.fn() }));
+vi.mock("@/lib/api", () => ({ api: mocks }));
+
+function setup(todos: DueTodo[]) {
+  mocks.listTodos.mockResolvedValue(todos);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <TimelinePage />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
+test("date helpers use whole UTC days", () => {
+  expect(fromDay(toDay("2026-03-29") + 1)).toBe("2026-03-30");
+  expect(spanOf({ startDate: null, dueDate: "2026-05-02" })).toEqual({
+    start: toDay("2026-05-02"),
+    end: toDay("2026-05-02"),
+  });
+  expect(spanOf({ startDate: null, dueDate: null })).toBeNull();
+});
+
+test("handles stop at the other end and the window is at least today +-14", () => {
+  expect(moveHandle({ start: 10, end: 12 }, "start", 5)).toEqual({ start: 12, end: 12 });
+  expect(moveHandle({ start: 10, end: 12 }, "end", -5)).toEqual({ start: 10, end: 10 });
+  expect(windowOf([], 100)).toEqual({ start: 86, end: 114 });
+});
+
+test("renders bars, today marker and the unscheduled aside", async () => {
+  setup([
+    todo({ id: "a", startDate: "2026-11-20", dueDate: "2026-11-30" }),
+    todo({ id: "b", title: "Loose" }),
+  ]);
+  expect(await screen.findAllByTestId("timeline-bar")).toHaveLength(1);
+  expect(screen.getByTestId("timeline-today")).toBeTruthy();
+  expect(screen.getByTestId("timeline-unscheduled").textContent).toContain("Loose");
+});
+
+test("overdue label shows for open todos only", async () => {
+  setup([
+    todo({ id: "a", dueDate: "2000-01-01" }),
+    todo({ id: "b", title: "Done one", dueDate: "2000-01-01", done: true }),
+  ]);
+  await screen.findAllByTestId("timeline-bar");
+  expect(screen.getAllByText("Overdue")).toHaveLength(1);
+});
+
+test("keyboard on the end handle patches dueDate; failure shows an alert", async () => {
+  mocks.setTodoDates.mockRejectedValue(new Error("Start date must not be after due date"));
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  const handle = await screen.findByTestId("timeline-handle-end");
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-01" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Start date must not be after");
+});
+
+test("scheduling an undated todo sends its date", async () => {
+  mocks.setTodoDates.mockResolvedValue(todo({}));
+  setup([todo({ title: "Loose" })]);
+  const input = await screen.findByLabelText('Due date for "Loose"');
+  fireEvent.change(input, { target: { value: "2026-12-05" } });
+  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-05" }));
+});

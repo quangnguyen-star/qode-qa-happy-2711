@@ -13,7 +13,7 @@ test("lists shared lists with owner email and opens one read-only", async () => 
       const body =
         p === "/api/shared-lists"
           ? [{ id: "s1", name: "Groceries", ownerEmail: "owner@test.dev" }]
-          : [{ id: "t1", title: "Milk", done: false, createdAt: "x", dueDate: null }];
+          : [{ id: "t1", title: "Milk", done: false, createdAt: "x", dueDate: null, startDate: null }];
       return new Response(JSON.stringify(body), { status: 200 });
     }),
   );
@@ -40,8 +40,8 @@ test("shows a shared todo's note rendered and read-only", async () => {
         p === "/api/shared-lists"
           ? [{ id: "s1", name: "Groceries", ownerEmail: "owner@test.dev" }]
           : [
-              { id: "t1", title: "Milk", done: false, createdAt: "x", dueDate: null, note: "**fresh**" },
-              { id: "t2", title: "Eggs", done: false, createdAt: "x", dueDate: null, note: null },
+              { id: "t1", title: "Milk", done: false, createdAt: "x", dueDate: null, startDate: null, note: "**fresh**" },
+              { id: "t2", title: "Eggs", done: false, createdAt: "x", dueDate: null, startDate: null, note: null },
             ];
       return new Response(JSON.stringify(body), { status: 200 });
     }),
