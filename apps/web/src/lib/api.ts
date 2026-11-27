@@ -100,6 +100,17 @@ export type List = { id: string; name: string; createdAt: string; shareCount: nu
 export type SharedList = { id: string; name: string; ownerEmail: string };
 export type ListShare = { userId: string; email: string };
 
+// Local copy of the frozen annotations contract until the shared type lands on main.
+export type AnnotationView = "list" | "board" | "timeline" | "progress";
+export type Annotation = {
+  id: string;
+  todoId: string;
+  view: AnnotationView;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type TodoStats = {
   counts: { todo: number; inProgress: number; done: number; total: number };
   completionPercent: number;
@@ -172,5 +183,14 @@ export const api = {
     uploadRequest(`/api/todos/${encodeURIComponent(todoId)}/attachments`, file),
   deleteAttachment: (todoId: string, attId: string) =>
     request<void>(attachmentUrl(todoId, attId), json("DELETE")),
+  listAnnotations: (view: AnnotationView) =>
+    request<Annotation[]>(`/api/annotations?view=${encodeURIComponent(view)}`),
+  saveAnnotation: (todoId: string, view: AnnotationView, body: string) =>
+    request<Annotation>(
+      `/api/annotations/${encodeURIComponent(todoId)}/${view}`,
+      json("PUT", { body }),
+    ),
+  deleteAnnotation: (todoId: string, view: AnnotationView) =>
+    request<void>(`/api/annotations/${encodeURIComponent(todoId)}/${view}`, json("DELETE")),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };
