@@ -1,0 +1,87 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { Attachments } from "./Attachments";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const att = (id: string) => ({
+  id,
+  contentType: "image/png" as const,
+  size: 10,
+  createdAt: "2026-01-01T00:00:00Z",
+});
+
+function setup(attachments = [att("a1")], response?: Response) {
+  const fetchMock = vi.fn().mockImplementation(async () => response ?? new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const onChange = vi.fn();
+  render(<Attachments todoId="t1" attachments={attachments} onChange={onChange} />);
+  return { fetchMock, onChange };
+}
+
+test("renders a thumbnail per attachment using the attachment URL", () => {
+  setup([att("a1"), att("a2")]);
+  const thumbs = screen.getAllByTestId("attachment-thumb");
+  expect(thumbs).toHaveLength(2);
+  expect(thumbs[0].getAttribute("src")).toBe("/api/todos/t1/attachments/a1");
+});
+
+test("add control is hidden at three images", () => {
+  setup([att("a1"), att("a2"), att("a3")]);
+  expect(screen.queryByTestId("attachment-add")).toBeNull();
+});
+
+test("rejects a wrong type without a request", async () => {
+  const { fetchMock } = setup();
+  const input = screen.getByTestId("attachment-add");
+  await userEvent.upload(input, new File(["x"], "a.gif", { type: "image/gif" }), { applyAccept: false });
+  expect((await screen.findByRole("alert")).textContent).toMatch(/PNG or JPEG/);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("rejects a file over 2 MB without a request", async () => {
+  const { fetchMock } = setup();
+  const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "a.png", { type: "image/png" });
+  await userEvent.upload(screen.getByTestId("attachment-add"), big);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/2 MB/);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("uploads the raw file with its type and no JSON content type", async () => {
+  const { fetchMock, onChange } = setup([], new Response(JSON.stringify(att("n1")), { status: 201 }));
+  const file = new File(["x"], "a.png", { type: "image/png" });
+  await userEvent.upload(screen.getByTestId("attachment-add"), file);
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1/attachments",
+    expect.objectContaining({ method: "POST", body: file, headers: { "Content-Type": "image/png" } }),
+  );
+});
+
+test("shows the server error inline", async () => {
+  setup([], new Response(JSON.stringify({ error: "A todo can have at most 3 images" }), { status: 409 }));
+  await userEvent.upload(screen.getByTestId("attachment-add"), new File(["x"], "a.png", { type: "image/png" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("A todo can have at most 3 images");
+});
+
+test("lightbox opens and closes with the button and Escape", async () => {
+  setup();
+  await userEvent.click(screen.getByRole("button", { name: "View full-size image" }));
+  expect(screen.getByTestId("attachment-full").getAttribute("src")).toBe("/api/todos/t1/attachments/a1");
+  await userEvent.click(screen.getByTestId("attachment-close"));
+  expect(screen.queryByTestId("attachment-full")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "View full-size image" }));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByTestId("attachment-full")).toBeNull();
+});
+
+test("delete sends DELETE and notifies the parent", async () => {
+  const { fetchMock, onChange } = setup();
+  await userEvent.click(screen.getByTestId("attachment-delete"));
+  await waitFor(() => expect(onChange).toHaveBeenCalled());
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1/attachments/a1",
+    expect.objectContaining({ method: "DELETE" }),
+  );
+});

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Attachments } from "@/components/Attachments";
 import { Note } from "@/components/Note";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
@@ -271,6 +272,9 @@ export default function HomePage() {
                     todo={t}
                     onSave={(n) => saveNote.mutate({ id: t.id, note: n })}
                   />
+                </div>
+                <div className="w-full">
+                  <Attachments todoId={t.id} attachments={t.attachments ?? []} onChange={refresh} />
                 </div>
               </li>
               );

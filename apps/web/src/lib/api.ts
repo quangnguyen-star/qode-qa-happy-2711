@@ -34,6 +34,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+async function uploadRequest(path: string, file: File): Promise<Attachment> {
+  const res = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  const text = await res.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  if (!res.ok) {
+    const message =
+      body && typeof body === "object" && "error" in body && typeof body.error === "string"
+        ? body.error
+        : `Request failed (${res.status})`;
+    throw new ApiError(res.status, message);
+  }
+  return body as Attachment;
+}
+
+export const attachmentUrl = (todoId: string, attId: string) =>
+  `/api/todos/${encodeURIComponent(todoId)}/attachments/${encodeURIComponent(attId)}`;
+
 const json = (method: string, data?: unknown): RequestInit => ({
   method,
   body: data === undefined ? undefined : JSON.stringify(data),
@@ -45,7 +72,20 @@ function unwrapUser(body: User | { user: User }): User {
 
 // Matches the frozen contract; replace with the shared User once it carries displayName.
 // Matches the frozen contract; replace with the shared Todo once it carries dueDate.
-export type DueTodo = Todo & { dueDate: string | null; listId?: string | null; note?: string | null };
+export type DueTodo = Todo & {
+  dueDate: string | null;
+  listId?: string | null;
+  note?: string | null;
+  attachments?: Attachment[];
+};
+
+// Local copy of the frozen attachments contract until the shared type lands on main.
+export type Attachment = {
+  id: string;
+  contentType: "image/png" | "image/jpeg";
+  size: number;
+  createdAt: string;
+};
 
 // Local copies of the frozen lists contract until the shared types land on main.
 export type List = { id: string; name: string; createdAt: string; shareCount: number };
@@ -93,5 +133,9 @@ export const api = {
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { done })),
   setTodoDueDate: (id: string, dueDate: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { dueDate })),
+  uploadAttachment: (todoId: string, file: File) =>
+    uploadRequest(`/api/todos/${encodeURIComponent(todoId)}/attachments`, file),
+  deleteAttachment: (todoId: string, attId: string) =>
+    request<void>(attachmentUrl(todoId, attId), json("DELETE")),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };
