@@ -77,7 +77,10 @@ export type DueTodo = Todo & {
   listId?: string | null;
   note?: string | null;
   attachments?: Attachment[];
+  tags?: string[];
 };
+
+export type TodoFilters = { listId?: string; tags?: string[]; q?: string };
 
 // Local copy of the frozen attachments contract until the shared type lands on main.
 export type Attachment = {
@@ -106,8 +109,17 @@ export const api = {
   me: () => request<User | { user: User }>("/api/auth/me").then(unwrapUser),
   updateProfile: (displayName: string) =>
     request<ProfileUser>("/api/auth/profile", json("PATCH", { displayName })),
-  listTodos: (listId?: string) =>
-    request<DueTodo[]>(listId ? `/api/todos?listId=${encodeURIComponent(listId)}` : "/api/todos"),
+  listTodos: (opts: TodoFilters = {}) => {
+    const params = new URLSearchParams();
+    if (opts.listId) params.set("listId", opts.listId);
+    if (opts.tags && opts.tags.length > 0) params.set("tags", opts.tags.join(","));
+    if (opts.q && opts.q.trim()) params.set("q", opts.q.trim());
+    const qs = params.toString();
+    return request<DueTodo[]>(qs ? `/api/todos?${qs}` : "/api/todos");
+  },
+  listTags: () => request<string[]>("/api/tags"),
+  setTodoTags: (id: string, tags: string[]) =>
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", { tags })),
   setTodoList: (id: string, listId: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { listId })),
   listLists: () => request<List[]>("/api/lists"),
@@ -122,10 +134,14 @@ export const api = {
     request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
-  addTodo: (title: string, dueDate?: string, note?: string) =>
+  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[]) =>
     request<DueTodo>(
       "/api/todos",
-      json("POST", { title, ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}) }),
+      json("POST", {
+        title,
+        ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}),
+        ...(tags && tags.length > 0 ? { tags } : {}),
+      }),
     ),
   setTodoNote: (id: string, note: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { note })),

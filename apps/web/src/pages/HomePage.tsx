@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Attachments } from "@/components/Attachments";
+import { TagEditor, normalizeTag } from "@/components/TagEditor";
+import { FilterBar } from "@/components/FilterBar";
 import { Note } from "@/components/Note";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 
 const TODOS_KEY = ["todos"] as const;
 const NOTE_MAX = 2000;
+const TAGS_KEY = ["tags"] as const;
+const SEARCH_DEBOUNCE_MS = 250;
 
 function NoteEditor({
   todo,
@@ -93,26 +97,49 @@ export default function HomePage() {
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [note, setNote] = useState("");
+  const [newTags, setNewTags] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const [selectedList, setSelectedList] = useState<string | null>(null);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [searchInput]);
 
   const todos = useQuery({
-    queryKey: [...TODOS_KEY, selectedList],
-    queryFn: () => api.listTodos(selectedList ?? undefined),
+    queryKey: [...TODOS_KEY, selectedList, selectedTags, search],
+    queryFn: () =>
+      api.listTodos({ listId: selectedList ?? undefined, tags: selectedTags, q: search }),
   });
+  const tagsQuery = useQuery({ queryKey: TAGS_KEY, queryFn: api.listTags });
+  const allTags = Array.isArray(tagsQuery.data) ? tagsQuery.data : [];
+
+  useEffect(() => {
+    if (!Array.isArray(tagsQuery.data)) return;
+    const known = tagsQuery.data;
+    setSelectedTags((cur) => (cur.every((t) => known.includes(t)) ? cur : cur.filter((t) => known.includes(t))));
+  }, [tagsQuery.data]);
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
 
   const onError = (err: Error) => setError(err.message);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: TODOS_KEY });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: TODOS_KEY }),
+      queryClient.invalidateQueries({ queryKey: TAGS_KEY }),
+    ]);
 
   const add = useMutation({
-    mutationFn: (v: { title: string; dueDate?: string; note?: string }) =>
-      api.addTodo(v.title, v.dueDate, v.note),
+    mutationFn: (v: { title: string; dueDate?: string; note?: string; tags?: string[] }) =>
+      api.addTodo(v.title, v.dueDate, v.note, v.tags),
     onSuccess: () => {
       setTitle("");
       setDueDate("");
       setNote("");
+      setNewTags("");
       return refresh();
     },
     onError,
@@ -132,6 +159,11 @@ export default function HomePage() {
     onSuccess: refresh,
     onError,
   });
+  const saveTags = useMutation({
+    mutationFn: (v: { id: string; tags: string[] }) => api.setTodoTags(v.id, v.tags),
+    onSuccess: refresh,
+    onError,
+  });
   const move = useMutation({
     mutationFn: (v: { id: string; listId: string | null }) => api.setTodoList(v.id, v.listId),
     onSuccess: refresh,
@@ -147,10 +179,23 @@ export default function HomePage() {
       setError("Title is required");
       return;
     }
-    add.mutate({ title: trimmed, dueDate: dueDate || undefined, note: note.trim() ? note : undefined });
+    const tags = [...new Set(newTags.split(",").map(normalizeTag).filter(Boolean))];
+    add.mutate({
+      title: trimmed,
+      dueDate: dueDate || undefined,
+      note: note.trim() ? note : undefined,
+      tags,
+    });
   }
 
   const items = todos.data ?? [];
+  const filtersActive = selectedTags.length > 0 || search !== "";
+
+  function clearFilters() {
+    setSelectedTags([]);
+    setSearchInput("");
+    setSearch("");
+  }
   const today = localToday();
 
   return (
@@ -184,10 +229,27 @@ export default function HomePage() {
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
+          <Input
+            data-testid="new-todo-tags"
+            aria-label="New todo tags"
+            placeholder="Tags (comma-separated)"
+            value={newTags}
+            onChange={(e) => setNewTags(e.target.value)}
+          />
           <Button type="submit" disabled={add.isPending}>
             Add
           </Button>
         </form>
+        <FilterBar
+          tags={allTags}
+          selected={selectedTags}
+          search={searchInput}
+          onSearch={setSearchInput}
+          onToggle={(tag) =>
+            setSelectedTags((cur) => (cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]))
+          }
+          onClear={clearFilters}
+        />
         {error && (
           <p role="alert" className="text-sm text-[var(--color-destructive)]">
             {error}
@@ -201,7 +263,9 @@ export default function HomePage() {
         {todos.isLoading ? (
           <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
         ) : items.length === 0 && !todos.isError ? (
-          <p className="text-sm text-[var(--color-muted-foreground)]">No todos yet</p>
+          <p className="text-sm text-[var(--color-muted-foreground)]">
+            {filtersActive ? "No todos match" : "No todos yet"}
+          </p>
         ) : (
           <ul className="space-y-2">
             {items.map((t) => {
@@ -266,6 +330,13 @@ export default function HomePage() {
                 >
                   Delete
                 </Button>
+                <div className="w-full">
+                  <TagEditor
+                    title={t.title}
+                    tags={t.tags ?? []}
+                    onChange={(tags) => saveTags.mutate({ id: t.id, tags })}
+                  />
+                </div>
                 <div className="w-full">
                   <NoteEditor
                     key={`${t.id}:${t.note ?? ""}`}

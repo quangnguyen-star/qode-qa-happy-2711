@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import HomePage from "./HomePage";
@@ -15,9 +15,10 @@ const todo = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function setup(todos: unknown[], lists: unknown[] = []) {
+function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
   const fetchMock = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/lists") return new Response(JSON.stringify(lists), { status: 200 });
+    if (path === "/api/tags") return new Response(JSON.stringify(tags), { status: 200 });
     const body = init?.method === "PATCH" ? todos[0] : init?.method === "POST" ? todo({}) : todos;
     return new Response(JSON.stringify(body), { status: 200 });
   });
@@ -151,4 +152,26 @@ test("the add form sends the note when given", async () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "A", note: "hello" }) }),
     ),
   );
+});
+
+test("no todos with no filters shows the plain empty state", async () => {
+  setup([]);
+  expect(await screen.findByText("No todos yet")).toBeTruthy();
+});
+
+test("an empty filtered result shows No todos match and Clear filters resets", async () => {
+  const fetchMock = setup([], [], ["home"]);
+  await userEvent.click(await screen.findByTestId("tag-filter"));
+  expect(await screen.findByText("No todos match")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith("/api/todos?tags=home", expect.anything());
+  await userEvent.click(screen.getByTestId("filters-clear"));
+  expect(await screen.findByText("No todos yet")).toBeTruthy();
+  expect(screen.queryByTestId("filters-clear")).toBeNull();
+  expect(screen.getByTestId("tag-filter").getAttribute("aria-pressed")).toBe("false");
+});
+
+test("search is debounced into the request", async () => {
+  const fetchMock = setup([]);
+  await userEvent.type(await screen.findByTestId("todo-search"), "milk");
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/todos?q=milk", expect.anything()));
 });
