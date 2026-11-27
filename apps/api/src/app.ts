@@ -8,6 +8,7 @@ import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { annotationsRouter } from "./annotations";
 import { authRouter } from "./auth";
+import { commentsRouter } from "./comments";
 import { keysRouter } from "./keys";
 import { mcpRouter } from "./mcp";
 import { listsRouter, sharedListsRouter } from "./lists";
@@ -58,6 +59,7 @@ export function createApp(store: Store = createDbStore()) {
     rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: "draft-7", legacyHeaders: false }),
     authRouter(store),
   );
+  app.use("/api/todos/:id/comments", commentsRouter(store));
   app.use("/api/todos/:id/subtasks", subtasksRouter(store));
   app.use("/api/todos", todosRouter(store));
   app.use("/api/saved-filters", savedFiltersRouter(store));

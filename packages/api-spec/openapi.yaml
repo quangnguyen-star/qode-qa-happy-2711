@@ -182,6 +182,18 @@ paths:
         "409":
           description: 'The move is not allowed; error reads: Moving from "A" to "B" is not allowed. Allowed moves from "A": X, Y.'
   /todos/{id}:
+    get:
+      operationId: getTodo
+      summary: One todo with subtasks, attachments, annotationCount and access; owner or recipient of its list
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK; annotationCount is the owner's own and 0 for recipients
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TodoDetail" }
+        "404": { description: Todo not found }
     patch:
       operationId: updateTodo
       summary: Update a todo; stageId moves it, done true/false moves it to the first Done / Not started stage; priority sets its priority
@@ -198,6 +210,76 @@ paths:
         "200": { description: OK }
         "404": { description: Todo, list or stage not found }
         "409": { description: The move is not allowed by the source stage's allowedNext (same message as PUT /todos/board) }
+  /todos/{id}/thread:
+    get:
+      operationId: getTodoThread
+      summary: Comments and activity for a todo, newest first, no cap; legacy notes appear as read-only claude comments
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ThreadItem" } }
+        "404": { description: Todo not found (also for a todo the caller neither owns nor receives through a shared list) }
+  /todos/{id}/comments:
+    post:
+      operationId: addComment
+      summary: Comment on a todo (owner only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { description: Body is empty or longer than 2000 characters }
+        "403": { description: The caller is a recipient of the todo's shared list, not its owner }
+        "404": { description: Todo not found }
+  /todos/{id}/comments/{cid}:
+    patch:
+      operationId: updateComment
+      summary: Edit a comment (author only); editedAt is set
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { description: Body is empty or longer than 2000 characters }
+        "404": { description: Todo or comment not found, or not the caller's comment }
+    delete:
+      operationId: deleteComment
+      summary: Delete a comment (author only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Todo or comment not found, or not the caller's comment }
   /todos/{id}/attachments:
     post:
       operationId: addTodoAttachment
@@ -397,6 +479,43 @@ components:
         subtasks: { type: array, items: { $ref: "#/components/schemas/Subtask" } }
         subtaskCount: { type: integer }
         subtasksDone: { type: integer }
+    Comment:
+      type: object
+      required: [id, body, source, createdAt, editedAt]
+      properties:
+        id: { type: string }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        source: { type: string, enum: [user, claude] }
+        createdAt: { type: string, format: date-time }
+        editedAt: { type: [string, "null"], format: date-time }
+    Activity:
+      type: object
+      required: [id, kind, source, createdAt, data]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [created, stage_moved, done, reopened, priority_changed, dates_changed, effort_changed, subtask_ticked] }
+        source: { type: string, enum: [user, claude] }
+        createdAt: { type: string, format: date-time }
+        data:
+          type: object
+          description: "stage_moved {from, to} stage names; priority_changed {from, to}; dates_changed {field: startDate|dueDate, from, to}; effort_changed {from, to}; subtask_ticked {title, done}"
+          additionalProperties: true
+    ThreadItem:
+      oneOf:
+        - allOf:
+            - { $ref: "#/components/schemas/Comment" }
+            - { type: object, required: [type], properties: { type: { type: string, enum: [comment] } } }
+        - allOf:
+            - { $ref: "#/components/schemas/Activity" }
+            - { type: object, required: [type], properties: { type: { type: string, enum: [activity] } } }
+    TodoDetail:
+      allOf:
+        - { $ref: "#/components/schemas/Todo" }
+        - type: object
+          required: [annotationCount, access]
+          properties:
+            annotationCount: { type: integer }
+            access: { type: string, enum: [owner, shared] }
     SavedFilterBody:
       type: object
       required: [name, tags, q, priority, stageCategory, sortBy, sortDir]

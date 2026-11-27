@@ -170,6 +170,44 @@ export const TodoSchema = z.object({
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
+export const COMMENT_MAX = 2000;
+
+export const CommentSchema = z.object({
+  id: z.string(),
+  body: z.string().min(1).max(COMMENT_MAX),
+  source: NoteSourceSchema,
+  createdAt: z.string(),
+  editedAt: z.string().nullable(),
+});
+export type Comment = z.infer<typeof CommentSchema>;
+
+export const CommentBodySchema = z.object({ body: z.string().trim().min(1).max(COMMENT_MAX) });
+export type CommentBody = z.infer<typeof CommentBodySchema>;
+
+export const ActivityKindSchema = z.enum(["created", "stage_moved", "done", "reopened", "priority_changed", "dates_changed", "effort_changed", "subtask_ticked"]);
+export type ActivityKind = z.infer<typeof ActivityKindSchema>;
+
+export const ActivitySchema = z.object({
+  id: z.string(),
+  kind: ActivityKindSchema,
+  source: NoteSourceSchema,
+  createdAt: z.string(),
+  data: z.record(z.string(), z.unknown()),
+});
+export type Activity = z.infer<typeof ActivitySchema>;
+
+export const ThreadItemSchema = z.discriminatedUnion("type", [
+  CommentSchema.extend({ type: z.literal("comment") }),
+  ActivitySchema.extend({ type: z.literal("activity") }),
+]);
+export type ThreadItem = z.infer<typeof ThreadItemSchema>;
+
+export const TodoDetailSchema = TodoSchema.extend({
+  annotationCount: z.number().int(),
+  access: z.enum(["owner", "shared"]),
+});
+export type TodoDetail = z.infer<typeof TodoDetailSchema>;
+
 export const TodoStatsSchema = z.object({
   counts: z.object({
     byCategory: z.object({

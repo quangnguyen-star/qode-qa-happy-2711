@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import pino from "pino";
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, db, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
-import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Annotation, type AnnotationView, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
+import { apiKeys, db, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
+import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type ActivityKind, type Annotation, type AnnotationView, type Comment, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type ThreadItem, type TodoDetail, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
 
@@ -24,6 +24,14 @@ export const defaultSortDir = (sortBy: SortKey | undefined): SortDir => (sortBy 
 
 /** Escapes LIKE wildcards and the escape character so `q` matches literally. */
 export const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
+
+/** Who made a write: the user in the app, or Claude through MCP. */
+export type WriteOptions = { source?: NoteSource };
+
+const NOTE_MAX_LENGTH = 2000;
+
+/** A new description would not fit under the 2000 character cap; nothing was written. */
+export const NOTE_TOO_LONG = "Adding this note would make the description longer than 2000 characters";
 
 export type AddSubtaskResult = Subtask | "not_found" | "limit";
 
@@ -82,6 +90,7 @@ export interface Store {
     startDate?: string | null,
     effortHours?: number | null,
     priority?: Priority,
+    opts?: WriteOptions,
   ): Promise<Todo | null>;
   /**
    * Null when the todo, a target `listId` or a target `stageId` is not the user's; "start_after_due" when the merged dates are out of order;
@@ -91,9 +100,10 @@ export interface Store {
     userId: string,
     id: string,
     patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; effortHours?: number | null; listId?: string | null; note?: string | null; tags?: string[]; stageId?: string; title?: string; priority?: Priority },
+    opts?: WriteOptions,
   ): Promise<Todo | "start_after_due" | { refused: string } | null>;
   /** Sets the stage and position=index for each id, atomically. Null (and no change) when any id or the stage is not the user's; `{ refused }` when a move is disallowed. */
-  moveTodos(userId: string, stageId: string, orderedIds: string[]): Promise<Todo[] | null | { refused: string }>;
+  moveTodos(userId: string, stageId: string, orderedIds: string[], opts?: WriteOptions): Promise<Todo[] | null | { refused: string }>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
   /** Aggregates over all of the user's todos; days are UTC and `completedPerDay` is the last 14, oldest first, zero-filled. */
   getTodoStats(userId: string): Promise<TodoStats>;
@@ -121,7 +131,7 @@ export interface Store {
   /** "not_found" unless the todo is the user's; "limit" at MAX_SUBTASKS (checked atomically). Appended at the end. Never touches the todo's done flag or stage. */
   addSubtask(userId: string, todoId: string, title: string): Promise<AddSubtaskResult>;
   /** Null unless the subtask is on the user's todo. A `position` change moves it there (clamped) and renumbers its siblings contiguously from 0. */
-  updateSubtask(userId: string, todoId: string, subtaskId: string, patch: UpdateSubtask): Promise<Subtask | null>;
+  updateSubtask(userId: string, todoId: string, subtaskId: string, patch: UpdateSubtask, opts?: WriteOptions): Promise<Subtask | null>;
   /** Siblings are renumbered contiguously. */
   deleteSubtask(userId: string, todoId: string, subtaskId: string): Promise<boolean>;
   /** Newest first. */
@@ -141,8 +151,21 @@ export interface Store {
   revokeApiKey(userId: string, id: string): Promise<boolean>;
   /** Null for an unknown or revoked key; stamps last_used_at. */
   findApiKeyUser(tokenHash: string): Promise<User | null>;
-  /** Null unless the todo is the user's. */
+  /**
+   * Null unless the todo is the user's. Appends `body` to the description after a blank line (the todo's note, capped at 2000 characters);
+   * throws an Error with NOTE_TOO_LONG, changing nothing, when the result would exceed the cap. The legacy todo_notes table is no longer written.
+   */
   addTodoNote(userId: string, todoId: string, body: string, source: NoteSource): Promise<TodoNote | null>;
+  /** The todo for its owner or a recipient of its list; null otherwise. `annotationCount` is the owner's own and 0 for recipients. */
+  getTodoDetail(userId: string, todoId: string): Promise<TodoDetail | null>;
+  /** Comments (legacy notes as read-only claude comments) and activity, newest first, no cap; null unless owner or recipient. */
+  listThread(userId: string, todoId: string): Promise<ThreadItem[] | null>;
+  /** Null unless the todo is the user's. */
+  addComment(userId: string, todoId: string, body: string, source?: NoteSource): Promise<Comment | null>;
+  /** Null unless the comment is the user's own on that todo; stamps editedAt. */
+  updateComment(userId: string, todoId: string, commentId: string, body: string): Promise<Comment | null>;
+  /** False unless the comment is the user's own on that todo. */
+  deleteComment(userId: string, todoId: string, commentId: string): Promise<boolean>;
   listLists(userId: string): Promise<List[]>;
   createList(userId: string, name: string): Promise<List>;
   renameList(userId: string, id: string, name: string): Promise<List | null>;
@@ -382,6 +405,51 @@ export async function backfillWorkflows(): Promise<void> {
   }
 }
 
+type EventDraft = { kind: ActivityKind; data: Record<string, unknown> };
+
+/** Done/reopened accompany a stage move that crosses into or out of the Done category. */
+function stageEvents(from: Stage | undefined, to: Stage): EventDraft[] {
+  if (!from || from.id === to.id) return [];
+  const out: EventDraft[] = [{ kind: "stage_moved", data: { from: from.name, to: to.name } }];
+  if (from.category !== "done" && to.category === "done") out.push({ kind: "done", data: {} });
+  if (from.category === "done" && to.category !== "done") out.push({ kind: "reopened", data: {} });
+  return out;
+}
+
+async function insertEvents(tx: Pick<Tx, "insert">, todoId: string, userId: string, source: NoteSource, drafts: EventDraft[]): Promise<void> {
+  if (drafts.length === 0) return;
+  await tx.insert(todoEvents).values(drafts.map((d) => ({ id: randomUUID(), todoId, userId, kind: d.kind, source, data: d.data })));
+}
+
+function toComment(row: typeof todoComments.$inferSelect): Comment {
+  return { id: row.id, body: row.body, source: row.source as NoteSource, createdAt: row.createdAt.toISOString(), editedAt: row.editedAt?.toISOString() ?? null };
+}
+
+function toActivity(row: typeof todoEvents.$inferSelect): Activity {
+  return { id: row.id, kind: row.kind as ActivityKind, source: row.source as NoteSource, createdAt: row.createdAt.toISOString(), data: (row.data ?? {}) as Record<string, unknown> };
+}
+
+/** The todo row when `userId` owns it or is a recipient of its list. */
+async function readableTodo(userId: string, todoId: string): Promise<{ row: typeof todos.$inferSelect; access: "owner" | "shared" } | null> {
+  const [row] = await db.select().from(todos).where(eq(todos.id, todoId)).limit(1);
+  if (!row) return null;
+  if (row.userId === userId) {
+    await ensureWorkflow(userId);
+    const [fresh] = await db.select().from(todos).where(eq(todos.id, todoId)).limit(1);
+    return { row: fresh ?? row, access: "owner" };
+  }
+  if (!row.listId) return null;
+  const [share] = await db
+    .select({ listId: listShares.listId })
+    .from(listShares)
+    .where(and(eq(listShares.listId, row.listId), eq(listShares.userId, userId)))
+    .limit(1);
+  if (!share) return null;
+  await ensureWorkflow(row.userId);
+  const [fresh] = await db.select().from(todos).where(eq(todos.id, todoId)).limit(1);
+  return { row: fresh ?? row, access: "shared" };
+}
+
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
 
@@ -547,35 +615,39 @@ export function createDbStore(): Store {
         .where(eq(todos.userId, userId));
       return rows.map((r) => r.tag).sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority) {
+    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority, opts) {
       if (listId && !(await ownsList(userId, listId))) return null;
       await ensureWorkflow(userId);
       const all = await loadStages(db, userId);
       const stage = stageId === undefined ? firstOf(all, "not_started") : all.find((s) => s.id === stageId);
       if (!stage) return null;
       const position = await nextPosition(db, userId, stage.id);
-      const [row] = await db
-        .insert(todos)
-        .values({
-          id: randomUUID(),
-          userId,
-          title,
-          dueDate: dueDate ?? null,
-          startDate: startDate ?? null,
-          effortHours: effortParam(effortHours) ?? null,
-          listId: listId ?? null,
-          note: note ?? null,
-          tags: tags ?? [],
-          priority: priority ?? "none",
-          stageId: stage.id,
-          done: stage.category === "done",
-          completedAt: stage.category === "done" ? new Date() : null,
-          position,
-        })
-        .returning();
+      const row = await db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(todos)
+          .values({
+            id: randomUUID(),
+            userId,
+            title,
+            dueDate: dueDate ?? null,
+            startDate: startDate ?? null,
+            effortHours: effortParam(effortHours) ?? null,
+            listId: listId ?? null,
+            note: note ?? null,
+            tags: tags ?? [],
+            priority: priority ?? "none",
+            stageId: stage.id,
+            done: stage.category === "done",
+            completedAt: stage.category === "done" ? new Date() : null,
+            position,
+          })
+          .returning();
+        await insertEvents(tx, created.id, userId, opts?.source ?? "user", [{ kind: "created", data: {} }]);
+        return created;
+      });
       return { ...toTodo(row, stage), attachments: [] };
     },
-    async updateTodo(userId, id, patch) {
+    async updateTodo(userId, id, patch, opts) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
       await ensureWorkflow(userId);
       const set = { title: patch.title, dueDate: patch.dueDate, startDate: patch.startDate, effortHours: effortParam(patch.effortHours), listId: patch.listId, note: patch.note, tags: patch.tags, priority: patch.priority };
@@ -614,43 +686,55 @@ export function createDbStore(): Store {
           };
         }
         if (Object.values(set).every((v) => v === undefined) && Object.keys(move).length === 0) return current;
+        const events: EventDraft[] = target ? stageEvents(all.find((s) => s.id === current.stageId), target) : [];
+        if (patch.priority !== undefined && patch.priority !== current.priority) events.push({ kind: "priority_changed", data: { from: toPriority(current.priority), to: patch.priority } });
+        for (const field of ["startDate", "dueDate"] as const) {
+          const next = patch[field];
+          if (next !== undefined && next !== (current[field] ?? null)) events.push({ kind: "dates_changed", data: { field, from: current[field] ?? null, to: next } });
+        }
+        const oldEffort = current.effortHours == null ? null : Number(current.effortHours);
+        if (patch.effortHours !== undefined && patch.effortHours !== oldEffort) events.push({ kind: "effort_changed", data: { from: oldEffort, to: patch.effortHours } });
         const [row] = await tx
           .update(todos)
           .set({ ...set, ...move })
           .where(and(eq(todos.id, id), eq(todos.userId, userId)))
           .returning();
+        await insertEvents(tx, id, userId, opts?.source ?? "user", events);
         return row;
       });
       if (result === "start_after_due" || !result) return result;
       if ("refused" in result) return result;
       return (await withAttachments([result]))[0];
     },
-    async moveTodos(userId, stageId, orderedIds) {
+    async moveTodos(userId, stageId, orderedIds, opts) {
       await ensureWorkflow(userId);
       const rows = await db.transaction(async (tx) => {
         const all = await loadStages(tx, userId);
         const target = all.find((s) => s.id === stageId);
         if (!target) return null;
-        if (orderedIds.length > 0) {
-          const owned = await tx
-            .select()
-            .from(todos)
-            .where(and(eq(todos.userId, userId), inArray(todos.id, orderedIds)))
-            .for("update");
-          if (owned.length !== orderedIds.length) return null;
-          for (const row of owned) {
-            const from = all.find((s) => s.id === row.stageId);
-            const refused = from ? stageMoveRefusal(from, target, all) : null;
-            if (refused) return { refused };
-          }
+        const owned =
+          orderedIds.length === 0
+            ? []
+            : await tx
+                .select()
+                .from(todos)
+                .where(and(eq(todos.userId, userId), inArray(todos.id, orderedIds)))
+                .for("update");
+        if (owned.length !== orderedIds.length) return null;
+        for (const row of owned) {
+          const from = all.find((s) => s.id === row.stageId);
+          const refused = from ? stageMoveRefusal(from, target, all) : null;
+          if (refused) return { refused };
         }
         const out: (typeof todos.$inferSelect)[] = [];
         for (const [position, id] of orderedIds.entries()) {
+          const before = owned.find((r) => r.id === id);
           const [row] = await tx
             .update(todos)
             .set({ stageId: target.id, done: target.category === "done", completedAt: completedAtFor(target.category), position })
             .where(and(eq(todos.id, id), eq(todos.userId, userId)))
             .returning();
+          await insertEvents(tx, id, userId, opts?.source ?? "user", stageEvents(all.find((s) => s.id === before?.stageId), target));
           out.push(row);
         }
         return out;
@@ -835,19 +919,70 @@ export function createDbStore(): Store {
       return row ? { id: row.id, email: row.email, displayName: row.displayName } : null;
     },
     async addTodoNote(userId, todoId, body, source) {
-      const [todo] = await db
-        .select({ id: todos.id })
-        .from(todos)
-        .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
-        .limit(1);
-      if (!todo) return null;
+      return db.transaction(async (tx) => {
+        const [todo] = await tx
+          .select({ note: todos.note })
+          .from(todos)
+          .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+          .for("update");
+        if (!todo) return null;
+        const next = todo.note ? `${todo.note}\n\n${body}` : body;
+        if (next.length > NOTE_MAX_LENGTH) throw new Error(NOTE_TOO_LONG);
+        await tx.update(todos).set({ note: next }).where(eq(todos.id, todoId));
+        return { id: randomUUID(), body, source, createdAt: new Date().toISOString() };
+      });
+    },
+    async getTodoDetail(userId, todoId) {
+      const found = await readableTodo(userId, todoId);
+      if (!found) return null;
+      if (found.access === "shared") {
+        const [todo] = await withAttachments([found.row]);
+        const { notes: _notes, ...rest } = todo;
+        return { ...rest, tags: [], annotationCount: 0, access: "shared" };
+      }
+      const [todo] = await withAttachments([found.row]);
+      const [{ n }] = await db
+        .select({ n: count() })
+        .from(todoAnnotations)
+        .where(and(eq(todoAnnotations.userId, userId), eq(todoAnnotations.todoId, todoId)));
+      return { ...todo, annotationCount: n, access: "owner" };
+    },
+    async listThread(userId, todoId) {
+      if (!(await readableTodo(userId, todoId))) return null;
+      const comments = await db.select().from(todoComments).where(eq(todoComments.todoId, todoId));
+      const events = await db.select().from(todoEvents).where(eq(todoEvents.todoId, todoId));
+      const legacy = await db.select().from(todoNotes).where(eq(todoNotes.todoId, todoId));
+      const items: ThreadItem[] = [
+        ...comments.map((r) => ({ type: "comment" as const, ...toComment(r) })),
+        ...legacy.map((r) => ({ type: "comment" as const, id: r.id, body: r.body, source: r.source as NoteSource, createdAt: r.createdAt.toISOString(), editedAt: null })),
+        ...events.map((r) => ({ type: "activity" as const, ...toActivity(r) })),
+      ];
+      return items.sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1));
+    },
+    async addComment(userId, todoId, body, source = "user") {
+      if (!(await ownsTodo(db, userId, todoId))) return null;
       try {
-        const [row] = await db.insert(todoNotes).values({ id: randomUUID(), todoId, userId, body, source }).returning();
-        return toTodoNote(row);
+        const [row] = await db.insert(todoComments).values({ id: randomUUID(), todoId, userId, body, source }).returning();
+        return toComment(row);
       } catch (err) {
         if ((err as { code?: string }).code === FOREIGN_KEY_VIOLATION) return null;
         throw err;
       }
+    },
+    async updateComment(userId, todoId, commentId, body) {
+      const [row] = await db
+        .update(todoComments)
+        .set({ body, editedAt: sql`now()` })
+        .where(and(eq(todoComments.id, commentId), eq(todoComments.todoId, todoId), eq(todoComments.userId, userId)))
+        .returning();
+      return row ? toComment(row) : null;
+    },
+    async deleteComment(userId, todoId, commentId) {
+      const rows = await db
+        .delete(todoComments)
+        .where(and(eq(todoComments.id, commentId), eq(todoComments.todoId, todoId), eq(todoComments.userId, userId)))
+        .returning({ id: todoComments.id });
+      return rows.length > 0;
     },
     async listLists(userId) {
       const rows = await db.select().from(lists).where(eq(lists.userId, userId)).orderBy(desc(lists.createdAt));
@@ -927,7 +1062,7 @@ export function createDbStore(): Store {
         return toSubtask(row);
       });
     },
-    async updateSubtask(userId, todoId, subtaskId, patch) {
+    async updateSubtask(userId, todoId, subtaskId, patch, opts) {
       return db.transaction(async (tx) => {
         const [todo] = await tx
           .select({ id: todos.id })
@@ -940,6 +1075,9 @@ export function createDbStore(): Store {
         if (!current) return null;
         if (patch.title !== undefined || patch.done !== undefined) {
           await tx.update(todoSubtasks).set({ title: patch.title, done: patch.done }).where(eq(todoSubtasks.id, subtaskId));
+          if (patch.done !== undefined && patch.done !== current.done) {
+            await insertEvents(tx, todoId, userId, opts?.source ?? "user", [{ kind: "subtask_ticked", data: { title: patch.title ?? current.title, done: patch.done } }]);
+          }
         }
         if (patch.position !== undefined) {
           const order = siblings.filter((r) => r.id !== subtaskId);

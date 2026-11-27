@@ -169,6 +169,44 @@ export const todoNotes = pgTable(
   (t) => [index("todo_notes_todo_id_idx").on(t.todoId)],
 );
 
+/** A comment on a todo by its owner or on their behalf (`source` "claude" for MCP). */
+export const todoComments = pgTable(
+  "todo_comments",
+  {
+    id: text("id").primaryKey(),
+    todoId: text("todo_id")
+      .notNull()
+      .references(() => todos.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    source: text("source").notNull().default("user"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+  },
+  (t) => [index("todo_comments_todo_id_idx").on(t.todoId)],
+);
+
+/** One logged change to a todo; `data` carries the kind-specific from/to values. */
+export const todoEvents = pgTable(
+  "todo_events",
+  {
+    id: text("id").primaryKey(),
+    todoId: text("todo_id")
+      .notNull()
+      .references(() => todos.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    source: text("source").notNull().default("user"),
+    data: jsonb("data").notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("todo_events_todo_id_created_at_idx").on(t.todoId, t.createdAt)],
+);
+
 /** A checklist item under a todo; ticking them never changes the todo's done flag or stage. */
 export const todoSubtasks = pgTable(
   "todo_subtasks",

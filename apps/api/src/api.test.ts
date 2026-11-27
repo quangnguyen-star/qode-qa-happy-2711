@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Annotation, type ApiKey, type Attachment, type List, type SavedFilter, type SortDir, type SortKey, type Stage, type Subtask, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
+import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type Annotation, type ApiKey, type Attachment, type Comment, type List, type SavedFilter, type SortDir, type SortKey, type Stage, type Subtask, type ThreadItem, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import { hashToken } from "./auth";
-import { defaultSortDir, type Store, type UserRecord } from "./store";
+import { defaultSortDir, NOTE_TOO_LONG, type Store, type UserRecord } from "./store";
 
 // Generated per run so no credential-shaped literal lives in the file.
 const validPassword = randomUUID();
@@ -24,6 +24,24 @@ function memoryStore() {
   const findAnnotation = (userId: string, todoId: string, view: string) =>
     annotations.findIndex((a) => annotationOwners.get(a.id) === userId && a.todoId === todoId && a.view === view);
   let shares: { listId: string; userId: string }[] = [];
+  const comments: (Comment & { todoId: string; userId: string })[] = [];
+  const events: (Activity & { todoId: string })[] = [];
+  const logEvents = (todoId: string, source: Activity["source"], drafts: Pick<Activity, "kind" | "data">[]) => {
+    for (const d of drafts) events.push({ id: randomUUID(), todoId, source, createdAt: new Date((stamp += 1)).toISOString(), ...d });
+  };
+  const stageEventsOf = (from: Stage | undefined, to: Stage): Pick<Activity, "kind" | "data">[] => {
+    if (!from || from.id === to.id) return [];
+    const out: Pick<Activity, "kind" | "data">[] = [{ kind: "stage_moved", data: { from: from.name, to: to.name } }];
+    if (from.category !== "done" && to.category === "done") out.push({ kind: "done", data: {} });
+    if (from.category === "done" && to.category !== "done") out.push({ kind: "reopened", data: {} });
+    return out;
+  };
+  const readable = (userId: string, todoId: string) => {
+    const t = todos.find((x) => x.id === todoId);
+    if (!t) return null;
+    if (t.userId === userId) return { t, access: "owner" as const };
+    return t.listId && shares.some((x) => x.listId === t.listId && x.userId === userId) ? { t, access: "shared" as const } : null;
+  };
   const owns = (userId: string, id: string) => lists.some((l) => l.id === id && l.userId === userId);
   const asList = (l: (typeof lists)[number]): List => ({
     id: l.id,
@@ -215,7 +233,7 @@ function memoryStore() {
     async listTags(userId) {
       return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority) {
+    async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority, opts) {
       if (listId && !owns(userId, listId)) return null;
       const stage = stageId === undefined ? firstOf(userId, "not_started") : stagesOf(userId).find((s) => s.id === stageId);
       if (!stage) return null;
@@ -242,9 +260,10 @@ function memoryStore() {
       };
       place(t, stage);
       todos.push(t);
+      logEvents(t.id, opts?.source ?? "user", [{ kind: "created", data: {} }]);
       return withAtts(t);
     },
-    async updateTodo(userId, id, patch) {
+    async updateTodo(userId, id, patch, opts) {
       const t = todos.find((x) => x.id === id && x.userId === userId);
       if (!t) return null;
       if (patch.listId && !owns(userId, patch.listId)) return null;
@@ -258,13 +277,22 @@ function memoryStore() {
         if (!target) return null;
       } else if (patch.done === true && !t.done) target = firstOf(userId, "done");
       else if (patch.done === false && t.done) target = firstOf(userId, "not_started");
+      const drafts: Pick<Activity, "kind" | "data">[] = [];
       if (target && target.id !== t.stageId) {
         const from = all.find((s) => s.id === t.stageId);
         const refused = from ? stageMoveRefusal(from, target, all) : null;
         if (refused) return { refused };
+        drafts.push(...stageEventsOf(from, target));
         t.position = nextPos(userId, target.id, id);
         place(t, target);
       }
+      if (patch.priority !== undefined && patch.priority !== t.priority) drafts.push({ kind: "priority_changed", data: { from: t.priority, to: patch.priority } });
+      for (const field of ["startDate", "dueDate"] as const) {
+        const next = patch[field];
+        if (next !== undefined && next !== t[field]) drafts.push({ kind: "dates_changed", data: { field, from: t[field], to: next } });
+      }
+      if (patch.effortHours !== undefined && patch.effortHours !== t.effortHours) drafts.push({ kind: "effort_changed", data: { from: t.effortHours, to: patch.effortHours } });
+      logEvents(t.id, opts?.source ?? "user", drafts);
       if (patch.listId !== undefined) t.listId = patch.listId;
       if (patch.effortHours !== undefined) t.effortHours = patch.effortHours;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
@@ -275,7 +303,7 @@ function memoryStore() {
       if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
     },
-    async moveTodos(userId, stageId, orderedIds) {
+    async moveTodos(userId, stageId, orderedIds, opts) {
       const all = stagesOf(userId);
       const target = all.find((s) => s.id === stageId);
       const rows = orderedIds.map((id) => todos.find((x) => x.id === id && x.userId === userId));
@@ -286,6 +314,7 @@ function memoryStore() {
         if (refused) return { refused };
       }
       return (rows as StoredTodo[]).map((t, i) => {
+        logEvents(t.id, opts?.source ?? "user", stageEventsOf(all.find((s) => s.id === t.stageId), target));
         place(t, target);
         t.position = i;
         return withAtts(t);
@@ -298,6 +327,8 @@ function memoryStore() {
       for (let j = atts.length - 1; j >= 0; j--) if (atts[j].todoId === id) atts.splice(j, 1);
       for (let j = annotations.length - 1; j >= 0; j--) if (annotations[j].todoId === id) annotations.splice(j, 1);
       for (let j = subtasks.length - 1; j >= 0; j--) if (subtasks[j].todoId === id) subtasks.splice(j, 1);
+      for (let j = comments.length - 1; j >= 0; j--) if (comments[j].todoId === id) comments.splice(j, 1);
+      for (let j = events.length - 1; j >= 0; j--) if (events[j].todoId === id) events.splice(j, 1);
       return true;
     },
     async getTodoStats(userId) {
@@ -384,12 +415,15 @@ function memoryStore() {
       subtasks.push(sub);
       return { id: sub.id, title, done: false, position: sub.position };
     },
-    async updateSubtask(userId, todoId, subtaskId, patch) {
+    async updateSubtask(userId, todoId, subtaskId, patch, opts) {
       if (!todos.some((x) => x.id === todoId && x.userId === userId)) return null;
       const siblings = subtasks.filter((x) => x.todoId === todoId).sort((a, b) => a.position - b.position);
       const sub = siblings.find((x) => x.id === subtaskId);
       if (!sub) return null;
       if (patch.title !== undefined) sub.title = patch.title;
+      if (patch.done !== undefined && patch.done !== sub.done) {
+        logEvents(todoId, opts?.source ?? "user", [{ kind: "subtask_ticked", data: { title: patch.title ?? sub.title, done: patch.done } }]);
+      }
       if (patch.done !== undefined) sub.done = patch.done;
       if (patch.position !== undefined) {
         const order = siblings.filter((x) => x.id !== subtaskId);
@@ -459,10 +493,51 @@ function memoryStore() {
       return { id: u.id, email: u.email, displayName: u.displayName };
     },
     async addTodoNote(userId, todoId, body, source) {
+      const t = todos.find((x) => x.id === todoId && x.userId === userId);
+      if (!t) return null;
+      const next = t.note ? `${t.note}\n\n${body}` : body;
+      if (next.length > 2000) throw new Error(NOTE_TOO_LONG);
+      t.note = next;
+      return { id: randomUUID(), body, source, createdAt: new Date().toISOString() };
+    },
+    async getTodoDetail(userId, todoId) {
+      const found = readable(userId, todoId);
+      if (!found) return null;
+      const detail = withAtts(found.t);
+      if (found.access === "shared") {
+        const { notes: _notes, ...rest } = detail;
+        return { ...rest, tags: [], annotationCount: 0, access: "shared" };
+      }
+      const annotationCount = annotations.filter((a) => annotationOwners.get(a.id) === userId && a.todoId === todoId).length;
+      return { ...detail, annotationCount, access: "owner" };
+    },
+    async listThread(userId, todoId) {
+      if (!readable(userId, todoId)) return null;
+      const items: ThreadItem[] = [
+        ...comments.filter((c) => c.todoId === todoId).map(({ todoId: _t, userId: _u, ...c }) => ({ type: "comment" as const, ...c })),
+        ...notes.filter((n) => n.todoId === todoId).map((n) => ({ type: "comment" as const, id: n.id, body: n.body, source: n.source, createdAt: n.createdAt, editedAt: null })),
+        ...events.filter((e) => e.todoId === todoId).map(({ todoId: _t, ...e }) => ({ type: "activity" as const, ...e })),
+      ];
+      return items.sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1));
+    },
+    async addComment(userId, todoId, body, source = "user") {
       if (!todos.some((x) => x.id === todoId && x.userId === userId)) return null;
-      const note = { id: randomUUID(), todoId, body, source, createdAt: new Date().toISOString() };
-      notes.push(note);
-      return { id: note.id, body, source, createdAt: note.createdAt };
+      const c = { id: randomUUID(), todoId, userId, body, source, createdAt: new Date((stamp += 1)).toISOString(), editedAt: null };
+      comments.push(c);
+      return { id: c.id, body, source, createdAt: c.createdAt, editedAt: null };
+    },
+    async updateComment(userId, todoId, commentId, body) {
+      const c = comments.find((x) => x.id === commentId && x.todoId === todoId && x.userId === userId);
+      if (!c) return null;
+      c.body = body;
+      c.editedAt = new Date((stamp += 1)).toISOString();
+      return { id: c.id, body: c.body, source: c.source, createdAt: c.createdAt, editedAt: c.editedAt };
+    },
+    async deleteComment(userId, todoId, commentId) {
+      const i = comments.findIndex((x) => x.id === commentId && x.todoId === todoId && x.userId === userId);
+      if (i < 0) return false;
+      comments.splice(i, 1);
+      return true;
     },
     async listLists(userId) {
       return lists.filter((l) => l.userId === userId).map(asList);
@@ -1623,5 +1698,110 @@ describe("saved filters", () => {
     expect((await request(app).patch(`/api/saved-filters/${created.body.id}`).set("Cookie", b.cookie).send({ name: "Mine" })).status).toBe(404);
     expect((await request(app).delete(`/api/saved-filters/${created.body.id}`).set("Cookie", b.cookie)).status).toBe(404);
     expect((await request(app).get("/api/saved-filters").set("Cookie", a.cookie)).body).toHaveLength(1);
+  });
+});
+
+describe("todo detail, comments and activity", () => {
+  const setup = async () => {
+    const app = createApp(memoryStore().store);
+    const owner = await signup(app, "cowner@example.com");
+    const rec = await signup(app, "crec@example.com", otherPassword);
+    const stranger = await signup(app, "cstranger@example.com", otherPassword);
+    const list = (await request(app).post("/api/lists").set("Cookie", owner.cookie).send({ name: "Shared" })).body;
+    await request(app).post(`/api/lists/${list.id}/shares`).set("Cookie", owner.cookie).send({ email: "crec@example.com" });
+    const todo = (await request(app).post("/api/todos").set("Cookie", owner.cookie).send({ title: "t", listId: list.id, priority: "high" })).body as Todo;
+    const stages = (await request(app).get("/api/stages").set("Cookie", owner.cookie)).body as Stage[];
+    const thread = async (cookie: string) => (await request(app).get(`/api/todos/${todo.id}/thread`).set("Cookie", cookie)).body as ThreadItem[];
+    return { app, owner, rec, stranger, todo, stages, thread };
+  };
+
+  it("logs only real changes, with the done and reopened events", async () => {
+    const { app, owner, todo, stages, thread } = await setup();
+    const patch = (body: object) => request(app).patch(`/api/todos/${todo.id}`).set("Cookie", owner.cookie).send(body);
+    const kinds = () => thread(owner.cookie).then((items) => items.flatMap((i) => (i.type === "activity" ? [i.kind] : [])));
+    expect(await kinds()).toEqual(["created"]);
+
+    await patch({ priority: "urgent" });
+    await patch({ priority: "urgent", title: "renamed", tags: ["x"], note: "d" });
+    const changes = (await thread(owner.cookie)).filter((i) => i.type === "activity" && i.kind === "priority_changed");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ source: "user", data: { from: "high", to: "urgent" } });
+
+    await patch({ dueDate: "2030-01-02", effortHours: 3 });
+    expect(await kinds()).toEqual(expect.arrayContaining(["dates_changed", "effort_changed"]));
+
+    const done = stages.find((s) => s.category === "done");
+    const open = stages.find((s) => s.category === "not_started");
+    const before = (await kinds()).length;
+    await patch({ stageId: done?.id });
+    expect((await kinds()).length).toBe(before + 2);
+    expect((await kinds()).slice(0, 2).sort()).toEqual(["done", "stage_moved"]);
+    await patch({ stageId: open?.id });
+    expect((await kinds()).slice(0, 2).sort()).toEqual(["reopened", "stage_moved"]);
+    await patch({ stageId: open?.id });
+    expect((await kinds()).length).toBe(before + 4);
+  });
+
+  it("logs subtask ticks once", async () => {
+    const { app, owner, todo, thread } = await setup();
+    const sub = (await request(app).post(`/api/todos/${todo.id}/subtasks`).set("Cookie", owner.cookie).send({ title: "step" })).body;
+    await request(app).patch(`/api/todos/${todo.id}/subtasks/${sub.id}`).set("Cookie", owner.cookie).send({ done: true });
+    await request(app).patch(`/api/todos/${todo.id}/subtasks/${sub.id}`).set("Cookie", owner.cookie).send({ done: true });
+    const ticks = (await thread(owner.cookie)).filter((i) => i.type === "activity" && i.kind === "subtask_ticked");
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]).toMatchObject({ data: { title: "step", done: true } });
+  });
+
+  it("supports comment create, edit and delete by the author", async () => {
+    const { app, owner, todo, thread } = await setup();
+    const url = `/api/todos/${todo.id}/comments`;
+    expect((await request(app).post(url).set("Cookie", owner.cookie).send({ body: "" })).status).toBe(400);
+    expect((await request(app).post(url).set("Cookie", owner.cookie).send({ body: "x".repeat(2001) })).status).toBe(400);
+    const created = await request(app).post(url).set("Cookie", owner.cookie).send({ body: "first" });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ body: "first", source: "user", editedAt: null });
+    const edited = await request(app).patch(`${url}/${created.body.id}`).set("Cookie", owner.cookie).send({ body: "second" });
+    expect(edited.status).toBe(200);
+    expect(edited.body.body).toBe("second");
+    expect(edited.body.editedAt).not.toBeNull();
+    expect((await thread(owner.cookie))[0]).toMatchObject({ type: "comment", body: "second" });
+    expect((await request(app).delete(`${url}/${created.body.id}`).set("Cookie", owner.cookie)).status).toBe(204);
+    expect((await request(app).delete(`${url}/${created.body.id}`).set("Cookie", owner.cookie)).status).toBe(404);
+  });
+
+  it("lets a recipient read but not comment, and hides the todo from strangers", async () => {
+    const { app, owner, rec, stranger, todo } = await setup();
+    const url = `/api/todos/${todo.id}/comments`;
+    const created = await request(app).post(url).set("Cookie", owner.cookie).send({ body: "hi" });
+    expect((await request(app).get(`/api/todos/${todo.id}`).set("Cookie", rec.cookie)).status).toBe(200);
+    expect((await request(app).get(`/api/todos/${todo.id}/thread`).set("Cookie", rec.cookie)).status).toBe(200);
+    expect((await request(app).post(url).set("Cookie", rec.cookie).send({ body: "no" })).status).toBe(403);
+    expect((await request(app).patch(`${url}/${created.body.id}`).set("Cookie", rec.cookie).send({ body: "no" })).status).toBe(404);
+    expect((await request(app).delete(`${url}/${created.body.id}`).set("Cookie", rec.cookie)).status).toBe(404);
+    expect((await request(app).get(`/api/todos/${todo.id}`).set("Cookie", stranger.cookie)).status).toBe(404);
+    expect((await request(app).get(`/api/todos/${todo.id}/thread`).set("Cookie", stranger.cookie)).status).toBe(404);
+    expect((await request(app).post(url).set("Cookie", stranger.cookie).send({ body: "no" })).status).toBe(404);
+  });
+
+  it("returns the detail with access and the owner's annotation count", async () => {
+    const { app, owner, rec, todo } = await setup();
+    await request(app).put(`/api/annotations/${todo.id}/list`).set("Cookie", owner.cookie).send({ body: "a" });
+    await request(app).put(`/api/annotations/${todo.id}/board`).set("Cookie", owner.cookie).send({ body: "b" });
+    const mine = await request(app).get(`/api/todos/${todo.id}`).set("Cookie", owner.cookie);
+    expect(mine.body).toMatchObject({ id: todo.id, access: "owner", annotationCount: 2, subtasks: [], attachments: [] });
+    const theirs = await request(app).get(`/api/todos/${todo.id}`).set("Cookie", rec.cookie);
+    expect(theirs.body).toMatchObject({ id: todo.id, access: "shared", annotationCount: 0 });
+  });
+
+  it("appends notes to the description and refuses to overflow it", async () => {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const a = await signup(app, "cnote@example.com");
+    const id = (await request(app).get("/api/auth/me").set("Cookie", a.cookie)).body.id as string;
+    const todo = (await request(app).post("/api/todos").set("Cookie", a.cookie).send({ title: "t", note: "base" })).body as Todo;
+    await store.addTodoNote(id, todo.id, "more", "claude");
+    expect((await store.getTodoDetail(id, todo.id))?.note).toBe("base\n\nmore");
+    await expect(store.addTodoNote(id, todo.id, "x".repeat(2000), "claude")).rejects.toThrow(NOTE_TOO_LONG);
+    expect((await store.getTodoDetail(id, todo.id))?.note).toBe("base\n\nmore");
   });
 });

@@ -155,6 +155,24 @@ export function todosRouter(store: Store): Router {
     res.json(await store.getTodoStats(userId(res.locals)));
   });
 
+  router.get("/:id", async (req, res) => {
+    const detail = await store.getTodoDetail(userId(res.locals), req.params.id);
+    if (!detail) {
+      res.status(404).json({ error: "Todo not found" });
+      return;
+    }
+    res.json(detail);
+  });
+
+  router.get("/:id/thread", async (req, res) => {
+    const thread = await store.listThread(userId(res.locals), req.params.id);
+    if (!thread) {
+      res.status(404).json({ error: "Todo not found" });
+      return;
+    }
+    res.json(thread);
+  });
+
   router.put("/board", async (req, res) => {
     const parsed = MoveTodosSchema.safeParse(req.body);
     if (!parsed.success) {
