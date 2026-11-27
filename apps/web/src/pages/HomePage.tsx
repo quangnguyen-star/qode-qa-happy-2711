@@ -8,6 +8,7 @@ import { Attachments } from "@/components/Attachments";
 import { TagEditor, normalizeTag } from "@/components/TagEditor";
 import { FilterBar } from "@/components/FilterBar";
 import { Note } from "@/components/Note";
+import { AnnotateControl } from "@/components/Annotation";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 
@@ -405,6 +406,7 @@ export default function HomePage() {
                 >
                   Delete
                 </Button>
+                <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
                 <div className="w-full">
                   <TagEditor
                     title={t.title}

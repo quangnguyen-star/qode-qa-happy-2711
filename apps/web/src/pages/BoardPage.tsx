@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AnnotateControl } from "@/components/Annotation";
 import { api, type DueTodo, type TodoStatus } from "@/lib/api";
 
 export const BOARD_KEY = ["todos", "board"] as const;
@@ -166,6 +167,7 @@ function Column({
                   </option>
                 ))}
               </select>
+              <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
             </li>
           ))}
         </ul>

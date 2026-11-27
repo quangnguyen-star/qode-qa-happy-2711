@@ -1,8 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api } from "@/lib/api";
+import { AnnotateControl } from "@/components/Annotation";
+import { api, type DueTodo } from "@/lib/api";
 
 export const STATS_KEY = ["todos", "stats"] as const;
+export const PROGRESS_TODOS_KEY = ["todos", "progress"] as const;
+
+const RECENT_COUNT = 5;
+
+// Todos carry no completion timestamp, so the newest done todos stand in for the latest completed.
+export function recentlyCompleted(todos: DueTodo[]): DueTodo[] {
+  return todos
+    .filter((t) => t.done)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, RECENT_COUNT);
+}
 
 const TILES = [
   { testId: "progress-tile-todo", label: "To do" },
@@ -20,6 +32,9 @@ export default function ProgressPage() {
     refetchOnWindowFocus: "always",
     refetchInterval: 15_000,
   });
+
+  const todos = useQuery({ queryKey: PROGRESS_TODOS_KEY, queryFn: () => api.listTodos() });
+  const recent = recentlyCompleted(todos.data ?? []);
 
   if (stats.isLoading) {
     return <p className="text-sm text-[var(--color-muted-foreground)]">Loading progress…</p>;
@@ -95,6 +110,25 @@ export default function ProgressPage() {
                 </li>
               ))}
             </ul>
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-sm font-medium">Recently completed</h2>
+            {recent.length === 0 ? (
+              <p className="text-sm text-[var(--color-muted-foreground)]">No completed todos yet.</p>
+            ) : (
+              <ul data-testid="progress-recent" aria-label="Recently completed" className="space-y-2">
+                {recent.map((t) => (
+                  <li
+                    key={t.id}
+                    aria-label={`Recently completed: ${t.title}`}
+                    className="flex flex-wrap items-center gap-3 text-sm"
+                  >
+                    <span className="flex-1">{t.title}</span>
+                    <AnnotateControl todoId={t.id} todoTitle={t.title} view="progress" />
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </>
       )}

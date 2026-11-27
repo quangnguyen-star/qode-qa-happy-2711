@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   listTodos: vi.fn(),
   moveBoard: vi.fn(),
   addTodo: vi.fn(),
+  listAnnotations: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
@@ -27,6 +28,18 @@ const data = () => [todo("a", "todo", 0), todo("b", "todo", 1), todo("c", "in_pr
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.listTodos.mockResolvedValue(data());
+  mocks.listAnnotations.mockResolvedValue([]);
+});
+
+test("each card gets an Annotate control, and a board annotation marks only its card", async () => {
+  mocks.listAnnotations.mockResolvedValue([{ id: "n1", todoId: "a", view: "board", body: "board note", createdAt: "x", updatedAt: "x" }]);
+  renderBoard();
+  await screen.findByTestId("board-column-todo");
+  expect(mocks.listAnnotations).toHaveBeenCalledWith("board");
+  expect(screen.getAllByTestId("annotate-button")).toHaveLength(3);
+  expect(await screen.findAllByTestId("annotation-marker")).toHaveLength(1);
+  expect(screen.getByLabelText('Annotation for "T-a"')).toBeTruthy();
+  expect(mocks.moveBoard).not.toHaveBeenCalled();
 });
 
 function renderBoard() {

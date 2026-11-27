@@ -14,7 +14,7 @@ const todo = (over: Partial<DueTodo>): DueTodo => ({
   ...over,
 });
 
-const mocks = vi.hoisted(() => ({ listTodos: vi.fn(), setTodoDates: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listTodos: vi.fn(), setTodoDates: vi.fn(), listAnnotations: vi.fn() }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
 function setup(todos: DueTodo[]) {
@@ -29,6 +29,19 @@ function setup(todos: DueTodo[]) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.listAnnotations.mockResolvedValue([]);
+});
+
+test("a bar gets an Annotate control outside the handles and changes no dates", async () => {
+  mocks.listAnnotations.mockResolvedValue([{ id: "n1", todoId: "a", view: "timeline", body: "timeline note", createdAt: "x", updatedAt: "x" }]);
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  const button = await screen.findByLabelText('Annotate "Plan"');
+  expect(mocks.listAnnotations).toHaveBeenCalledWith("timeline");
+  expect(screen.getByTestId("timeline-bar").contains(button)).toBe(false);
+  fireEvent.pointerDown(button);
+  fireEvent.click(button);
+  expect(await screen.findByTestId("annotation-marker")).toBeTruthy();
+  expect(mocks.setTodoDates).not.toHaveBeenCalled();
 });
 
 test("date helpers use whole UTC days", () => {

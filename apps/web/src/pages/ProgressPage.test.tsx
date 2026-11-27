@@ -1,10 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { TodoStats } from "@/lib/api";
 import ProgressPage from "./ProgressPage";
 
-const mocks = vi.hoisted(() => ({ getTodoStats: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  getTodoStats: vi.fn(),
+  listTodos: vi.fn(),
+  listAnnotations: vi.fn(),
+}));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
 const days = Array.from({ length: 14 }, (_, i) => ({
@@ -39,6 +43,38 @@ class ResizeObserverStub {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);
+  mocks.listTodos.mockResolvedValue([]);
+  mocks.listAnnotations.mockResolvedValue([]);
+});
+
+const done = (id: string, createdAt: string) => ({
+  id,
+  title: `Done ${id}`,
+  done: true,
+  createdAt,
+  dueDate: null,
+  startDate: null,
+  status: "done",
+  position: 0,
+});
+
+test("lists the 5 newest completed todos with an Annotate control each", async () => {
+  mocks.getTodoStats.mockResolvedValue(stats());
+  mocks.listTodos.mockResolvedValue([
+    ...Array.from({ length: 6 }, (_, i) => done(String(i), `2026-01-0${i + 1}`)),
+    { ...done("open", "2026-02-01"), done: false, status: "todo" },
+  ]);
+  mocks.listAnnotations.mockResolvedValue([
+    { id: "n1", todoId: "5", view: "progress", body: "p", createdAt: "x", updatedAt: "x" },
+  ]);
+  setup();
+  const list = await screen.findByTestId("progress-recent");
+  expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+  expect(within(list).queryByText("Done 0")).toBeNull();
+  expect(within(list).queryByText("open")).toBeNull();
+  expect(within(list).getByLabelText('Annotate "Done 5"')).toBeTruthy();
+  expect(await within(list).findByLabelText('Annotation for "Done 5"')).toBeTruthy();
+  expect(mocks.listAnnotations).toHaveBeenCalledWith("progress");
 });
 
 test("renders tiles, percent and a readable per-day list", async () => {
@@ -50,7 +86,7 @@ test("renders tiles, percent and a readable per-day list", async () => {
   expect(screen.getByTestId("progress-tile-overdue").textContent).toContain("1");
   expect(screen.getByTestId("progress-percent").textContent).toBe("50%");
   expect(screen.getByTestId("progress-chart")).toBeTruthy();
-  expect(screen.getAllByRole("listitem")).toHaveLength(14);
+  expect(within(screen.getByLabelText("Completed per day")).getAllByRole("listitem")).toHaveLength(14);
   expect(screen.getByText("2026-11-27: 2")).toBeTruthy();
   expect(screen.getByText("2026-11-14: 0")).toBeTruthy();
 });

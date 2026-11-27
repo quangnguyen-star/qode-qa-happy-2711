@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { AnnotateControl } from "@/components/Annotation";
 import { api, type DueTodo } from "@/lib/api";
 
 export const TIMELINE_KEY = ["todos", "timeline"] as const;
@@ -284,6 +285,12 @@ export default function TimelinePage() {
                           onKeyDown={(e) => onKeyDown(e, t, handle, base)}
                         />
                       ))}
+                    </div>
+                    <div
+                      className="absolute top-1 z-10 flex h-7 items-center"
+                      style={{ left: (span.end - range.start + 1) * dayWidth + 4 }}
+                    >
+                      <AnnotateControl todoId={t.id} todoTitle={t.title} view="timeline" />
                     </div>
                   </div>
                 );
