@@ -1,0 +1,936 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-90-todo-detail-side-panel",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-90-todo-detail-side-panel",
+    "email": "qa+qh2-90-todo-detail-side-panel@gomu.ai",
+    "tag": "QA RUN qh2-90-todo-detail-side-panel"
+  },
+  "scenarios": [
+    {
+      "name": "List: open the panel, edit Description, priority and stage, post, edit and delete a comment, Esc closes",
+      "tags": [
+        "happy-path",
+        "panel",
+        "thread"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwa"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} panel todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} panel todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo id",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} panel todo"
+          ],
+          "capture": {
+            "todo_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the side panel by clicking the todo title",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} panel todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the side panel is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the address carries ?todo=",
+          "expected": {
+            "kind": "url_contains",
+            "url": "?todo={{todo_id}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the linked address",
+          "url": "/?todo={{todo_id}}"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the same panel is open after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "write the Description",
+          "target": {
+            "by": "label",
+            "name": "Description for \"QA RUN {{run_id}} panel todo\" in details",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} description text"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "blur the Description by tabbing out",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the priority menu in the panel",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Priority of \"QA RUN {{run_id}} panel todo\" in details: None",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "set priority High in the panel",
+          "target": {
+            "by": "role",
+            "role": "menuitemradio",
+            "name": "Set priority of \"QA RUN {{run_id}} panel todo\" in details to High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the todo to In progress in the panel",
+          "target": {
+            "by": "label",
+            "name": "Stage in details",
+            "exact": true
+          },
+          "value": "In progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the thread shows the priority change",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Priority changed from none to high",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved todo",
+          "script": "detail_mcp_probe.sh",
+          "args": [
+            "read",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} panel todo"
+          ],
+          "capture": {
+            "description": "$.description",
+            "activity_kinds": "$.activity_kinds"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Description saved on blur",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "description",
+            "value": "QA RUN {{run_id}} description text"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the thread recorded created, priority and stage changes",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "activity_kinds",
+            "value": "created,priority_changed,stage_moved"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved priority",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} panel todo"
+          ],
+          "capture": {
+            "priority": "$.priority"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the priority saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "priority",
+            "value": "high"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "write a comment in the composer",
+          "target": {
+            "by": "label",
+            "name": "New comment",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} first comment"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "post the comment",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Post comment",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the comment appears in the thread",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} first comment"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the comment id",
+          "script": "detail_mcp_probe.sh",
+          "args": [
+            "read",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} panel todo"
+          ],
+          "capture": {
+            "cid": "$.first_comment_id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start editing the comment",
+          "target": {
+            "by": "testid",
+            "name": "thread-comment-edit-{{cid}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "change the comment",
+          "target": {
+            "by": "testid",
+            "name": "thread-comment-edit-input-{{cid}}"
+          },
+          "value": "QA RUN {{run_id}} second words"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the edited comment",
+          "target": {
+            "by": "testid",
+            "name": "thread-comment-save-{{cid}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edited comment shows",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} second words"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the comment is marked edited",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "thread-comment-edited-{{cid}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the comment",
+          "target": {
+            "by": "testid",
+            "name": "thread-comment-delete-{{cid}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the comment is gone from the thread",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "thread-comment-{{cid}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the thread after delete",
+          "script": "detail_mcp_probe.sh",
+          "args": [
+            "read",
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} panel todo"
+          ],
+          "capture": {
+            "comment_count": "$.comment_count"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the deleted comment is gone on the server",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "comment_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the panel with Esc",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Board and timeline: the panel opens from a card and a bar and the address carries ?todo=",
+      "tags": [
+        "happy-path",
+        "panel",
+        "views"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwb"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} view todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} view todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo id",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} view todo"
+          ],
+          "capture": {
+            "todo_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the panel from the list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": {
+            "by": "label",
+            "name": "Start date for \"QA RUN {{run_id}} view todo\" in details",
+            "exact": true
+          },
+          "value": "2026-12-01"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the expected end",
+          "target": {
+            "by": "label",
+            "name": "Expected end for \"QA RUN {{run_id}} view todo\" in details",
+            "exact": true
+          },
+          "value": "2026-12-15"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the panel",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the panel from the board card",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is open on the board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the address carries ?todo= on the board",
+          "expected": {
+            "kind": "url_contains",
+            "url": "?todo={{todo_id}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the panel",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is closed on the board",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the panel from the timeline bar",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} view todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is open on the timeline",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the address carries ?todo= on the timeline",
+          "expected": {
+            "kind": "url_contains",
+            "url": "?todo={{todo_id}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the panel",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is closed on the timeline",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MCP: add_comment, add_note and edits show in the panel as via Claude",
+      "tags": [
+        "happy-path",
+        "mcp"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-m@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwm"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} claude todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} claude todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "add a comment, a note and a priority change through the MCP tools",
+          "script": "detail_mcp_probe.sh",
+          "args": [
+            "write",
+            "qa+{{run_id}}-m@gomu.ai",
+            "Qa-{{run_id}}-pwm",
+            "QA RUN {{run_id}} claude todo"
+          ],
+          "capture": {
+            "description": "$.description",
+            "comment_count": "$.comment_count",
+            "comment_via_claude": "$.comment_via_claude",
+            "priority_via_claude": "$.priority_via_claude"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "get_todo returns the comment",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "comment_count",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the comment is marked via Claude",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "comment_via_claude",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the MCP priority edit is marked via Claude in activity",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "priority_via_claude",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add_note put the text in the description",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "description",
+            "value": "QA RUN {{run_id}} claude todo note via mcp"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the side panel",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} claude todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the MCP comment shows in the thread",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} claude todo comment via mcp"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the thread marks entries via Claude",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "via Claude",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the thread shows the MCP priority change",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Priority changed from none to urgent",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Description holds the appended note",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Description for \"QA RUN {{run_id}} claude todo\" in details",
+              "exact": true
+            },
+            "value": "QA RUN {{run_id}} claude todo note via mcp"
+          }
+        }
+      ]
+    }
+  ]
+}
