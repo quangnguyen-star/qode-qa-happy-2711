@@ -115,12 +115,28 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "a tag chip is shown on the todos",
+          "intent": "the urgent tag chip is shown on milk",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-tag"
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag urgent from \"QA RUN {{run_id}} milk\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the home tag chip is shown on bread",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+              "exact": true
             }
           }
         },
@@ -151,12 +167,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "tag chips persist after reload",
+          "intent": "the urgent tag chip persists on milk after reload",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-tag"
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag urgent from \"QA RUN {{run_id}} milk\"",
+              "exact": true
             }
           }
         },
@@ -449,8 +467,9 @@
           "op": "fill",
           "intent": "add a later tag to bread",
           "target": {
-            "by": "testid",
-            "name": "todo-tag-input"
+            "by": "label",
+            "name": "Add tag to \"QA RUN {{run_id}} bread\"",
+            "exact": true
           },
           "value": "later"
         },
@@ -463,13 +482,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "bread now shows a second tag chip",
+          "intent": "bread now shows the later tag chip",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-tag",
-              "nth": 1
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag later from \"QA RUN {{run_id}} bread\"",
+              "exact": true
             }
           }
         },
@@ -492,36 +512,39 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the added tag persisted",
+          "intent": "the later tag persisted on bread",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-tag",
-              "nth": 1
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag later from \"QA RUN {{run_id}} bread\"",
+              "exact": true
             }
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "remove the first tag from bread",
+          "intent": "remove the home tag from bread",
           "target": {
-            "by": "testid",
-            "name": "todo-tag-remove",
-            "nth": 0
+            "by": "role",
+            "role": "button",
+            "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+            "exact": true
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "bread now shows only one chip",
+          "intent": "bread no longer shows the home chip",
           "expected": {
             "kind": "hidden",
             "target": {
-              "by": "testid",
-              "name": "todo-tag",
-              "nth": 1
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+              "exact": true
             }
           }
         },
@@ -544,26 +567,28 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "bread keeps its remaining tag",
+          "intent": "bread keeps its later tag",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-tag",
-              "nth": 0
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag later from \"QA RUN {{run_id}} bread\"",
+              "exact": true
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the removed tag stayed removed",
+          "intent": "the removed home tag stayed removed",
           "expected": {
             "kind": "hidden",
             "target": {
-              "by": "testid",
-              "name": "todo-tag",
-              "nth": 1
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+              "exact": true
             }
           }
         }
