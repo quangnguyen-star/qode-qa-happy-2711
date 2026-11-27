@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
+import { PlanningFields } from "@/components/PlanningFields";
 import { api, type DueTodo, type TodoStatus } from "@/lib/api";
 
 export const BOARD_KEY = ["todos", "board"] as const;
@@ -167,6 +168,13 @@ function Column({
                   </option>
                 ))}
               </select>
+              <PlanningFields
+                todo={t}
+                onSave={async (patch) => {
+                  await api.setTodoDates(t.id, patch);
+                  await queryClient.invalidateQueries({ queryKey: ["todos"] });
+                }}
+              />
               <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
             </li>
           ))}

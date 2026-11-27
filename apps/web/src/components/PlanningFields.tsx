@@ -1,0 +1,154 @@
+import { useEffect, useState } from "react";
+import { Input } from "@/components/ui/input";
+import type { DueTodo, PlanningPatch } from "@/lib/api";
+
+export const EFFORT_ERROR = "Effort must be between 0 and 999 hours";
+export const END_BEFORE_START_ERROR = "Expected end must not be before start date";
+
+// Blank text means no effort; text that is not a valid effort gives undefined.
+export function parseEffort(text: string): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  if (!/^\d+(\.\d)?$/.test(trimmed)) return undefined;
+  const n = Number(trimmed);
+  return n >= 0 && n <= 999 ? n : undefined;
+}
+
+type Save = (patch: PlanningPatch) => Promise<unknown> | void;
+
+function useSave(onSave: Save) {
+  const [error, setError] = useState<string | null>(null);
+  async function run(patch: PlanningPatch) {
+    setError(null);
+    try {
+      await onSave(patch);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
+    }
+  }
+  return { error, setError, run };
+}
+
+function ErrorLine({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="w-full text-sm text-[var(--color-destructive)]">
+      {error}
+    </p>
+  );
+}
+
+function EffortInput({
+  todo,
+  setError,
+  run,
+  testId,
+}: {
+  todo: Pick<DueTodo, "title" | "effortHours">;
+  setError: (e: string | null) => void;
+  run: (patch: PlanningPatch) => Promise<void>;
+  testId: string;
+}) {
+  const current = todo.effortHours ?? null;
+  const [draft, setDraft] = useState(current === null ? "" : String(current));
+  useEffect(() => setDraft(current === null ? "" : String(current)), [current]);
+
+  function commit() {
+    const parsed = parseEffort(draft);
+    if (parsed === undefined) {
+      setError(EFFORT_ERROR);
+      return;
+    }
+    if (parsed === current) {
+      setError(null);
+      return;
+    }
+    void run({ effortHours: parsed });
+  }
+
+  return (
+    <input
+      type="number"
+      min={0}
+      max={999}
+      step={0.1}
+      data-testid={testId}
+      aria-label={`Effort hours for "${todo.title}"`}
+      className="h-8 w-20 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+}
+
+// Effort-only editor, for views that already have their own date controls.
+export function EffortField({
+  todo,
+  onSave,
+  testId = "todo-effort",
+}: {
+  todo: Pick<DueTodo, "title" | "effortHours">;
+  onSave: Save;
+  testId?: string;
+}) {
+  const { error, setError, run } = useSave(onSave);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <EffortInput todo={todo} setError={setError} run={run} testId={testId} />
+      <ErrorLine error={error} />
+    </span>
+  );
+}
+
+// Start, expected end (dueDate) and effort for one todo.
+export function PlanningFields({ todo, onSave }: { todo: DueTodo; onSave: Save }) {
+  const { error, setError, run } = useSave(onSave);
+
+  function setDate(key: "startDate" | "dueDate", value: string) {
+    const start = key === "startDate" ? value : todo.startDate;
+    const end = key === "dueDate" ? value : todo.dueDate;
+    if (start && end && end < start) {
+      setError(END_BEFORE_START_ERROR);
+      return;
+    }
+    void run({ [key]: value || null });
+  }
+
+  return (
+    <div
+      data-testid="planning-fields"
+      className="flex flex-wrap items-center gap-2"
+      draggable={false}
+      onDragStart={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <Input
+        type="date"
+        className="h-8 w-auto"
+        data-testid="planning-start"
+        aria-label={`Start date for "${todo.title}"`}
+        value={todo.startDate ?? ""}
+        onChange={(e) => setDate("startDate", e.target.value)}
+      />
+      <Input
+        type="date"
+        className="h-8 w-auto"
+        data-testid="planning-end"
+        aria-label={`Expected end for "${todo.title}"`}
+        value={todo.dueDate ?? ""}
+        onChange={(e) => setDate("dueDate", e.target.value)}
+      />
+      <EffortInput todo={todo} setError={setError} run={run} testId="planning-effort" />
+      <ErrorLine error={error} />
+    </div>
+  );
+}

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
+import { EffortField } from "@/components/PlanningFields";
 import { api, type DueTodo } from "@/lib/api";
 
 export const TIMELINE_KEY = ["todos", "timeline"] as const;
@@ -52,6 +53,7 @@ export function windowOf(todos: DueTodo[], today: number): Span {
     if (!s) continue;
     start = Math.min(start, s.start - PAD_DAYS);
     end = Math.max(end, s.end + PAD_DAYS);
+    if (t.done && t.endDate) end = Math.max(end, toDay(t.endDate) + PAD_DAYS);
   }
   return { start, end };
 }
@@ -64,7 +66,7 @@ export function moveHandle(span: Span, handle: Handle, delta: number): Span {
   return { ...span, end: Math.max(span.end + delta, span.start) };
 }
 
-type DatePatch = { startDate?: string; dueDate?: string };
+type DatePatch = { startDate?: string; dueDate?: string; effortHours?: number | null };
 
 function patchFor(handle: Handle, next: Span): DatePatch {
   return handle === "start" ? { startDate: fromDay(next.start) } : { dueDate: fromDay(next.end) };
@@ -256,6 +258,8 @@ export default function TimelinePage() {
                 const base = spanOf(t) as Span;
                 const span = drag?.id === t.id ? drag.next : base;
                 const overdue = !t.done && !!t.dueDate && t.dueDate < today;
+                const actualEnd = t.done && t.endDate ? toDay(t.endDate) : null;
+                const late = actualEnd !== null && !!t.dueDate && t.endDate! > t.dueDate;
                 return (
                   <div key={t.id} className="relative" style={{ height: ROW_HEIGHT }}>
                     <div
@@ -286,10 +290,27 @@ export default function TimelinePage() {
                         />
                       ))}
                     </div>
+                    {actualEnd !== null && (
+                      <div
+                        data-testid="timeline-actual-end"
+                        role="img"
+                        aria-label={late ? `Finished late: ${t.title}` : `Finished: ${t.title}`}
+                        title={`Finished ${t.endDate}`}
+                        className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-white ${
+                          late ? "bg-[var(--color-destructive)]" : "bg-[var(--color-foreground)]"
+                        }`}
+                        style={{ left: (actualEnd - range.start) * dayWidth + dayWidth / 2 - 10 }}
+                      />
+                    )}
                     <div
-                      className="absolute top-1 z-10 flex h-7 items-center"
-                      style={{ left: (span.end - range.start + 1) * dayWidth + 4 }}
+                      className="absolute top-1 z-10 flex h-7 items-center gap-2"
+                      style={{ left: (Math.max(span.end, actualEnd ?? span.end) - range.start + 1) * dayWidth + 4 }}
                     >
+                      <EffortField
+                        todo={t}
+                        testId="timeline-effort"
+                        onSave={(patch) => save.mutate({ id: t.id, patch })}
+                      />
                       <AnnotateControl todoId={t.id} todoTitle={t.title} view="timeline" />
                     </div>
                   </div>
@@ -322,6 +343,11 @@ export default function TimelinePage() {
                       type="date"
                       aria-label={`Due date for "${t.title}"`}
                       onChange={(e) => setDate(t, "dueDate", e.target.value)}
+                    />
+                    <EffortField
+                      todo={t}
+                      testId="timeline-effort"
+                      onSave={(patch) => save.mutate({ id: t.id, patch })}
                     />
                   </li>
                 ))}

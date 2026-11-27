@@ -9,23 +9,9 @@ import { TagEditor, normalizeTag } from "@/components/TagEditor";
 import { FilterBar } from "@/components/FilterBar";
 import { Note } from "@/components/Note";
 import { AnnotateControl } from "@/components/Annotation";
+import { EFFORT_ERROR, EffortField, parseEffort } from "@/components/PlanningFields";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
-
-// Frozen client contract owned by the Timeline ticket (QH2-50); typed locally until api.ts carries it.
-type StartDateTodo = Todo & { startDate?: string | null };
-type DatesApi = {
-  setTodoDates: (id: string, dates: { startDate?: string | null; dueDate?: string | null }) => Promise<Todo>;
-  addTodo: (
-    title: string,
-    dueDate?: string,
-    note?: string,
-    tags?: string[],
-    status?: undefined,
-    startDate?: string,
-  ) => Promise<Todo>;
-};
-const datesApi = api as unknown as DatesApi;
 
 const TODOS_KEY = ["todos"] as const;
 const NOTE_MAX = 2000;
@@ -114,6 +100,7 @@ export default function HomePage() {
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [startDate, setStartDate] = useState("");
+  const [effort, setEffort] = useState("");
   const [note, setNote] = useState("");
   const [newTags, setNewTags] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -151,12 +138,19 @@ export default function HomePage() {
     ]);
 
   const add = useMutation({
-    mutationFn: (v: { title: string; dueDate?: string; startDate?: string; note?: string; tags?: string[] }) =>
-      datesApi.addTodo(v.title, v.dueDate, v.note, v.tags, undefined, v.startDate),
+    mutationFn: (v: {
+      title: string;
+      dueDate?: string;
+      startDate?: string;
+      effortHours?: number;
+      note?: string;
+      tags?: string[];
+    }) => api.addTodo(v.title, v.dueDate, v.note, v.tags, undefined, v.startDate, v.effortHours),
     onSuccess: () => {
       setTitle("");
       setDueDate("");
       setStartDate("");
+      setEffort("");
       setNote("");
       setNewTags("");
       return refresh();
@@ -173,9 +167,14 @@ export default function HomePage() {
     onSuccess: refresh,
     onError,
   });
+  const setEffortHours = useMutation({
+    mutationFn: (v: { id: string; effortHours: number | null }) =>
+      api.setTodoDates(v.id, { effortHours: v.effortHours }),
+    onSuccess: refresh,
+  });
   const setStart = useMutation({
     mutationFn: (v: { id: string; startDate: string | null }) =>
-      datesApi.setTodoDates(v.id, { startDate: v.startDate }),
+      api.setTodoDates(v.id, { startDate: v.startDate }),
     onSuccess: refresh,
     onError,
   });
@@ -203,6 +202,11 @@ export default function HomePage() {
       setError("Start date must not be after due date");
       return;
     }
+    const effortHours = parseEffort(effort);
+    if (effortHours === undefined) {
+      setError(EFFORT_ERROR);
+      return;
+    }
     const trimmed = title.trim();
     if (!trimmed) {
       setError("Title is required");
@@ -213,6 +217,7 @@ export default function HomePage() {
       title: trimmed,
       dueDate: dueDate || undefined,
       startDate: startDate || undefined,
+      effortHours: effortHours ?? undefined,
       note: note.trim() ? note : undefined,
       tags,
     });
@@ -252,7 +257,7 @@ export default function HomePage() {
           </nav>
         </div>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
-        <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
+        <form onSubmit={onSubmit} noValidate className="flex flex-wrap gap-2">
           <Input
             data-testid="todo-input"
             aria-label="New todo"
@@ -275,6 +280,18 @@ export default function HomePage() {
             aria-label="New todo due date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
+          />
+          <Input
+            type="number"
+            min={0}
+            max={999}
+            step={0.1}
+            className="w-28"
+            data-testid="new-todo-effort"
+            aria-label="New todo effort hours"
+            placeholder="Effort (h)"
+            value={effort}
+            onChange={(e) => setEffort(e.target.value)}
           />
           <textarea
             data-testid="new-todo-note"
@@ -326,7 +343,7 @@ export default function HomePage() {
         ) : (
           <ul className="space-y-2">
             {items.map((item) => {
-              const t: StartDateTodo = item;
+              const t = item;
               const overdue = !t.done && !!t.dueDate && t.dueDate < today;
               return (
               <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3">
@@ -366,7 +383,7 @@ export default function HomePage() {
                 <input
                   type="date"
                   data-testid="todo-due-date"
-                  aria-label={`Due date for "${t.title}"`}
+                  aria-label={`Expected end for "${t.title}"`}
                   className={overdue ? "text-[var(--color-destructive)]" : ""}
                   value={t.dueDate ?? ""}
                   onChange={(e) => setDue.mutate({ id: t.id, dueDate: e.target.value || null })}
@@ -382,6 +399,10 @@ export default function HomePage() {
                 >
                   Clear
                 </Button>
+                <EffortField
+                  todo={t}
+                  onSave={(patch) => setEffortHours.mutateAsync({ id: t.id, effortHours: patch.effortHours ?? null })}
+                />
                 <select
                   data-testid="todo-move"
                   aria-label={`Move to list for "${t.title}"`}

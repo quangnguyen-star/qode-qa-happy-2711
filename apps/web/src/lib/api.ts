@@ -75,12 +75,20 @@ function unwrapUser(body: User | { user: User }): User {
 export type DueTodo = Todo & {
   dueDate: string | null;
   startDate: string | null;
+  effortHours?: number | null;
+  endDate?: string | null;
   listId?: string | null;
   note?: string | null;
   attachments?: Attachment[];
   tags?: string[];
   status: TodoStatus;
   position: number;
+};
+
+export type PlanningPatch = {
+  startDate?: string | null;
+  dueDate?: string | null;
+  effortHours?: number | null;
 };
 
 export type TodoStatus = "todo" | "in_progress" | "done";
@@ -160,13 +168,17 @@ export const api = {
     request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
-  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], status?: TodoStatus, startDate?: string) =>
+  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], status?: TodoStatus,
+    startDate?: string,
+    effortHours?: number,
+  ) =>
     request<DueTodo>(
       "/api/todos",
       json("POST", {
         title,
         ...(status ? { status } : {}),
         ...(startDate ? { startDate } : {}),
+        ...(effortHours !== undefined ? { effortHours } : {}),
         ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
       }),
@@ -179,7 +191,7 @@ export const api = {
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { done })),
   setTodoDueDate: (id: string, dueDate: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { dueDate })),
-  setTodoDates: (id: string, dates: { startDate?: string | null; dueDate?: string | null }) =>
+  setTodoDates: (id: string, dates: PlanningPatch) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", dates)),
   uploadAttachment: (todoId: string, file: File) =>
     uploadRequest(`/api/todos/${encodeURIComponent(todoId)}/attachments`, file),

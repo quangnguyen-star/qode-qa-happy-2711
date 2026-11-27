@@ -176,3 +176,28 @@ test("search is debounced into the request", async () => {
   await userEvent.type(await screen.findByTestId("todo-search"), "milk");
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/todos?q=milk", expect.anything()));
 });
+
+test("rows are labelled Expected end and carry an effort input that PATCHes effortHours", async () => {
+  const fetchMock = setup([todo({ effortHours: 2 })]);
+  expect(await screen.findByLabelText('Expected end for "Pay rent"')).toBeTruthy();
+  const effort = screen.getByLabelText('Effort hours for "Pay rent"') as HTMLInputElement;
+  expect(effort.value).toBe("2");
+  await userEvent.clear(effort);
+  await userEvent.type(effort, "3.5");
+  await userEvent.tab();
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/todos/t1",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ effortHours: 3.5 }) }),
+    ),
+  );
+});
+
+test("the add form validates effort client-side", async () => {
+  const fetchMock = setup([]);
+  await userEvent.type(await screen.findByLabelText("New todo"), "X");
+  await userEvent.type(screen.getByLabelText("New todo effort hours"), "1000");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});

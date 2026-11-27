@@ -107,3 +107,26 @@ test("scheduling an undated todo sends its date", async () => {
   fireEvent.change(input, { target: { value: "2026-12-05" } });
   await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-05" }));
 });
+
+test("a done todo shows its actual end, styled late only when after the expected end", async () => {
+  setup([
+    todo({ id: "a", title: "Late one", startDate: "2026-11-20", dueDate: "2026-11-25", done: true, endDate: "2026-11-28" }),
+    todo({ id: "b", title: "On time", startDate: "2026-11-20", dueDate: "2026-11-25", done: true, endDate: "2026-11-24" }),
+    todo({ id: "c", title: "Open", startDate: "2026-11-20", dueDate: "2026-11-25", endDate: null }),
+  ]);
+  expect(await screen.findAllByTestId("timeline-actual-end")).toHaveLength(2);
+  expect(screen.getByLabelText("Finished late: Late one")).toBeTruthy();
+  expect(screen.queryByLabelText("Finished late: On time")).toBeNull();
+});
+
+test("editing effort patches effortHours and rejects out-of-range values", async () => {
+  mocks.setTodoDates.mockResolvedValue(todo({}));
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  const effort = await screen.findByLabelText('Effort hours for "Plan"');
+  fireEvent.change(effort, { target: { value: "6" } });
+  fireEvent.blur(effort);
+  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { effortHours: 6 }));
+  fireEvent.change(effort, { target: { value: "-2" } });
+  fireEvent.blur(effort);
+  expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
+});

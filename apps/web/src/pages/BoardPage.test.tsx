@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo } from "@/lib/api";
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   listTodos: vi.fn(),
   moveBoard: vi.fn(),
   addTodo: vi.fn(),
+  setTodoDates: vi.fn(),
   listAnnotations: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
@@ -85,4 +86,18 @@ test("add input requires a title, then creates in that column", async () => {
   await waitFor(() =>
     expect(mocks.addTodo).toHaveBeenCalledWith("New", undefined, undefined, undefined, "in_progress"),
   );
+});
+
+test("card planning fields patch the todo and a validation error leaves the card in place", async () => {
+  mocks.setTodoDates.mockResolvedValue(todo("a", "todo", 0));
+  renderBoard();
+  const effort = await screen.findByLabelText('Effort hours for "T-a"');
+  fireEvent.change(effort, { target: { value: "4" } });
+  fireEvent.blur(effort);
+  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { effortHours: 4 }));
+  fireEvent.change(effort, { target: { value: "1000" } });
+  fireEvent.blur(effort);
+  expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
+  expect(mocks.moveBoard).not.toHaveBeenCalled();
+  expect(screen.getByTestId("board-column-todo").textContent).toContain("T-a");
 });
