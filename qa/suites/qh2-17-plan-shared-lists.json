@@ -232,6 +232,18 @@
           }
         },
         {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the share has been saved before we reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "share-remove"
+            }
+          }
+        },
+        {
           "kind": "action",
           "op": "navigate",
           "intent": "reload after sharing",
