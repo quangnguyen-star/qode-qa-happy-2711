@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -172,6 +173,17 @@ export default function SettingsPage() {
               No API keys yet. Create one above to connect an MCP client.
             </p>
           )}
+        </section>
+        <section aria-labelledby="workflow-heading" className="space-y-2">
+          <h2 id="workflow-heading" className="text-lg font-semibold">
+            Workflow
+          </h2>
+          <p className="text-sm text-[var(--color-muted-foreground)]">
+            Define your own stages and which stage a todo can move to next.
+          </p>
+          <Link href="/workflow" data-testid="workflow-link" className="text-sm underline">
+            Edit workflow stages
+          </Link>
         </section>
       </CardContent>
     </Card>

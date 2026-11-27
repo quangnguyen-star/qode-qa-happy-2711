@@ -5,78 +5,74 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
 import { PlanningFields } from "@/components/PlanningFields";
-import { api, type DueTodo, type TodoStatus } from "@/lib/api";
+import { api, type DueTodo, type Stage } from "@/lib/api";
+import { isDoneTodo, stageIdOf } from "@/lib/stage";
 
 export const BOARD_KEY = ["todos", "board"] as const;
+export const STAGES_KEY = ["stages"] as const;
 
-export const COLUMNS: { status: TodoStatus; title: string }[] = [
-  { status: "todo", title: "To do" },
-  { status: "in_progress", title: "In progress" },
-  { status: "done", title: "Done" },
-];
-
-// `done` is the source of truth for the Done column.
-export function columnOf(t: DueTodo): TodoStatus {
-  if (t.done) return "done";
-  return t.status && t.status !== "done" ? t.status : "todo";
-}
-
-export function columnCards(todos: DueTodo[], status: TodoStatus): DueTodo[] {
+export function columnCards(todos: DueTodo[], stageId: string): DueTodo[] {
   return todos
-    .filter((t) => columnOf(t) === status)
+    .filter((t) => stageIdOf(t) === stageId)
     .sort(
       (a, b) =>
         (a.position ?? 0) - (b.position ?? 0) || b.createdAt.localeCompare(a.createdAt),
     );
 }
 
-export type MovePlan = { status: TodoStatus; orderedIds: string[]; next: DueTodo[] };
+export type MovePlan = { stageId: string; orderedIds: string[]; next: DueTodo[] };
 
-// Drop `id` into column `status`, before `beforeId` (or at the bottom when null).
+// Drop `id` into stage `target`, before `beforeId` (or at the bottom when null).
 export function planMove(
   todos: DueTodo[],
   id: string,
-  status: TodoStatus,
+  target: Stage,
   beforeId: string | null,
 ): MovePlan | null {
   const card = todos.find((t) => t.id === id);
   if (!card) return null;
-  const rest = columnCards(todos, status).filter((t) => t.id !== id);
+  const rest = columnCards(todos, target.id).filter((t) => t.id !== id);
   const at = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1;
   const index = at < 0 ? rest.length : at;
-  const moved: DueTodo = { ...card, status, done: status === "done" };
+  const moved: DueTodo = {
+    ...card,
+    stageId: target.id,
+    stage: { id: target.id, name: target.name, color: target.color, category: target.category },
+    done: target.category === "done",
+  };
   const column = [...rest.slice(0, index), moved, ...rest.slice(index)].map((t, i) => ({
     ...t,
     position: i,
   }));
   const ids = new Set(column.map((t) => t.id));
   return {
-    status,
+    stageId: target.id,
     orderedIds: column.map((t) => t.id),
     next: [...todos.filter((t) => !ids.has(t.id)), ...column],
   };
 }
 
 function Column({
-  status,
-  title,
+  stage,
+  stages,
   cards,
   dragId,
   onDragId,
   onDrop,
 }: {
-  status: TodoStatus;
-  title: string;
+  stage: Stage;
+  stages: Stage[];
   cards: DueTodo[];
   dragId: string | null;
   onDragId: (id: string | null) => void;
-  onDrop: (id: string, status: TodoStatus, beforeId: string | null) => void;
+  onDrop: (id: string, stageId: string, beforeId: string | null) => void;
 }) {
+  const title = stage.name;
   const queryClient = useQueryClient();
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const add = useMutation({
-    mutationFn: (t: string) => api.addTodo(t, undefined, undefined, undefined, status),
+    mutationFn: (t: string) => api.addTodo(t, undefined, undefined, undefined, stage.id),
     onSuccess: () => {
       setNewTitle("");
       return queryClient.invalidateQueries({ queryKey: ["todos"] });
@@ -101,15 +97,16 @@ function Column({
 
   return (
     <section
-      data-testid={`board-column-${status}`}
+      data-testid={`board-column-${stage.id}`}
       aria-label={title}
-      className="space-y-3 rounded-md border border-[var(--color-input)] p-3"
+      className="space-y-3 rounded-md border border-[var(--color-input)] border-t-4 p-3"
+      style={{ borderTopColor: stage.color }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
         const id = dropId(e);
         onDragId(null);
-        if (id) onDrop(id, status, null);
+        if (id) onDrop(id, stage.id, null);
       }}
     >
       <h2 className="font-medium">{title}</h2>
@@ -150,21 +147,21 @@ function Column({
                 e.stopPropagation();
                 const id = dropId(e);
                 onDragId(null);
-                if (id) onDrop(id, status, t.id);
+                if (id) onDrop(id, stage.id, t.id);
               }}
             >
-              <span className={t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}>
+              <span className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}>
                 {t.title}
               </span>
               <select
                 aria-label={`Move "${t.title}" to`}
                 className="block h-8 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
-                value={status}
-                onChange={(e) => onDrop(t.id, e.target.value as TodoStatus, null)}
+                value={stage.id}
+                onChange={(e) => onDrop(t.id, e.target.value, null)}
               >
-                {COLUMNS.map((c) => (
-                  <option key={c.status} value={c.status}>
-                    {c.title}
+                {stages.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
                   </option>
                 ))}
               </select>
@@ -189,10 +186,12 @@ export default function BoardPage() {
   const [error, setError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const todos = useQuery({ queryKey: BOARD_KEY, queryFn: () => api.listTodos() });
+  const stagesQuery = useQuery({ queryKey: STAGES_KEY, queryFn: () => api.listStages() });
+  const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const items = todos.data ?? [];
 
   const move = useMutation({
-    mutationFn: (p: MovePlan) => api.moveBoard(p.status, p.orderedIds),
+    mutationFn: (p: MovePlan) => api.moveBoard(p.stageId, p.orderedIds),
     onMutate: async (p) => {
       setError(null);
       await queryClient.cancelQueries({ queryKey: BOARD_KEY });
@@ -207,9 +206,11 @@ export default function BoardPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
   });
 
-  function onDrop(id: string, status: TodoStatus, beforeId: string | null) {
+  function onDrop(id: string, stageId: string, beforeId: string | null) {
     if (id === beforeId) return;
-    const plan = planMove(queryClient.getQueryData<DueTodo[]>(BOARD_KEY) ?? items, id, status, beforeId);
+    const target = stages.find((s) => s.id === stageId);
+    if (!target) return;
+    const plan = planMove(queryClient.getQueryData<DueTodo[]>(BOARD_KEY) ?? items, id, target, beforeId);
     if (plan) move.mutate(plan);
   }
 
@@ -232,21 +233,26 @@ export default function BoardPage() {
           {error}
         </p>
       )}
+      {stagesQuery.isError && (
+        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+          {stagesQuery.error.message}
+        </p>
+      )}
       {todos.isError && (
         <p role="alert" className="text-sm text-[var(--color-destructive)]">
           {todos.error.message}
         </p>
       )}
-      {todos.isLoading ? (
+      {todos.isLoading || stagesQuery.isLoading ? (
         <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
-          {COLUMNS.map((c) => (
+          {stages.map((c) => (
             <Column
-              key={c.status}
-              status={c.status}
-              title={c.title}
-              cards={columnCards(items, c.status)}
+              key={c.id}
+              stage={c}
+              stages={stages}
+              cards={columnCards(items, c.id)}
               dragId={dragId}
               onDragId={setDragId}
               onDrop={onDrop}

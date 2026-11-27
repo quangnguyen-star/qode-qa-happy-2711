@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public todoCount?: number,
   ) {
     super(message);
   }
@@ -29,7 +30,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error
         : `Request failed (${res.status})`;
-    throw new ApiError(res.status, message);
+    const todoCount =
+      body && typeof body === "object" && "todoCount" in body && typeof body.todoCount === "number"
+        ? body.todoCount
+        : undefined;
+    throw new ApiError(res.status, message, todoCount);
   }
   return body as T;
 }
@@ -82,9 +87,34 @@ export type DueTodo = Todo & {
   notes?: TodoNote[];
   attachments?: Attachment[];
   tags?: string[];
-  status: TodoStatus;
   position: number;
+  stageId?: string;
+  stage?: TodoStage;
 };
+
+export type StageCategory = "backlog" | "not_started" | "in_progress" | "done" | "cancelled";
+export type Stage = {
+  id: string;
+  name: string;
+  color: string;
+  position: number;
+  category: StageCategory;
+  allowedNext: string[] | null;
+};
+export type TodoStage = { id: string; name: string; color: string; category: StageCategory };
+export type StageInput = {
+  name: string;
+  color: string;
+  category: StageCategory;
+  allowedNext?: string[] | null;
+};
+export type StagePatch = { name?: string; color?: string; allowedNext?: string[] | null };
+export type MoveTodos = { stageId: string; orderedIds: string[] };
+export type StageCounts = {
+  byCategory: { backlog: number; notStarted: number; inProgress: number; done: number; cancelled: number };
+  total: number;
+};
+export type StageStat = TodoStage & { stageId: string; count: number };
 
 export type NoteSource = "user" | "claude";
 export type TodoNote = { id: string; body: string; source: NoteSource; createdAt: string };
@@ -104,8 +134,6 @@ export type PlanningPatch = {
   dueDate?: string | null;
   effortHours?: number | null;
 };
-
-export type TodoStatus = "todo" | "in_progress" | "done";
 
 export type TodoFilters = { listId?: string; tags?: string[]; q?: string };
 
@@ -135,12 +163,13 @@ export type Annotation = {
 };
 
 export type TodoStats = {
-  counts: { todo: number; inProgress: number; done: number; total: number };
+  counts: StageCounts;
   completionPercent: number;
   overdue: number;
   completedPerDay: { date: string; count: number }[];
   effort: { planned: number; done: number };
   lateCount: number;
+  byStage?: StageStat[];
 };
 
 export type ProfileUser = User & { displayName?: string | null };
@@ -183,7 +212,7 @@ export const api = {
     request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
-  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], status?: TodoStatus,
+  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], stageId?: string,
     startDate?: string,
     effortHours?: number,
   ) =>
@@ -191,17 +220,19 @@ export const api = {
       "/api/todos",
       json("POST", {
         title,
-        ...(status ? { status } : {}),
+        ...(stageId ? { stageId } : {}),
         ...(startDate ? { startDate } : {}),
         ...(effortHours !== undefined ? { effortHours } : {}),
         ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
       }),
     ),
-  moveBoard: (status: TodoStatus, orderedIds: string[]) =>
-    request<DueTodo[]>("/api/todos/board", json("PUT", { status, orderedIds })),
+  moveBoard: (stageId: string, orderedIds: string[]) =>
+    request<DueTodo[]>("/api/todos/board", json("PUT", { stageId, orderedIds })),
   setTodoNote: (id: string, note: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { note })),
+  setTodoStage: (id: string, stageId: string) =>
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", { stageId })),
   setTodoDone: (id: string, done: boolean) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { done })),
   setTodoDueDate: (id: string, dueDate: string | null) =>
@@ -224,5 +255,16 @@ export const api = {
   listApiKeys: () => request<ApiKey[]>("/api/keys"),
   createApiKey: (name: string) => request<CreatedApiKey>("/api/keys", json("POST", { name })),
   deleteApiKey: (id: string) => request<void>(`/api/keys/${encodeURIComponent(id)}`, json("DELETE")),
+  listStages: () => request<Stage[]>("/api/stages"),
+  createStage: (input: StageInput) => request<Stage>("/api/stages", json("POST", input)),
+  updateStage: (id: string, patch: StagePatch) =>
+    request<Stage>(`/api/stages/${encodeURIComponent(id)}`, json("PATCH", patch)),
+  reorderStages: (orderedIds: string[]) =>
+    request<Stage[]>("/api/stages/order", json("PUT", { orderedIds })),
+  deleteStage: (id: string, moveTo?: string) =>
+    request<void>(
+      `/api/stages/${encodeURIComponent(id)}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ""}`,
+      json("DELETE"),
+    ),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

@@ -16,9 +16,15 @@ const todo = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+const STAGES = [
+  { id: "s-new", name: "Queued", color: "#999999", position: 0, category: "not_started", allowedNext: null },
+  { id: "s-fin", name: "Shipped", color: "#00aa00", position: 1, category: "done", allowedNext: null },
+];
+
 function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
   const fetchMock = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/lists") return new Response(JSON.stringify(lists), { status: 200 });
+    if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
     if (path === "/api/tags") return new Response(JSON.stringify(tags), { status: 200 });
     const body = init?.method === "PATCH" ? todos[0] : init?.method === "POST" ? todo({}) : todos;
     return new Response(JSON.stringify(body), { status: 200 });
@@ -200,4 +206,34 @@ test("the add form validates effort client-side", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+test("the checkbox is ticked only for Done-category stages and ticking moves to the first Done stage", async () => {
+  const stage = (id: string, name: string, category: string) => ({ id, name, color: "#000000", category });
+  const fetchMock = setup([
+    todo({ id: "a", title: "Open", stageId: "s-new", stage: stage("s-new", "Queued", "not_started") }),
+    todo({ id: "b", title: "Closed", stageId: "s-fin", stage: stage("s-fin", "Shipped", "done"), done: true }),
+    todo({ id: "c", title: "Dropped", stageId: "s-x", stage: stage("s-x", "Done", "cancelled") }),
+  ]);
+  const open = (await screen.findByLabelText('Mark "Open" as done')) as HTMLInputElement;
+  expect(open.checked).toBe(false);
+  expect((screen.getByLabelText('Mark "Closed" as done') as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText('Mark "Dropped" as done') as HTMLInputElement).checked).toBe(false);
+  await userEvent.click(open);
+  await waitFor(() => {
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(patch?.[1].body as string)).toEqual({ stageId: "s-fin" });
+  });
+});
+
+test("a refused tick shows the server message", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Open" })]);
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) =>
+    init?.method === "PATCH"
+      ? new Response(JSON.stringify({ error: 'Moving from "Queued" to "Shipped" is not allowed. Allowed moves from "Queued": none.' }), { status: 409 })
+      : base(path, init),
+  );
+  await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
+  expect((await screen.findByRole("alert")).textContent).toContain("is not allowed");
 });

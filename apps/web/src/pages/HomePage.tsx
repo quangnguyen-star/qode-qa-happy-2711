@@ -12,6 +12,7 @@ import { AnnotateControl } from "@/components/Annotation";
 import { EFFORT_ERROR, EffortField, parseEffort } from "@/components/PlanningFields";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
+import { isDoneTodo } from "@/lib/stage";
 
 const TODOS_KEY = ["todos"] as const;
 const NOTE_MAX = 2000;
@@ -142,6 +143,8 @@ export default function HomePage() {
     setSelectedTags((cur) => (cur.every((t) => known.includes(t)) ? cur : cur.filter((t) => known.includes(t))));
   }, [tagsQuery.data]);
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
+  const stagesQuery = useQuery({ queryKey: ["stages"], queryFn: () => api.listStages() });
+  const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
 
   const onError = (err: Error) => setError(err.message);
   const refresh = () =>
@@ -171,7 +174,12 @@ export default function HomePage() {
     onError,
   });
   const toggle = useMutation({
-    mutationFn: (t: Todo) => api.setTodoDone(t.id, !t.done),
+    mutationFn: (t: Todo) => {
+      const target = isDoneTodo(t)
+        ? stages.find((s) => s.category === "not_started")
+        : stages.find((s) => s.category === "done");
+      return target ? api.setTodoStage(t.id, target.id) : api.setTodoDone(t.id, !isDoneTodo(t));
+    },
     onSuccess: refresh,
     onError,
   });
@@ -357,17 +365,17 @@ export default function HomePage() {
           <ul className="space-y-2">
             {items.map((item) => {
               const t = item;
-              const overdue = !t.done && !!t.dueDate && t.dueDate < today;
+              const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
               return (
               <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3">
                 <input
                   type="checkbox"
                   data-testid="todo-done"
                   aria-label={`Mark "${t.title}" as done`}
-                  checked={t.done}
+                  checked={isDoneTodo(t)}
                   onChange={() => toggle.mutate(t)}
                 />
-                <span className={`flex-1 ${t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
+                <span className={`flex-1 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
                   {t.title}
                 </span>
                 {overdue && (

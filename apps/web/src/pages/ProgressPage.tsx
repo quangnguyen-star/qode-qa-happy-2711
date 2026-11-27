@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnnotateControl } from "@/components/Annotation";
 import { api, type DueTodo } from "@/lib/api";
+import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
 
 export const STATS_KEY = ["todos", "stats"] as const;
 export const PROGRESS_TODOS_KEY = ["todos", "progress"] as const;
@@ -11,7 +12,7 @@ const RECENT_COUNT = 5;
 // Todos carry no completion timestamp, so the newest done todos stand in for the latest completed.
 export function recentlyCompleted(todos: DueTodo[]): DueTodo[] {
   return todos
-    .filter((t) => t.done)
+    .filter((t) => isDoneTodo(t) && !isCancelledTodo(t))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, RECENT_COUNT);
 }
@@ -52,11 +53,11 @@ export default function ProgressPage() {
     );
   }
 
-  const { counts, completionPercent, overdue, completedPerDay, effort, lateCount } = stats.data;
+  const { counts, completionPercent, overdue, completedPerDay, effort, lateCount, byStage } = stats.data;
   const values = [
-    counts.todo,
-    counts.inProgress,
-    counts.done,
+    counts.byCategory.backlog + counts.byCategory.notStarted,
+    counts.byCategory.inProgress,
+    counts.byCategory.done,
     overdue,
     formatHours(effort?.planned ?? 0),
     formatHours(effort?.done ?? 0),
@@ -80,6 +81,22 @@ export default function ProgressPage() {
                 <div className="text-2xl font-semibold">{values[i]}</div>
               </div>
             ))}
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-sm font-medium">Todos per stage</h2>
+            <ul aria-label="Todos per stage" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(byStage ?? []).map((st) => (
+                <li
+                  key={st.stageId}
+                  data-testid={`progress-stage-${st.stageId}`}
+                  className="rounded-md border border-t-4 p-3"
+                  style={{ borderTopColor: st.color }}
+                >
+                  <div className="text-xs text-[var(--color-muted-foreground)]">{st.name}</div>
+                  <div className="text-2xl font-semibold">{st.count}</div>
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="space-y-2">
             <div className="flex items-baseline justify-between text-sm">

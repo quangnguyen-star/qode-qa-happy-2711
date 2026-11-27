@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
 import { EffortField } from "@/components/PlanningFields";
 import { api, type DueTodo } from "@/lib/api";
+import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
 
 export const TIMELINE_KEY = ["todos", "timeline"] as const;
 
@@ -53,7 +54,7 @@ export function windowOf(todos: DueTodo[], today: number): Span {
     if (!s) continue;
     start = Math.min(start, s.start - PAD_DAYS);
     end = Math.max(end, s.end + PAD_DAYS);
-    if (t.done && t.endDate) end = Math.max(end, toDay(t.endDate) + PAD_DAYS);
+    if (isDoneTodo(t) && t.endDate) end = Math.max(end, toDay(t.endDate) + PAD_DAYS);
   }
   return { start, end };
 }
@@ -150,7 +151,7 @@ export default function TimelinePage() {
 
   const today = localToday();
   const todayDay = toDay(today);
-  const all = todos.data ?? [];
+  const all = (todos.data ?? []).filter((t) => !isCancelledTodo(t));
   const scheduled = all.filter((t) => !isUnscheduled(t));
   const unscheduled = all.filter(isUnscheduled);
   const range = windowOf(all, todayDay);
@@ -257,14 +258,14 @@ export default function TimelinePage() {
               {scheduled.map((t) => {
                 const base = spanOf(t) as Span;
                 const span = drag?.id === t.id ? drag.next : base;
-                const overdue = !t.done && !!t.dueDate && t.dueDate < today;
-                const actualEnd = t.done && t.endDate ? toDay(t.endDate) : null;
+                const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
+                const actualEnd = isDoneTodo(t) && t.endDate ? toDay(t.endDate) : null;
                 const late = actualEnd !== null && !!t.dueDate && t.endDate! > t.dueDate;
                 return (
                   <div key={t.id} className="relative" style={{ height: ROW_HEIGHT }}>
                     <div
                       data-testid="timeline-bar"
-                      className={`absolute top-1 flex h-7 items-center rounded-md px-3 text-sm ${barClass(overdue, t.done)}`}
+                      className={`absolute top-1 flex h-7 items-center rounded-md px-3 text-sm ${barClass(overdue, isDoneTodo(t))}`}
                       style={{
                         left: (span.start - range.start) * dayWidth,
                         width: (span.end - span.start + 1) * dayWidth,
