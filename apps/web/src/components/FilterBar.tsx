@@ -19,7 +19,7 @@ const CATEGORIES: { value: StageCategory; label: string }[] = [
 ];
 
 const chipClass = (on: boolean) =>
-  `rounded-full border border-[var(--color-input)] px-2 py-0.5 text-xs ${on ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]" : ""}`;
+  `inline-flex min-h-8 items-center rounded-full border border-[var(--color-input)] px-3 text-xs pointer-coarse:min-h-11 ${on ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]" : ""}`;
 
 export function FilterBar({
   tags,
@@ -49,20 +49,20 @@ export function FilterBar({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="todo-search" className="text-sm">
+        <label htmlFor="todo-search" className="text-sm font-medium">
           Search todos
         </label>
         <Input
           id="todo-search"
           type="search"
           data-testid="todo-search"
-          className="w-48"
+          className="w-48 max-w-full pointer-coarse:min-h-11"
           placeholder="Search by title"
           value={search}
           onChange={(e) => onSearch(e.target.value)}
         />
         {active && (
-          <Button type="button" variant="ghost" size="sm" data-testid="filters-clear" onClick={onClear}>
+          <Button type="button" variant="secondary" size="sm" data-testid="filters-clear" onClick={onClear}>
             Clear filters
           </Button>
         )}
@@ -115,7 +115,7 @@ export function FilterBar({
                 type="button"
                 data-testid="tag-filter"
                 aria-pressed={on}
-                className={`rounded-full border border-[var(--color-input)] px-2 py-0.5 text-xs ${on ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]" : ""}`}
+                className={chipClass(on)}
                 onClick={() => onToggle(tag)}
               >
                 {tag}

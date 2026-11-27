@@ -56,6 +56,7 @@ export function TagEditor({
             {tag}
             <button
               type="button"
+              className="inline-flex size-5 items-center justify-center rounded-full pointer-coarse:size-11"
               data-testid="todo-tag-remove"
               aria-label={`Remove tag ${tag} from "${title}"${sfx}`}
               onClick={() => onChange(tags.filter((t) => t !== tag))}
@@ -66,7 +67,7 @@ export function TagEditor({
         ))}
         <Input
           data-testid="todo-tag-input"
-          className="h-7 w-32 text-xs"
+          className="h-7 w-32 max-w-full text-xs pointer-coarse:min-h-11"
           aria-label={`Add tag to "${title}"${sfx}`}
           placeholder="Add tag"
           value={draft}

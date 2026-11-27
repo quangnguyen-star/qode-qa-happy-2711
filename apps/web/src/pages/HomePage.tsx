@@ -4,6 +4,12 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { Attachments } from "@/components/Attachments";
 import { TagEditor, normalizeTag } from "@/components/TagEditor";
 import { FilterBar } from "@/components/FilterBar";
@@ -40,6 +46,10 @@ export default function HomePage() {
   const [note, setNote] = useState("");
   const [newTags, setNewTags] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
 
   const [selectedList, setSelectedList] = useState<string | null>(null);
   const f = useTodoFilters();
@@ -129,11 +139,26 @@ export default function HomePage() {
     onSuccess: refresh,
     onError,
   });
-  const remove = useMutation({ mutationFn: api.deleteTodo, onSuccess: refresh, onError });
+  const undoable = useUndoableDelete({
+    label: `"${deleting?.title ?? ""}"`,
+    commit: async () => {
+      if (!deleting) return;
+      await api.deleteTodo(deleting.id);
+      void refresh();
+    },
+    onHide: () => deleting && setHiddenIds((ids) => [...ids, deleting.id]),
+    onRestore: () => deleting && setHiddenIds((ids) => ids.filter((id) => id !== deleting.id)),
+  });
+  useEffect(() => {
+    if (!deleting) return;
+    undoable.remove();
+    setDeleting(null);
+  }, [deleting]);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setTitleError(null);
     if (startDate && dueDate && startDate > dueDate) {
       setError("Start date must not be after due date");
       return;
@@ -145,7 +170,8 @@ export default function HomePage() {
     }
     const trimmed = title.trim();
     if (!trimmed) {
-      setError("Title is required");
+      setTitleError("Title is required");
+      document.getElementById("new-todo-title")?.focus();
       return;
     }
     const tags = [...new Set(newTags.split(",").map(normalizeTag).filter(Boolean))];
@@ -159,7 +185,7 @@ export default function HomePage() {
     });
   }
 
-  const items = todos.data ?? [];
+  const items = (todos.data ?? []).filter((t) => !hiddenIds.includes(t.id));
   const filtersActive = f.active;
   const clearFilters = f.clear;
   const today = localToday();
@@ -188,60 +214,78 @@ export default function HomePage() {
           </nav>
         </div>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
-        <form onSubmit={onSubmit} noValidate className="flex flex-wrap gap-2">
-          <Input
-            data-testid="todo-input"
-            aria-label="New todo"
-            placeholder="What needs doing?"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <Input
-            type="date"
-            className="w-auto"
-            data-testid="new-todo-start-date"
-            aria-label="New todo start date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-          <Input
-            type="date"
-            className="w-auto"
-            data-testid="new-todo-due-date"
-            aria-label="New todo due date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-          />
-          <Input
-            type="number"
-            min={0}
-            max={999}
-            step={0.1}
-            className="w-28"
-            data-testid="new-todo-effort"
-            aria-label="New todo effort hours"
-            placeholder="Effort (h)"
-            value={effort}
-            onChange={(e) => setEffort(e.target.value)}
-          />
-          <textarea
-            data-testid="new-todo-note"
-            aria-label="New todo description"
-            placeholder="Description (Markdown supported)"
-            className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
-            rows={2}
-            maxLength={NOTE_MAX}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Input
-            data-testid="new-todo-tags"
-            aria-label="New todo tags"
-            placeholder="Tags (comma-separated)"
-            value={newTags}
-            onChange={(e) => setNewTags(e.target.value)}
-          />
-          <Button type="submit" disabled={add.isPending}>
+        <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-3">
+          <div className="min-w-0 flex-1 basis-60">
+            <Field id="new-todo-title" label="New todo" error={titleError ?? undefined}>
+              <Input
+                data-testid="todo-input"
+                aria-label="New todo"
+                placeholder="What needs doing?"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field id="new-todo-start" label="Start date">
+            <Input
+              type="date"
+              className="w-auto max-w-full pointer-coarse:min-h-11"
+              data-testid="new-todo-start-date"
+              aria-label="New todo start date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </Field>
+          <Field id="new-todo-due" label="Due date">
+            <Input
+              type="date"
+              className="w-auto max-w-full pointer-coarse:min-h-11"
+              data-testid="new-todo-due-date"
+              aria-label="New todo due date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          </Field>
+          <Field id="new-todo-effort" label="Effort (h)">
+            <Input
+              type="number"
+              min={0}
+              max={999}
+              step={0.1}
+              className="w-28 pointer-coarse:min-h-11"
+              data-testid="new-todo-effort"
+              aria-label="New todo effort hours"
+              placeholder="Effort (h)"
+              value={effort}
+              onChange={(e) => setEffort(e.target.value)}
+            />
+          </Field>
+          <div className="w-full">
+            <Field id="new-todo-note-field" label="Description">
+              <textarea
+                data-testid="new-todo-note"
+                aria-label="New todo description"
+                placeholder="Description (Markdown supported)"
+                className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+                rows={2}
+                maxLength={NOTE_MAX}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+          </div>
+          <div className="min-w-0 flex-1 basis-60">
+            <Field id="new-todo-tags-field" label="Tags" hint="Separate tags with commas">
+              <Input
+                data-testid="new-todo-tags"
+                aria-label="New todo tags"
+                placeholder="Tags (comma-separated)"
+                value={newTags}
+                onChange={(e) => setNewTags(e.target.value)}
+              />
+            </Field>
+          </div>
+          <Button type="submit" variant="primary" className="self-end" disabled={add.isPending}>
             Add
           </Button>
         </form>
@@ -276,16 +320,30 @@ export default function HomePage() {
           </p>
         )}
         {todos.isError && (
-          <p role="alert" className="text-sm text-[var(--color-destructive)]">
-            {todos.error.message}
-          </p>
+          <ErrorNotice
+            message="We could not load your todos. Check your connection and try again."
+            retry={() => void todos.refetch()}
+          />
         )}
         {todos.isLoading ? (
-          <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+          <ListSkeleton rows={4} label="Loading todos" />
         ) : items.length === 0 && !todos.isError ? (
-          <p className="text-sm text-[var(--color-muted-foreground)]">
-            {filtersActive ? "No todos match" : "No todos yet"}
-          </p>
+          filtersActive ? (
+            <EmptyState
+              title="No todos match"
+              body="Nothing fits the current search and filters."
+              action={{ label: "Clear filters", onClick: clearFilters }}
+            />
+          ) : (
+            <EmptyState
+              title="No todos yet"
+              body="Add your first todo to start planning."
+              action={{
+                label: "Add a todo",
+                onClick: () => document.getElementById("new-todo-title")?.focus(),
+              }}
+            />
+          )
         ) : (
           <ul className="space-y-2">
             {items.map((item) => {
@@ -295,6 +353,7 @@ export default function HomePage() {
               <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3" {...panel.rowProps(t.id)}>
                 <input
                   type="checkbox"
+                  className="size-5 pointer-coarse:size-6"
                   data-testid="todo-done"
                   aria-label={`Mark "${t.title}" as done`}
                   checked={isDoneTodo(t)}
@@ -314,6 +373,7 @@ export default function HomePage() {
                 )}
                 <input
                   type="date"
+                  className="max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 pointer-coarse:min-h-11"
                   data-testid="todo-start-date"
                   aria-label={`Start date for "${t.title}"`}
                   value={t.startDate ?? ""}
@@ -334,7 +394,7 @@ export default function HomePage() {
                   type="date"
                   data-testid="todo-due-date"
                   aria-label={`Expected end for "${t.title}"`}
-                  className={overdue ? "text-[var(--color-destructive)]" : ""}
+                  className={`max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 pointer-coarse:min-h-11 ${overdue ? "text-[var(--color-destructive)]" : ""}`}
                   value={t.dueDate ?? ""}
                   onChange={(e) => setDue.mutate({ id: t.id, dueDate: e.target.value || null })}
                 />
@@ -356,7 +416,7 @@ export default function HomePage() {
                 <select
                   data-testid="todo-move"
                   aria-label={`Move to list for "${t.title}"`}
-                  className="h-9 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
+                  className="h-9 max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:min-h-11"
                   value={t.listId ?? ""}
                   onChange={(e) => move.mutate({ id: t.id, listId: e.target.value || null })}
                 >
@@ -367,16 +427,27 @@ export default function HomePage() {
                     </option>
                   ))}
                 </select>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid="todo-delete"
-                  aria-label={`Delete "${t.title}"`}
-                  onClick={() => remove.mutate(t.id)}
-                >
-                  Delete
-                </Button>
+                {confirmId === t.id ? (
+                  <ConfirmInline
+                    message={`Delete "${t.title}"?`}
+                    onCancel={() => setConfirmId(null)}
+                    onConfirm={() => {
+                      setConfirmId(null);
+                      setDeleting({ id: t.id, title: t.title });
+                    }}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="todo-delete"
+                    aria-label={`Delete "${t.title}"`}
+                    onClick={() => setConfirmId(t.id)}
+                  >
+                    Delete
+                  </Button>
+                )}
                 <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
                 <SubtasksToggle todoId={t.id} todoTitle={t.title} />
                 <div className="w-full">

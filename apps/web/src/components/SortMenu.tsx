@@ -8,7 +8,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   title: "Title",
 };
 
-const selectClass = "h-9 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm";
+const selectClass = "h-9 max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:min-h-11";
 
 export function SortMenu({
   sortBy,
@@ -21,7 +21,7 @@ export function SortMenu({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="sort-key" className="text-sm">
+      <label htmlFor="sort-key" className="text-sm font-medium">
         Sort by
       </label>
       <select
@@ -38,7 +38,7 @@ export function SortMenu({
           </option>
         ))}
       </select>
-      <label htmlFor="sort-dir" className="text-sm">
+      <label htmlFor="sort-dir" className="text-sm font-medium">
         Sort direction
       </label>
       <select

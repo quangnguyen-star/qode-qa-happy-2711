@@ -1,7 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, type List } from "@/lib/api";
 
 export const LISTS_KEY = ["lists"] as const;
@@ -15,9 +20,12 @@ export function ListsPanel({ selected, onSelect }: Props) {
   const [renameValue, setRenameValue] = useState("");
   const [sharing, setSharing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState<List | null>(null);
 
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
-  const items: List[] = Array.isArray(lists.data) ? lists.data : [];
+  const items: List[] = (Array.isArray(lists.data) ? lists.data : []).filter((l) => !hiddenIds.includes(l.id));
   const refresh = () => queryClient.invalidateQueries({ queryKey: LISTS_KEY });
   const onError = (err: Error) => setError(err.message);
 
@@ -37,15 +45,26 @@ export function ListsPanel({ selected, onSelect }: Props) {
     },
     onError,
   });
-  const remove = useMutation({
-    mutationFn: api.deleteList,
-    onSuccess: (_d, id) => {
-      if (selected === id) onSelect(null);
-      queryClient.invalidateQueries({ queryKey: ["todos"] });
-      return refresh();
+  const undoable = useUndoableDelete({
+    label: `List "${deleting?.name ?? ""}"`,
+    commit: async () => {
+      if (!deleting) return;
+      await api.deleteList(deleting.id);
+      void queryClient.invalidateQueries({ queryKey: ["todos"] });
+      void refresh();
     },
-    onError,
+    onHide: () => {
+      if (!deleting) return;
+      if (selected === deleting.id) onSelect(null);
+      setHiddenIds((ids) => [...ids, deleting.id]);
+    },
+    onRestore: () => deleting && setHiddenIds((ids) => ids.filter((id) => id !== deleting.id)),
   });
+  useEffect(() => {
+    if (!deleting) return;
+    undoable.remove();
+    setDeleting(null);
+  }, [deleting]);
 
   function onCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -86,12 +105,14 @@ export function ListsPanel({ selected, onSelect }: Props) {
         {items.map((l) => (
           <li key={l.id} data-testid="list-item" className="flex flex-wrap items-center gap-2">
             {renaming === l.id ? (
-              <form onSubmit={(e) => onRename(e, l.id)} className="flex gap-2">
-                <Input
-                  aria-label={`New name for list "${l.name}"`}
-                  value={renameValue}
-                  onChange={(e) => setRenameValue(e.target.value)}
-                />
+              <form onSubmit={(e) => onRename(e, l.id)} className="flex flex-wrap items-end gap-2">
+                <Field id={`rename-list-${l.id}`} label="List name">
+                  <Input
+                    aria-label={`New name for list "${l.name}"`}
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                  />
+                </Field>
                 <Button type="submit" size="sm" disabled={rename.isPending}>
                   Save
                 </Button>
@@ -132,30 +153,44 @@ export function ListsPanel({ selected, onSelect }: Props) {
                 >
                   Share
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Delete list "${l.name}"`}
-                  onClick={() => remove.mutate(l.id)}
-                >
-                  Delete
-                </Button>
+                {confirmId === l.id ? (
+                  <ConfirmInline
+                    message={`Delete list "${l.name}"?`}
+                    onCancel={() => setConfirmId(null)}
+                    onConfirm={() => {
+                      setConfirmId(null);
+                      setDeleting(l);
+                    }}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Delete list "${l.name}"`}
+                    onClick={() => setConfirmId(l.id)}
+                  >
+                    Delete
+                  </Button>
+                )}
               </>
             )}
             {sharing === l.id && <ShareDialog list={l} onClose={() => setSharing(null)} />}
           </li>
         ))}
       </ul>
-      <form onSubmit={onCreate} className="flex gap-2">
-        <Input
-          data-testid="new-list-name"
-          aria-label="New list name"
-          placeholder="New list"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button type="submit" size="sm" data-testid="new-list-submit" disabled={create.isPending}>
+      {lists.isLoading && <Skeleton className="h-8 w-48" />}
+      <form onSubmit={onCreate} className="flex flex-wrap items-end gap-2">
+        <Field id="new-list-name" label="New list">
+          <Input
+            data-testid="new-list-name"
+            aria-label="New list name"
+            placeholder="New list"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Button type="submit" size="sm" variant="secondary" data-testid="new-list-submit" disabled={create.isPending}>
           Create list
         </Button>
       </form>
@@ -165,9 +200,10 @@ export function ListsPanel({ selected, onSelect }: Props) {
         </p>
       )}
       {lists.isError && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {lists.error.message}
-        </p>
+        <ErrorNotice
+          message="We could not load your lists. Check your connection and try again."
+          retry={() => void lists.refetch()}
+        />
       )}
     </nav>
   );
@@ -217,15 +253,17 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
       aria-label={`Share list "${list.name}"`}
       className="w-full space-y-2 rounded-md border border-[var(--color-input)] p-3"
     >
-      <form onSubmit={onSubmit} className="flex gap-2">
-        <Input
-          type="email"
-          data-testid="share-email"
-          aria-label="Share with email"
-          placeholder="Email address"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+        <Field id={`share-email-${list.id}`} label="Email address">
+          <Input
+            type="email"
+            data-testid="share-email"
+            aria-label="Share with email"
+            placeholder="Email address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
         <Button type="submit" size="sm" data-testid="share-submit" disabled={add.isPending}>
           Share
         </Button>

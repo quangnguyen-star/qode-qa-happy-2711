@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { Note } from "@/components/Note";
 import { api, type SharedList } from "@/lib/api";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
@@ -24,18 +27,23 @@ export default function SharedWithMePage() {
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">Shared with me</h1>
         {lists.isError && (
-          <p role="alert" className="text-sm text-[var(--color-destructive)]">
-            {lists.error.message}
-          </p>
+          <ErrorNotice
+            message="We could not load the lists shared with you. Check your connection and try again."
+            retry={() => void lists.refetch()}
+          />
         )}
         {lists.isLoading ? (
-          <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+          <ListSkeleton rows={3} label="Loading shared lists" />
         ) : items.length === 0 && !lists.isError ? (
-          <p className="text-sm text-[var(--color-muted-foreground)]">Nothing has been shared with you yet</p>
+          <EmptyState
+            title="Nothing has been shared with you yet"
+            body="When someone shares a list with your email address it appears here. You can share your own lists from the list view."
+            action={{ label: "Go to my lists", href: "/" }}
+          />
         ) : (
           <ul className="space-y-2">
             {items.map((l) => (
-              <li key={l.id} data-testid="shared-list-item" className="flex items-center gap-3">
+              <li key={l.id} data-testid="shared-list-item" className="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(l)}>
                   {l.name}
                 </Button>
@@ -48,12 +56,13 @@ export default function SharedWithMePage() {
           <section aria-label={`Todos in ${open.name}`} className="space-y-2">
             <h2 className="text-lg font-medium">{open.name}</h2>
             {todos.isError && (
-              <p role="alert" className="text-sm text-[var(--color-destructive)]">
-                {todos.error.message}
-              </p>
+              <ErrorNotice
+                message="We could not load the todos in this list. Check your connection and try again."
+                retry={() => void todos.refetch()}
+              />
             )}
             {todos.isLoading ? (
-              <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
+              <ListSkeleton rows={3} label="Loading todos" />
             ) : todoItems.length === 0 && !todos.isError ? (
               <p className="text-sm text-[var(--color-muted-foreground)]">No todos in this list</p>
             ) : (
