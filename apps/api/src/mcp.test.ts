@@ -5,7 +5,20 @@ import type { Annotation, Todo, TodoNote } from "@scaffold/shared";
 import { createApp } from "./app";
 import type { Store } from "./store";
 
-type Row = Todo & { userId: string };
+type Stage = { id: string; name: string; color: string; position: number; category: string; allowedNext: string[] | null };
+type Row = Omit<Todo, "stage"> & { userId: string; stageId: string };
+type StagedTodo = Omit<Todo, "status"> & { stageId: string; stage: { id: string; name: string; color: string; category: string } };
+
+const STAGES: (Stage & { userId: string })[] = [
+  { id: "s-todo", name: "To do", color: "#888", position: 0, category: "todo", allowedNext: null, userId: "user-a" },
+  { id: "s-doing", name: "Doing", color: "#06c", position: 1, category: "active", allowedNext: ["s-done"], userId: "user-a" },
+  { id: "s-done", name: "Done", color: "#0a0", position: 2, category: "done", allowedNext: null, userId: "user-a" },
+  { id: "s-done-2", name: "Done", color: "#0a0", position: 3, category: "done", allowedNext: null, userId: "user-b" },
+  { id: "s-b-todo", name: "To do", color: "#888", position: 0, category: "todo", allowedNext: null, userId: "user-b" },
+  { id: "s-b-done", name: "Done", color: "#0a0", position: 1, category: "done", allowedNext: null, userId: "user-b" },
+  { id: "s-b-review", name: "Review", color: "#c60", position: 2, category: "active", allowedNext: null, userId: "user-b" },
+  { id: "s-b-review-2", name: "review", color: "#c60", position: 3, category: "active", allowedNext: null, userId: "user-b" },
+];
 
 /** Just the store methods the MCP server touches, with per-user ownership like the real store. */
 function fakeStore() {
@@ -14,7 +27,11 @@ function fakeStore() {
   const notes: (TodoNote & { todoId: string; userId: string })[] = [];
   const annotations: (Annotation & { userId: string })[] = [];
   const own = (userId: string, id: string) => rows.find((r) => r.id === id && r.userId === userId);
-  const strip = ({ userId: _userId, ...todo }: Row): Todo => todo;
+  const stagesOf = (userId: string) => STAGES.filter((s) => s.userId === userId);
+  const strip = ({ userId, ...todo }: Row): StagedTodo => {
+    const { id, name, color, category } = stagesOf(userId).find((s) => s.id === todo.stageId)!;
+    return { ...todo, stage: { id, name, color, category } } as StagedTodo;
+  };
   const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
   const store = {
     async findApiKeyUser(hash: string) {
@@ -26,13 +43,22 @@ function fakeStore() {
         .filter((r) => r.userId === userId && (!opts.listId || r.listId === opts.listId) && (!opts.q || r.title.includes(opts.q)))
         .map(strip);
     },
-    async createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null, note?: string | null, tags: string[] = [], status: Todo["status"] = "todo", startDate?: string | null, effortHours?: number | null) {
+    async listStages(userId: string) {
+      return stagesOf(userId).map(({ userId: _userId, ...stage }) => stage);
+    },
+    async resolveStage(userId: string, nameOrId: string) {
+      const mine = stagesOf(userId);
+      const byId = mine.find((s) => s.id === nameOrId);
+      if (byId) return byId;
+      const byName = mine.filter((s) => s.name.toLowerCase() === nameOrId.toLowerCase());
+      return byName.length > 1 ? ("ambiguous" as const) : (byName[0] ?? null);
+    },
+    async createTodo(userId: string, title: string, dueDate?: string | null, listId?: string | null, note?: string | null, tags: string[] = [], stageId: string = stagesOf(userId)[0].id, startDate?: string | null, effortHours?: number | null) {
       const row = {
         id: randomUUID(),
         userId,
         title,
-        status,
-        done: status === "done",
+        stageId,
         dueDate: dueDate ?? null,
         startDate: startDate ?? null,
         effortHours: effortHours ?? null,
@@ -43,9 +69,18 @@ function fakeStore() {
       rows.push(row);
       return strip(row);
     },
-    async updateTodo(userId: string, id: string, patch: Partial<Todo>) {
+    async updateTodo(userId: string, id: string, patch: Partial<Row>) {
       const row = own(userId, id);
       if (!row) return null;
+      if (patch.stageId !== undefined && patch.stageId !== row.stageId) {
+        const mine = stagesOf(userId);
+        const from = mine.find((s) => s.id === row.stageId)!;
+        const to = mine.find((s) => s.id === patch.stageId)!;
+        if (from.allowedNext && !from.allowedNext.includes(to.id)) {
+          const names = from.allowedNext.map((n) => mine.find((s) => s.id === n)!.name);
+          return { refused: `Moving from "${from.name}" to "${to.name}" is not allowed. Allowed moves from "${from.name}": ${names.join(", ") || "none"}.` };
+        }
+      }
       const start = patch.startDate !== undefined ? patch.startDate : row.startDate;
       const due = patch.dueDate !== undefined ? patch.dueDate : row.dueDate;
       if (start && due && start > due) return "start_after_due" as const;
@@ -129,8 +164,9 @@ describe("MCP server", () => {
     expect((await post(rpc("ping"))).body.result).toEqual({});
     const list = await post(rpc("tools/list"));
     expect((list.body.result.tools as { name: string }[]).map((t) => t.name).sort()).toEqual(
-      ["add_note", "annotate", "create_todo", "get_todo", "list_todos", "update_todo"],
+      ["add_note", "annotate", "create_todo", "get_todo", "list_stages", "list_todos", "move_todo", "update_todo"],
     );
+    expect(JSON.stringify(list.body.result.tools)).not.toMatch(/status/);
     expect((await post(rpc("resources/list"))).body.error.code).toBe(-32601);
     expect((await post(rpc("tools/call", { name: "nope", arguments: {} }))).body.error).toBeDefined();
   });
@@ -139,15 +175,16 @@ describe("MCP server", () => {
     const { a, call, notes, annotations } = setup();
     const created = await call(a, "create_todo", { title: "Write report", dueDate: "2026-12-10", startDate: "2026-12-01", effortHours: 4 });
     expect(created.isError).toBe(false);
-    const todo = JSON.parse(created.text) as Todo;
-    expect(todo).toMatchObject({ title: "Write report", status: "todo", effortHours: 4 });
+    const todo = JSON.parse(created.text) as StagedTodo;
+    expect(todo).toMatchObject({ title: "Write report", stageId: "s-todo", stage: { name: "To do" }, effortHours: 4 });
+    expect(todo).not.toHaveProperty("status");
 
     expect(JSON.parse((await call(a, "list_todos", { q: "report" })).text)).toHaveLength(1);
-    expect(JSON.parse((await call(a, "list_todos", { status: "done" })).text)).toHaveLength(0);
+    expect(JSON.parse((await call(a, "list_todos", { stage: "done" })).text)).toHaveLength(0);
     expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).id).toBe(todo.id);
 
-    const updated = JSON.parse((await call(a, "update_todo", { id: todo.id, status: "in_progress", effortHours: null, title: "Write the report" })).text) as Todo;
-    expect(updated).toMatchObject({ status: "in_progress", effortHours: null, title: "Write the report" });
+    const updated = JSON.parse((await call(a, "update_todo", { id: todo.id, stage: "doing", effortHours: null, title: "Write the report" })).text) as StagedTodo;
+    expect(updated).toMatchObject({ stageId: "s-doing", effortHours: null, title: "Write the report" });
 
     const added = await call(a, "add_note", { todoId: todo.id, body: "Draft is ready" });
     expect(JSON.parse(added.text)).toMatchObject({ body: "Draft is ready", source: "claude" });
@@ -161,7 +198,7 @@ describe("MCP server", () => {
 
   it("reports validation failures as isError, not as 500", async () => {
     const { a, call } = setup();
-    const todo = JSON.parse((await call(a, "create_todo", { title: "t", dueDate: "2026-12-10" })).text) as Todo;
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t", dueDate: "2026-12-10" })).text) as StagedTodo;
     const bad = await call(a, "update_todo", { id: todo.id, startDate: "2026-12-20" });
     expect(bad.isError).toBe(true);
     expect(bad.text).toMatch(/before start/);
@@ -169,16 +206,54 @@ describe("MCP server", () => {
     expect((await call(a, "create_todo", { title: "x", startDate: "2026-12-20", dueDate: "2026-12-10" })).isError).toBe(true);
     expect((await call(a, "annotate", { todoId: todo.id, view: "bogus", body: "x" })).isError).toBe(true);
     expect((await call(a, "add_note", { todoId: todo.id, body: "  " })).isError).toBe(true);
-    const cleared = JSON.parse((await call(a, "update_todo", { id: todo.id, dueDate: null })).text) as Todo;
+    const cleared = JSON.parse((await call(a, "update_todo", { id: todo.id, dueDate: null })).text) as StagedTodo;
     expect(cleared.dueDate).toBeNull();
+  });
+
+  it("lists stages with the allowed moves resolved to names", async () => {
+    const { a, call } = setup();
+    const stages = JSON.parse((await call(a, "list_stages", {})).text) as { id: string; allowedNext: { id: string; name: string }[] | null }[];
+    expect(stages.map((s) => s.id)).toEqual(["s-todo", "s-doing", "s-done"]);
+    expect(stages[0].allowedNext).toBeNull();
+    expect(stages[1].allowedNext).toEqual([{ id: "s-done", name: "Done" }]);
+  });
+
+  it("moves a todo by stage name or id and filters list_todos by stage", async () => {
+    const { a, call } = setup();
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t", stage: "To do" })).text) as StagedTodo;
+    const byName = JSON.parse((await call(a, "move_todo", { id: todo.id, stage: "DOING" })).text) as StagedTodo;
+    expect(byName).toMatchObject({ stageId: "s-doing", stage: { name: "Doing", category: "active" } });
+    expect(JSON.parse((await call(a, "list_todos", { stage: "Doing" })).text)).toHaveLength(1);
+    expect(JSON.parse((await call(a, "list_todos", { stage: "s-todo" })).text)).toHaveLength(0);
+    const byId = JSON.parse((await call(a, "move_todo", { id: todo.id, stage: "s-done" })).text) as StagedTodo;
+    expect(byId.stageId).toBe("s-done");
+  });
+
+  it("returns the board's text for a refused move and errors on unknown or ambiguous stages", async () => {
+    const { a, b, call } = setup();
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t", stage: "doing" })).text) as StagedTodo;
+    expect(await call(a, "move_todo", { id: todo.id, stage: "To do" })).toEqual({
+      isError: true,
+      text: 'Moving from "Doing" to "To do" is not allowed. Allowed moves from "Doing": Done.',
+    });
+    expect(await call(a, "update_todo", { id: todo.id, stage: "To do" })).toMatchObject({ isError: true });
+    expect((await call(a, "move_todo", { id: todo.id, stage: "nowhere" })).isError).toBe(true);
+    expect((await call(a, "list_todos", { stage: "nowhere" })).isError).toBe(true);
+    expect((await call(a, "create_todo", { title: "x", stage: "nowhere" })).isError).toBe(true);
+    const mine = JSON.parse((await call(b, "create_todo", { title: "b" })).text) as StagedTodo;
+    const ambiguous = await call(b, "move_todo", { id: mine.id, stage: "review" });
+    expect(ambiguous.isError).toBe(true);
+    expect(ambiguous.text).toMatch(/ambiguous/);
+    expect((await call(a, "move_todo", { id: todo.id, stage: "s-b-done" })).isError).toBe(true);
   });
 
   it("treats another person's todo as not found everywhere", async () => {
     const { a, b, call } = setup();
-    const todo = JSON.parse((await call(b, "create_todo", { title: "B's secret" })).text) as Todo;
+    const todo = JSON.parse((await call(b, "create_todo", { title: "B's secret" })).text) as StagedTodo;
     for (const [name, args] of [
       ["get_todo", { id: todo.id }],
-      ["update_todo", { id: todo.id, status: "done" }],
+      ["update_todo", { id: todo.id, stage: "done" }],
+      ["move_todo", { id: todo.id, stage: "done" }],
       ["add_note", { todoId: todo.id, body: "hi" }],
       ["annotate", { todoId: todo.id, view: "list", body: "hi" }],
     ] as const) {

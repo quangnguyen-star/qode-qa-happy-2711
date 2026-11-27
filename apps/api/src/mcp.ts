@@ -6,12 +6,19 @@ import {
   EFFORT_INVALID,
   START_AFTER_DUE,
   TagsSchema,
-  TodoStatusSchema,
   UpdateTodoSchema,
   type User,
 } from "@scaffold/shared";
 import { hashToken } from "./auth";
 import type { Store } from "./store";
+
+type Stage = { id: string; name: string; color: string; position: number; category: string; allowedNext: string[] | null };
+type Refused = { refused: string };
+/** The stage methods of the Store, as frozen by the stages backend. */
+type StageStore = {
+  listStages(userId: string): Promise<Stage[]>;
+  resolveStage(userId: string, nameOrId: string): Promise<Stage | "ambiguous" | null>;
+};
 
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_QUERY_LENGTH = 200;
@@ -26,7 +33,7 @@ const NOT_FOUND = fail("not found");
 
 const str = (description: string) => ({ type: "string", description });
 const view = { type: "string", enum: AnnotationViewSchema.options, description: "Which view the annotation appears on" };
-const status = { type: "string", enum: TodoStatusSchema.options, description: "todo, in_progress or done" };
+const stage = { type: "string", description: "Stage name (case-insensitive) or id; see list_stages" };
 const planning = {
   dueDate: { type: ["string", "null"], description: "Expected end, YYYY-MM-DD or null" },
   startDate: { type: ["string", "null"], description: "Start date, YYYY-MM-DD or null; not after dueDate" },
@@ -43,16 +50,18 @@ const TOOLS = [
     listId: str("Only todos in this list"),
     tags: { type: "array", items: { type: "string" }, description: "Todos having all of these tags" },
     q: str("Case-insensitive title substring"),
-    status,
+    stage,
   }),
   tool("get_todo", "Get one todo, including its notes", { id: str("Todo id") }, ["id"]),
   tool(
     "create_todo",
     "Create a todo",
-    { title: str("1 to 200 characters"), status, ...planning, note: str("Up to 2000 characters"), tags: { type: "array", items: { type: "string" } }, listId: str("List id") },
+    { title: str("1 to 200 characters"), stage, ...planning, note: str("Up to 2000 characters"), tags: { type: "array", items: { type: "string" } }, listId: str("List id") },
     ["title"],
   ),
-  tool("update_todo", "Update a todo's title, status or planning fields", { id: str("Todo id"), title: str("1 to 200 characters"), status, ...planning }, ["id"]),
+  tool("update_todo", "Update a todo's title, stage or planning fields; a stage change obeys the workflow", { id: str("Todo id"), title: str("1 to 200 characters"), stage, ...planning }, ["id"]),
+  tool("list_stages", "List your workflow stages and the stages each one may move to", {}),
+  tool("move_todo", "Move a todo to another stage, following the workflow", { id: str("Todo id"), stage }, ["id", "stage"]),
   tool("add_note", "Add a note to a todo, saved as written by Claude", { todoId: str("Todo id"), body: str("Note text") }, ["todoId", "body"]),
   tool("annotate", "Set the annotation on a todo for one view, saved as written by Claude", { todoId: str("Todo id"), view, body: str("1 to 500 characters") }, ["todoId", "view", "body"]),
 ];
@@ -69,22 +78,35 @@ function describe(error: { issues: { path: PropertyKey[]; message: string }[] })
 
 const requiredId = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
 
+const isRefused = (v: unknown): v is Refused => isObject(v) && typeof v.refused === "string";
+
+type StageChoice = { stage: Stage } | { error: ToolResult };
+
+/** Looks up a stage by name or id for this user, turning every miss into a tool error. */
+async function pickStage(store: Store, userId: string, wanted: unknown): Promise<StageChoice> {
+  if (typeof wanted !== "string" || wanted.trim() === "" || wanted.length > MAX_QUERY_LENGTH) return { error: fail("stage must be a stage name or id") };
+  const found = await (store as unknown as StageStore).resolveStage(userId, wanted.trim());
+  if (found === "ambiguous") return { error: fail(`Stage "${wanted}" is ambiguous; use the stage id from list_stages`) };
+  if (!found) return { error: fail(`Stage "${wanted}" not found`) };
+  return { stage: found };
+}
+
 async function callTool(store: Store, userId: string, name: string, args: Json): Promise<ToolResult | null> {
   switch (name) {
     case "list_todos": {
-      const { listId, tags, q, status: wanted } = args;
+      const { listId, tags, q, stage: wanted } = args;
       if (listId !== undefined && (typeof listId !== "string" || listId.length > MAX_QUERY_LENGTH)) return fail("listId must be a string");
       if (q !== undefined && (typeof q !== "string" || q.length > MAX_QUERY_LENGTH)) return fail("q must be a string of at most 200 characters");
       const parsedTags = tags === undefined ? undefined : TagsSchema.safeParse(tags);
       if (parsedTags && !parsedTags.success) return fail("tags must be at most 10 strings of 1 to 30 characters");
-      const parsedStatus = wanted === undefined ? undefined : TodoStatusSchema.safeParse(wanted);
-      if (parsedStatus && !parsedStatus.success) return fail("status must be todo, in_progress or done");
+      const picked = wanted === undefined ? undefined : await pickStage(store, userId, wanted);
+      if (picked && "error" in picked) return picked.error;
       const found = await store.listTodos(userId, {
         listId: listId || undefined,
         tags: parsedTags?.data?.length ? parsedTags.data : undefined,
         q: typeof q === "string" ? q.trim() || undefined : undefined,
       });
-      return ok(parsedStatus ? found.filter((t) => t.status === parsedStatus.data) : found);
+      return ok(picked ? found.filter((t) => t.stageId === picked.stage.id) : found);
     }
     case "get_todo": {
       const id = requiredId(args.id);
@@ -95,8 +117,10 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
     case "create_todo": {
       const parsed = CreateTodoSchema.safeParse(args);
       if (!parsed.success) return fail(describe(parsed.error));
-      const { title, dueDate, listId, note, tags, status: st, startDate, effortHours } = parsed.data;
-      const todo = await store.createTodo(userId, title, dueDate, listId, note?.trim() === "" ? null : note, tags, st, startDate, effortHours);
+      const { title, dueDate, listId, note, tags, startDate, effortHours } = parsed.data;
+      const picked = args.stage === undefined ? undefined : await pickStage(store, userId, args.stage);
+      if (picked && "error" in picked) return picked.error;
+      const todo = await store.createTodo(userId, title, dueDate, listId, note?.trim() === "" ? null : note, tags, picked?.stage.id, startDate, effortHours);
       return todo ? ok(todo) : fail("list not found");
     }
     case "update_todo": {
@@ -109,18 +133,42 @@ async function callTool(store: Store, userId: string, name: string, args: Json):
         if (!parsedTitle.success) return fail("title must be between 1 and 200 characters");
         newTitle = parsedTitle.data.title;
       }
-      const fields = { status: rest.status, dueDate: rest.dueDate, startDate: rest.startDate, effortHours: rest.effortHours };
+      const fields = { dueDate: rest.dueDate, startDate: rest.startDate, effortHours: rest.effortHours };
       const hasField = Object.values(fields).some((v) => v !== undefined);
-      if (!hasField && newTitle === undefined) return fail("Provide title, status, dueDate, startDate and/or effortHours");
+      if (!hasField && newTitle === undefined && rest.stage === undefined) return fail("Provide title, stage, dueDate, startDate and/or effortHours");
+      const picked = rest.stage === undefined ? undefined : await pickStage(store, userId, rest.stage);
+      if (picked && "error" in picked) return picked.error;
       const patch: Json = {};
       if (hasField) {
         const parsed = UpdateTodoSchema.safeParse(fields);
         if (!parsed.success) return fail(describe(parsed.error));
-        Object.assign(patch, { status: parsed.data.status, dueDate: parsed.data.dueDate, startDate: parsed.data.startDate, effortHours: parsed.data.effortHours });
+        Object.assign(patch, { dueDate: parsed.data.dueDate, startDate: parsed.data.startDate, effortHours: parsed.data.effortHours });
       }
-      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle });
+      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, stageId: picked?.stage.id } as Parameters<Store["updateTodo"]>[2]);
       if (result === "start_after_due") return fail(START_AFTER_DUE);
+      if (isRefused(result)) return fail(result.refused);
       return result ? ok(result) : NOT_FOUND;
+    }
+    case "list_stages": {
+      const stages = await (store as unknown as StageStore).listStages(userId);
+      const named = new Map(stages.map((s) => [s.id, s.name]));
+      return ok(
+        stages.map((s) => ({
+          id: s.id,
+          name: s.name,
+          category: s.category,
+          allowedNext: s.allowedNext && s.allowedNext.flatMap((id) => (named.has(id) ? [{ id, name: named.get(id) }] : [])),
+        })),
+      );
+    }
+    case "move_todo": {
+      const id = requiredId(args.id);
+      if (!id) return fail("id is required");
+      const picked = await pickStage(store, userId, args.stage);
+      if ("error" in picked) return picked.error;
+      const result = await store.updateTodo(userId, id, { stageId: picked.stage.id } as Parameters<Store["updateTodo"]>[2]);
+      if (isRefused(result)) return fail(result.refused);
+      return result && result !== "start_after_due" ? ok(result) : NOT_FOUND;
     }
     case "add_note": {
       const todoId = requiredId(args.todoId);
