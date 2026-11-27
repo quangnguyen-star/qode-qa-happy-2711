@@ -1,0 +1,459 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-72-api-keys-mcp",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-72-api-keys-mcp",
+    "email": "qa+qh2-72-api-keys-mcp@gomu.ai",
+    "tag": "QA RUN qh2-72-api-keys-mcp"
+  },
+  "scenarios": [
+    {
+      "name": "Settings: create a personal API key, see it once, list it, revoke it",
+      "tags": [
+        "happy-path",
+        "settings"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-k@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwk"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Settings from the header",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Settings",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /settings",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/settings"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the key",
+          "target": {
+            "by": "label",
+            "name": "Key name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} ui key"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the key",
+          "target": {
+            "by": "testid",
+            "name": "api-key-create"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "full key shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "api-key-value"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "shown-once notice",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "api-key-notice"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "key row lists the name",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} ui key"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "never used",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Last used: Never",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload settings",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "key row still listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} ui key"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the full key is gone after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "api-key-value"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the notice is gone after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "api-key-notice"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "revoke the key as its owner through the API",
+          "script": "settings_probe.sh",
+          "args": [
+            "qa+{{run_id}}-k@gomu.ai",
+            "Qa-{{run_id}}-pwk",
+            "QA RUN {{run_id}} ui key"
+          ],
+          "capture": {
+            "revoked": "$.revoked"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one key was revoked",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "revoked",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload settings after revoke",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "revoked key no longer listed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} ui key",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "empty state shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "api-keys-empty"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MCP: a key lists six tools, creates a todo with a note and annotation, and is refused once revoked",
+      "tags": [
+        "happy-path",
+        "mcp"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-m@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwm"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "drive /mcp with a fresh key, then revoke it",
+          "script": "mcp_probe.sh",
+          "args": [
+            "qa+{{run_id}}-m@gomu.ai",
+            "Qa-{{run_id}}-pwm",
+            "QA RUN {{run_id}} mcp todo"
+          ],
+          "capture": {
+            "tools": "$.tools",
+            "tool_count": "$.tool_count",
+            "todo_id": "$.todo_id",
+            "note": "$.note",
+            "ann": "$.annotation_body",
+            "listed": "$.list_has_todo",
+            "wrong": "$.wrong_status",
+            "revoked": "$.revoked_status",
+            "revoked_error": "$.revoked_error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "all six tools listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tool_count",
+            "value": "6"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tool names",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tools",
+            "value": "add_note,annotate,create_todo,get_todo,list_todos,update_todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_todos returned the todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "listed",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "note stored through add_note",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "note",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "annotation stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "ann",
+            "value": "QA annotation via MCP"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wrong key refused",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "wrong",
+            "value": "401"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "revoked key refused",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "revoked",
+            "value": "401"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "401 body",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "revoked_error",
+            "value": "Invalid API key"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the MCP-created todo shows in the app",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} mcp todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "note carries the via Claude badge on the list",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "via Claude",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board, where the MCP annotation was pinned",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "annotation carries the via Claude mark on the board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "via Claude"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
