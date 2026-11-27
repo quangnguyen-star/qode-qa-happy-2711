@@ -25,6 +25,71 @@
         {
           "kind": "action",
           "op": "navigate",
+          "intent": "open /signup for user b so the share target exists",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b is registered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out user b",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
           "intent": "open /signup for user a",
           "url": "/signup"
         },
@@ -291,8 +356,8 @@
         {
           "kind": "action",
           "op": "navigate",
-          "intent": "open /signup for user b",
-          "url": "/signup"
+          "intent": "open /login for user b",
+          "url": "/login"
         },
         {
           "kind": "action",
@@ -317,7 +382,7 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "submit sign up as user b",
+          "intent": "submit sign in as user b",
           "target": {
             "by": "testid",
             "name": "submit"
