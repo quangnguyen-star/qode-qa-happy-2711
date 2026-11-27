@@ -6,6 +6,7 @@ import { ME_KEY, useMe } from "@/lib/auth";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
+import SharedWithMePage from "./pages/SharedWithMePage";
 
 export default function App() {
   const queryClient = useQueryClient();
@@ -17,6 +18,8 @@ export default function App() {
     onSuccess: () => {
       queryClient.setQueryData(ME_KEY, null);
       queryClient.removeQueries({ queryKey: ["todos"] });
+      queryClient.removeQueries({ queryKey: ["lists"] });
+      queryClient.removeQueries({ queryKey: ["shared-lists"] });
     },
   });
 
@@ -34,6 +37,9 @@ export default function App() {
             <span data-testid="user-email" className="text-[var(--color-muted-foreground)]">
               {user.email}
             </span>
+            <Link href="/shared" className="underline">
+              Shared with me
+            </Link>
             <Link href="/profile" className="underline">
               Profile
             </Link>
@@ -60,6 +66,7 @@ export default function App() {
         <Switch>
           <Route path="/">{user ? <HomePage /> : <Redirect to="/login" />}</Route>
           <Route path="/profile">{user ? <ProfilePage user={user} /> : <Redirect to="/login" />}</Route>
+          <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
           <Route>

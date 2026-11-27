@@ -15,8 +15,9 @@ const todo = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function setup(todos: unknown[]) {
-  const fetchMock = vi.fn().mockImplementation(async (_path: string, init?: RequestInit) => {
+function setup(todos: unknown[], lists: unknown[] = []) {
+  const fetchMock = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/lists") return new Response(JSON.stringify(lists), { status: 200 });
     const body = init?.method === "PATCH" ? todos[0] : init?.method === "POST" ? todo({}) : todos;
     return new Response(JSON.stringify(body), { status: 200 });
   });
@@ -84,4 +85,26 @@ test("the add form sends the date, and works without one", async () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "B" }) }),
     ),
   );
+});
+
+test("the move select PATCHes listId, and No list sends null", async () => {
+  const fetchMock = setup([todo({})], [{ id: "l1", name: "Work", createdAt: "x", shareCount: 0 }]);
+  const select = await screen.findByTestId("todo-move");
+  await screen.findAllByRole("option", { name: "Work" });
+  await userEvent.selectOptions(select, "l1");
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1",
+    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ listId: "l1" }) }),
+  );
+  await userEvent.selectOptions(select, "");
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1",
+    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ listId: null }) }),
+  );
+});
+
+test("selecting a list fetches only its todos", async () => {
+  const fetchMock = setup([todo({})], [{ id: "l1", name: "Work", createdAt: "x", shareCount: 0 }]);
+  await userEvent.click(await screen.findByRole("button", { name: "Work" }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/todos?listId=l1", expect.anything()));
 });

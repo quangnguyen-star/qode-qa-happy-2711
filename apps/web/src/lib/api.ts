@@ -45,7 +45,12 @@ function unwrapUser(body: User | { user: User }): User {
 
 // Matches the frozen contract; replace with the shared User once it carries displayName.
 // Matches the frozen contract; replace with the shared Todo once it carries dueDate.
-export type DueTodo = Todo & { dueDate: string | null };
+export type DueTodo = Todo & { dueDate: string | null; listId?: string | null };
+
+// Local copies of the frozen lists contract until the shared types land on main.
+export type List = { id: string; name: string; createdAt: string; shareCount: number };
+export type SharedList = { id: string; name: string; ownerEmail: string };
+export type ListShare = { userId: string; email: string };
 
 export type ProfileUser = User & { displayName?: string | null };
 
@@ -61,7 +66,22 @@ export const api = {
   me: () => request<User | { user: User }>("/api/auth/me").then(unwrapUser),
   updateProfile: (displayName: string) =>
     request<ProfileUser>("/api/auth/profile", json("PATCH", { displayName })),
-  listTodos: () => request<DueTodo[]>("/api/todos"),
+  listTodos: (listId?: string) =>
+    request<DueTodo[]>(listId ? `/api/todos?listId=${encodeURIComponent(listId)}` : "/api/todos"),
+  setTodoList: (id: string, listId: string | null) =>
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", { listId })),
+  listLists: () => request<List[]>("/api/lists"),
+  createList: (name: string) => request<List>("/api/lists", json("POST", { name })),
+  renameList: (id: string, name: string) =>
+    request<List>(`/api/lists/${id}`, json("PATCH", { name })),
+  deleteList: (id: string) => request<void>(`/api/lists/${id}`, json("DELETE")),
+  listShares: (id: string) => request<ListShare[]>(`/api/lists/${id}/shares`),
+  shareList: (id: string, email: string) =>
+    request<ListShare>(`/api/lists/${id}/shares`, json("POST", { email })),
+  unshareList: (id: string, userId: string) =>
+    request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
+  sharedLists: () => request<SharedList[]>("/api/shared-lists"),
+  sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
   addTodo: (title: string, dueDate?: string) =>
     request<DueTodo>("/api/todos", json("POST", dueDate ? { title, dueDate } : { title })),
   setTodoDone: (id: string, done: boolean) =>

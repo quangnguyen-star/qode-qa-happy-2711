@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 
 const TODOS_KEY = ["todos"] as const;
@@ -19,7 +20,13 @@ export default function HomePage() {
   const [dueDate, setDueDate] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const todos = useQuery({ queryKey: TODOS_KEY, queryFn: api.listTodos });
+  const [selectedList, setSelectedList] = useState<string | null>(null);
+
+  const todos = useQuery({
+    queryKey: [...TODOS_KEY, selectedList],
+    queryFn: () => api.listTodos(selectedList ?? undefined),
+  });
+  const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
 
   const onError = (err: Error) => setError(err.message);
   const refresh = () => queryClient.invalidateQueries({ queryKey: TODOS_KEY });
@@ -43,6 +50,11 @@ export default function HomePage() {
     onSuccess: refresh,
     onError,
   });
+  const move = useMutation({
+    mutationFn: (v: { id: string; listId: string | null }) => api.setTodoList(v.id, v.listId),
+    onSuccess: refresh,
+    onError,
+  });
   const remove = useMutation({ mutationFn: api.deleteTodo, onSuccess: refresh, onError });
 
   function onSubmit(e: React.FormEvent) {
@@ -63,6 +75,7 @@ export default function HomePage() {
     <Card>
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">Todos</h1>
+        <ListsPanel selected={selectedList} onSelect={setSelectedList} />
         <form onSubmit={onSubmit} className="flex gap-2">
           <Input
             data-testid="todo-input"
@@ -137,6 +150,20 @@ export default function HomePage() {
                 >
                   Clear
                 </Button>
+                <select
+                  data-testid="todo-move"
+                  aria-label={`Move to list for "${t.title}"`}
+                  className="h-9 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
+                  value={t.listId ?? ""}
+                  onChange={(e) => move.mutate({ id: t.id, listId: e.target.value || null })}
+                >
+                  <option value="">No list</option>
+                  {(Array.isArray(lists.data) ? lists.data : []).map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
                 <Button
                   type="button"
                   variant="ghost"
