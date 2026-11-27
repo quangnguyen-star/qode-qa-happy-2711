@@ -1,0 +1,565 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-13-due-dates",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-13-due-dates",
+    "email": "qa+qh2-13-due-dates@gomu.ai",
+    "tag": "QA RUN qh2-13-due-dates"
+  },
+  "scenarios": [
+    {
+      "name": "Set, persist, clear and overdue-highlight a todo's due date",
+      "tags": [
+        "happy-path",
+        "todos",
+        "due-dates"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the todo page is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} dated todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set a past due date while adding",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2020-01-01"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} dated todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "we own exactly one such todo",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} dated todo",
+            "count": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the past-due todo is labelled overdue",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date persisted after reload",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "todo-due-date"
+            },
+            "value": "2020-01-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is still overdue after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "clear the due date",
+          "target": {
+            "by": "testid",
+            "name": "todo-due-clear"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo shows no date",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "todo-due-date"
+            },
+            "value": ""
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a todo without a date is not overdue",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the cleared date stays cleared after reload",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "todo-due-date"
+            },
+            "value": ""
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set a future due date afterwards",
+          "target": {
+            "by": "testid",
+            "name": "todo-due-date"
+          },
+          "value": "2099-01-01"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the future date persisted after reload",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "todo-due-date"
+            },
+            "value": "2099-01-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a todo due later is not overdue",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set a past due date afterwards",
+          "target": {
+            "by": "testid",
+            "name": "todo-due-date"
+          },
+          "value": "2020-01-01"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the past-due todo is overdue again",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "mark the todo done",
+          "target": {
+            "by": "testid",
+            "name": "todo-done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a done todo is not overdue",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete our todo to leave the account clean",
+          "target": {
+            "by": "testid",
+            "name": "todo-delete"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo is gone",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} dated todo",
+            "count": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another person's todo due dates are neither seen nor changed",
+      "tags": [
+        "happy-path",
+        "todos",
+        "due-dates",
+        "isolation"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup as user A",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user A email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user A password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user A",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo as user A",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} user A todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set a past due date as user A",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2020-01-01"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A's todo is overdue",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out user A",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup as user B",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user B email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user B password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user B",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B does not see user A's todo",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} user A todo",
+            "count": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B sees no overdue todo",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out user B",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user A email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user A password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign in as user A",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A is back on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A's due date is unchanged",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "todo-due-date"
+            },
+            "value": "2020-01-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A's todo is still overdue",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-overdue"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
