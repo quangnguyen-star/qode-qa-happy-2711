@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Redirect, Route, Switch } from "wouter";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { api, type ProfileUser } from "@/lib/api";
 import { ME_KEY, useMe } from "@/lib/auth";
@@ -29,32 +30,35 @@ export default function App() {
         <Link href="/" className="text-xl font-semibold tracking-tight">
           qa-happy-2711
         </Link>
-        {user && (
-          <div className="flex items-center gap-3 text-sm">
-            <span data-testid="user-name" className="font-medium">
-              {user.displayName ?? user.email}
-            </span>
-            <span data-testid="user-email" className="text-[var(--color-muted-foreground)]">
-              {user.email}
-            </span>
-            <Link href="/shared" className="underline">
-              Shared with me
-            </Link>
-            <Link href="/profile" className="underline">
-              Profile
-            </Link>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-testid="logout"
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-            >
-              Sign out
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-3 text-sm">
+          <ThemeToggle />
+          {user && (
+            <>
+              <span data-testid="user-name" className="font-medium">
+                {user.displayName ?? user.email}
+              </span>
+              <span data-testid="user-email" className="text-[var(--color-muted-foreground)]">
+                {user.email}
+              </span>
+              <Link href="/shared" className="underline">
+                Shared with me
+              </Link>
+              <Link href="/profile" className="underline">
+                Profile
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="logout"
+                disabled={logout.isPending}
+                onClick={() => logout.mutate()}
+              >
+                Sign out
+              </Button>
+            </>
+          )}
+        </div>
       </header>
       {me.isLoading ? (
         <p className="text-sm text-[var(--color-muted-foreground)]">Loading…</p>
@@ -70,7 +74,7 @@ export default function App() {
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
           <Route>
-            <p className="text-gray-500">Not found.</p>
+            <p className="text-[var(--color-muted-foreground)]">Not found.</p>
           </Route>
         </Switch>
       )}
