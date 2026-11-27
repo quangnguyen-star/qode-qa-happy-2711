@@ -182,6 +182,8 @@ function fakeStore() {
   return { store: store as unknown as Store, addKey, revoke, notes, annotations, events };
 }
 
+const NOT_FOUND_TEXT = JSON.stringify({ status: 404, error: "not found" });
+
 const rpc = (method: string, params?: unknown, id: number | undefined = 1) => ({ jsonrpc: "2.0", id, method, params });
 
 function setup() {
@@ -286,7 +288,7 @@ describe("MCP server", () => {
     await call(a, "add_note", { todoId: todo.id, body: "second" });
     expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("first\n\nsecond");
     const refused = await call(a, "add_note", { todoId: todo.id, body: "x".repeat(2000) });
-    expect(refused).toMatchObject({ isError: true, text: NOTE_TOO_LONG });
+    expect(refused).toMatchObject({ isError: true, text: JSON.stringify({ status: 400, field: "body", error: NOTE_TOO_LONG }) });
     expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("first\n\nsecond");
   });
 
@@ -306,8 +308,8 @@ describe("MCP server", () => {
     expect(events).toHaveLength(4);
     expect((await call(a, "add_comment", { todoId: todo.id, body: "" })).isError).toBe(true);
     expect((await call(a, "add_comment", { todoId: todo.id, body: "x".repeat(2001) })).isError).toBe(true);
-    expect((await call(b, "add_comment", { todoId: todo.id, body: "hi" })).text).toBe("not found");
-    expect((await call(b, "get_todo", { id: todo.id })).text).toBe("not found");
+    expect((await call(b, "add_comment", { todoId: todo.id, body: "hi" })).text).toBe(NOT_FOUND_TEXT);
+    expect((await call(b, "get_todo", { id: todo.id })).text).toBe(NOT_FOUND_TEXT);
   });
 
   it("lists stages with the allowed moves resolved to names", async () => {
@@ -334,7 +336,7 @@ describe("MCP server", () => {
     const todo = JSON.parse((await call(a, "create_todo", { title: "t", stage: "doing" })).text) as StagedTodo;
     expect(await call(a, "move_todo", { id: todo.id, stage: "To do" })).toEqual({
       isError: true,
-      text: 'Moving from "Doing" to "To do" is not allowed. Allowed moves from "Doing": Done.',
+      text: JSON.stringify({ status: 409, field: "stage", error: 'Moving from "Doing" to "To do" is not allowed. Allowed moves from "Doing": Done.' }),
     });
     expect(await call(a, "update_todo", { id: todo.id, stage: "To do" })).toMatchObject({ isError: true });
     expect((await call(a, "move_todo", { id: todo.id, stage: "nowhere" })).isError).toBe(true);
@@ -360,7 +362,7 @@ describe("MCP server", () => {
       ["update_subtask", { todoId: todo.id, subtaskId: "any", done: true }],
       ["delete_subtask", { todoId: todo.id, subtaskId: "any" }],
     ] as const) {
-      expect(await call(a, name, args)).toEqual({ isError: true, text: "not found" });
+      expect(await call(a, name, args)).toEqual({ isError: true, text: NOT_FOUND_TEXT });
     }
     expect(JSON.parse((await call(a, "list_todos", {})).text)).toEqual([]);
     expect(JSON.parse((await call(b, "list_todos", {})).text)).toHaveLength(1);
@@ -413,12 +415,12 @@ describe("MCP server", () => {
     expect((await call(a, "add_subtask", { todoId: todo.id, title: " " })).isError).toBe(true);
     expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: sub.id })).isError).toBe(true);
     expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: sub.id, position: -1 })).isError).toBe(true);
-    expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: "missing", done: true })).text).toBe("not found");
-    expect((await call(b, "update_subtask", { todoId: todo.id, subtaskId: sub.id, done: true })).text).toBe("not found");
-    expect((await call(b, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).text).toBe("not found");
+    expect((await call(a, "update_subtask", { todoId: todo.id, subtaskId: "missing", done: true })).text).toBe(NOT_FOUND_TEXT);
+    expect((await call(b, "update_subtask", { todoId: todo.id, subtaskId: sub.id, done: true })).text).toBe(NOT_FOUND_TEXT);
+    expect((await call(b, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).text).toBe(NOT_FOUND_TEXT);
 
     expect((await call(a, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).isError).toBe(false);
     expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).subtasks).toEqual([]);
-    expect((await call(a, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).text).toBe("not found");
+    expect((await call(a, "delete_subtask", { todoId: todo.id, subtaskId: sub.id })).text).toBe(NOT_FOUND_TEXT);
   });
 });

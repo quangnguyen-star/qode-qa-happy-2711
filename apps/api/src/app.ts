@@ -7,16 +7,17 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { annotationsRouter } from "./annotations";
-import { authRouter } from "./auth";
+import { authRouter, requireUser } from "./auth";
 import { commentsRouter } from "./comments";
 import { keysRouter } from "./keys";
 import { mcpRouter } from "./mcp";
+import { listTools } from "./mcp/registry";
 import { listsRouter, sharedListsRouter } from "./lists";
 import { savedFiltersRouter } from "./savedFilters";
 import { stagesRouter } from "./stages";
 import { createDbStore, type Store } from "./store";
 import { subtasksRouter } from "./subtasks";
-import { tagsRouter, todosRouter } from "./todos";
+import { sendAttachment, tagsRouter, todosRouter } from "./todos";
 
 export function createApp(store: Store = createDbStore()) {
   const app = express();
@@ -59,6 +60,18 @@ export function createApp(store: Store = createDbStore()) {
     rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: "draft-7", legacyHeaders: false }),
     authRouter(store),
   );
+  // Public on purpose: the unguessable, short-lived token is the credential, and a miss never says whose it was.
+  app.get("/api/attachments/dl/:token", async (req, res) => {
+    const att = await store.resolveAttachmentLink(req.params.token);
+    if (!att) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    sendAttachment(res, att);
+  });
+  app.get("/api/mcp-tools", requireUser(store), (_req, res) => {
+    res.json(listTools());
+  });
   app.use("/api/todos/:id/comments", commentsRouter(store));
   app.use("/api/todos/:id/subtasks", subtasksRouter(store));
   app.use("/api/todos", todosRouter(store));

@@ -113,6 +113,22 @@ export const todoAttachments = pgTable(
   (t) => [index("todo_attachments_todo_id_idx").on(t.todoId)],
 );
 
+/** Short-lived public download links for attachments; only the hash of the token is stored. */
+export const attachmentLinks = pgTable(
+  "attachment_links",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    attachmentId: text("attachment_id")
+      .notNull()
+      .references(() => todoAttachments.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("attachment_links_expires_at_idx").on(t.expiresAt)],
+);
+
 /** A user's private annotation on one of their todos, one per (user, todo, view). */
 export const todoAnnotations = pgTable(
   "todo_annotations",

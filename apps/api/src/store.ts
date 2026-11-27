@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pino from "pino";
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, db, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
+import { apiKeys, attachmentLinks, db, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type ActivityKind, type Annotation, type AnnotationView, type Comment, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type ThreadItem, type TodoDetail, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
+export const ATTACHMENT_LINK_TTL_MS = 10 * 60 * 1000;
 
 export interface TodoFilter {
   listId?: string;
@@ -26,7 +27,8 @@ export const defaultSortDir = (sortBy: SortKey | undefined): SortDir => (sortBy 
 export const escapeLike = (q: string) => q.replace(/[\\%_]/g, "\\$&");
 
 /** Who made a write: the user in the app, or Claude through MCP. */
-export type WriteOptions = { source?: NoteSource };
+/** `name` labels an attachment in its activity event; it defaults to image.png / image.jpg. */
+export type WriteOptions = { source?: NoteSource; name?: string };
 
 const NOTE_MAX_LENGTH = 2000;
 
@@ -113,6 +115,7 @@ export interface Store {
     todoId: string,
     contentType: Attachment["contentType"],
     data: Buffer,
+    opts?: WriteOptions,
   ): Promise<AddAttachmentResult>;
   /** Null unless the attachment belongs to one of the user's own todos. */
   getAttachment(
@@ -120,7 +123,11 @@ export interface Store {
     todoId: string,
     attId: string,
   ): Promise<{ contentType: Attachment["contentType"]; data: Buffer } | null>;
-  removeAttachment(userId: string, todoId: string, attId: string): Promise<boolean>;
+  removeAttachment(userId: string, todoId: string, attId: string, opts?: WriteOptions): Promise<boolean>;
+  /** A random single-use-ish token (only its hash is stored) for the public download route; null unless the attachment is the user's. Prunes expired links. */
+  createAttachmentLink(userId: string, todoId: string, attId: string): Promise<{ token: string; expiresAt: string } | null>;
+  /** The image behind an unexpired token; null when unknown or expired. */
+  resolveAttachmentLink(token: string): Promise<{ contentType: Attachment["contentType"]; data: Buffer } | null>;
   /** The user's own annotations for one view. */
   listAnnotations(userId: string, view: AnnotationView): Promise<Annotation[]>;
   /** Creates or updates the single annotation for (user, todo, view). Null unless the todo is the user's. */
@@ -262,6 +269,8 @@ async function withStages(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> 
     return toTodo(row, stage);
   });
 }
+
+const defaultAttachmentName = (contentType: string) => (contentType === "image/png" ? "image.png" : "image.jpg");
 
 function toAttachment(row: Omit<typeof todoAttachments.$inferSelect, "data">): Attachment {
   return {
@@ -694,6 +703,20 @@ export function createDbStore(): Store {
         }
         const oldEffort = current.effortHours == null ? null : Number(current.effortHours);
         if (patch.effortHours !== undefined && patch.effortHours !== oldEffort) events.push({ kind: "effort_changed", data: { from: oldEffort, to: patch.effortHours } });
+        if (patch.tags !== undefined) {
+          const before = new Set(current.tags ?? []);
+          const after = new Set(patch.tags);
+          const added = [...after].filter((t) => !before.has(t));
+          const removed = [...before].filter((t) => !after.has(t));
+          if (added.length > 0) events.push({ kind: "tags_changed", data: { added } });
+          if (removed.length > 0) events.push({ kind: "tags_changed", data: { removed } });
+        }
+        if (patch.listId !== undefined && patch.listId !== (current.listId ?? null)) {
+          const ids = [current.listId, patch.listId].filter((v): v is string => !!v);
+          const named = ids.length ? await tx.select({ id: lists.id, name: lists.name }).from(lists).where(inArray(lists.id, ids)) : [];
+          const nameOf = (id: string | null) => (id ? (named.find((l) => l.id === id)?.name ?? null) : null);
+          events.push({ kind: "list_changed", data: { from: nameOf(current.listId ?? null), to: nameOf(patch.listId) } });
+        }
         const [row] = await tx
           .update(todos)
           .set({ ...set, ...move })
@@ -813,7 +836,7 @@ export function createDbStore(): Store {
         lateCount: row.lateCount,
       };
     },
-    async addAttachment(userId, todoId, contentType, data) {
+    async addAttachment(userId, todoId, contentType, data, opts) {
       return db.transaction(async (tx) => {
         const [todo] = await tx
           .select({ id: todos.id })
@@ -832,6 +855,7 @@ export function createDbStore(): Store {
             size: todoAttachments.size,
             createdAt: todoAttachments.createdAt,
           });
+        await insertEvents(tx, todoId, userId, opts?.source ?? "user", [{ kind: "attachment_added", data: { name: opts?.name ?? defaultAttachmentName(contentType) } }]);
         return toAttachment(row);
       });
     },
@@ -843,12 +867,38 @@ export function createDbStore(): Store {
         .limit(1);
       return row ? { contentType: row.contentType as Attachment["contentType"], data: row.data } : null;
     },
-    async removeAttachment(userId, todoId, attId) {
-      const rows = await db
-        .delete(todoAttachments)
+    async removeAttachment(userId, todoId, attId, opts) {
+      return db.transaction(async (tx) => {
+        const rows = await tx
+          .delete(todoAttachments)
+          .where(and(eq(todoAttachments.id, attId), eq(todoAttachments.todoId, todoId), eq(todoAttachments.userId, userId)))
+          .returning({ id: todoAttachments.id, contentType: todoAttachments.contentType });
+        if (rows.length === 0) return false;
+        await insertEvents(tx, todoId, userId, opts?.source ?? "user", [{ kind: "attachment_removed", data: { name: opts?.name ?? defaultAttachmentName(rows[0].contentType) } }]);
+        return true;
+      });
+    },
+    async createAttachmentLink(userId, todoId, attId) {
+      const [att] = await db
+        .select({ id: todoAttachments.id })
+        .from(todoAttachments)
         .where(and(eq(todoAttachments.id, attId), eq(todoAttachments.todoId, todoId), eq(todoAttachments.userId, userId)))
-        .returning({ id: todoAttachments.id });
-      return rows.length > 0;
+        .limit(1);
+      if (!att) return null;
+      await db.delete(attachmentLinks).where(sql`${attachmentLinks.expiresAt} <= now()`);
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(Date.now() + ATTACHMENT_LINK_TTL_MS);
+      await db.insert(attachmentLinks).values({ tokenHash: createHash("sha256").update(token).digest("hex"), attachmentId: att.id, userId, expiresAt });
+      return { token, expiresAt: expiresAt.toISOString() };
+    },
+    async resolveAttachmentLink(token) {
+      const [row] = await db
+        .select({ contentType: todoAttachments.contentType, data: todoAttachments.data })
+        .from(attachmentLinks)
+        .innerJoin(todoAttachments, eq(todoAttachments.id, attachmentLinks.attachmentId))
+        .where(and(eq(attachmentLinks.tokenHash, createHash("sha256").update(token).digest("hex")), sql`${attachmentLinks.expiresAt} > now()`))
+        .limit(1);
+      return row ? { contentType: row.contentType as Attachment["contentType"], data: row.data } : null;
     },
     async listAnnotations(userId, view) {
       const rows = await db

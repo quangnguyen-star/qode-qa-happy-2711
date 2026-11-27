@@ -94,6 +94,19 @@ function parseTodoFilter(query: Request["query"]): TodoFilter | string {
   };
 }
 
+/** The headers every attachment download carries, whether authenticated or via a link. */
+export function sendAttachment(res: Response, att: { contentType: string; data: Buffer }) {
+  res
+    .status(200)
+    .set({
+      "Content-Type": att.contentType,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=0, must-revalidate",
+      "Content-Disposition": "inline",
+    })
+    .send(att.data);
+}
+
 export function tagsRouter(store: Store): Router {
   const router = Router();
   router.use(requireUser(store));
@@ -270,15 +283,7 @@ export function todosRouter(store: Store): Router {
       res.status(404).json({ error: "Attachment not found" });
       return;
     }
-    res
-      .status(200)
-      .set({
-        "Content-Type": att.contentType,
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, max-age=0, must-revalidate",
-        "Content-Disposition": "inline",
-      })
-      .send(att.data);
+    sendAttachment(res, att);
   });
 
   router.delete("/:id/attachments/:attId", async (req, res) => {

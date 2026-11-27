@@ -184,7 +184,7 @@ export type Comment = z.infer<typeof CommentSchema>;
 export const CommentBodySchema = z.object({ body: z.string().trim().min(1).max(COMMENT_MAX) });
 export type CommentBody = z.infer<typeof CommentBodySchema>;
 
-export const ActivityKindSchema = z.enum(["created", "stage_moved", "done", "reopened", "priority_changed", "dates_changed", "effort_changed", "subtask_ticked"]);
+export const ActivityKindSchema = z.enum(["created", "stage_moved", "done", "reopened", "priority_changed", "dates_changed", "effort_changed", "subtask_ticked", "tags_changed", "list_changed", "attachment_added", "attachment_removed"]);
 export type ActivityKind = z.infer<typeof ActivityKindSchema>;
 
 export const ActivitySchema = z.object({
