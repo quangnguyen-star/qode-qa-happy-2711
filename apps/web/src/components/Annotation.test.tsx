@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { ApiError, type Annotation } from "../lib/api";
+import { ToastProvider } from "@/components/ui/toast";
 import { AnnotateControl } from "./Annotation";
 
 const mocks = vi.hoisted(() => ({
@@ -30,9 +31,11 @@ function setup(existing: Annotation[] = [], onParentClick = vi.fn()) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <div onClick={onParentClick} onPointerDown={onParentClick}>
-        <AnnotateControl todoId="t1" todoTitle="Buy milk" view="list" />
-      </div>
+      <ToastProvider>
+        <div onClick={onParentClick} onPointerDown={onParentClick}>
+          <AnnotateControl todoId="t1" todoTitle="Buy milk" view="list" />
+        </div>
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return { onParentClick };
@@ -77,8 +80,22 @@ test("delete removes the marker", async () => {
   mocks.deleteAnnotation.mockResolvedValue(undefined);
   await userEvent.click(await screen.findByTestId("annotation-marker"));
   await userEvent.click(screen.getByRole("button", { name: 'Delete annotation for "Buy milk"' }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(screen.queryByTestId("annotation-marker")).toBeNull());
-  expect(mocks.deleteAnnotation).toHaveBeenCalledWith("t1", "list");
+  expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
+  act(() => void window.dispatchEvent(new Event("pagehide")));
+  await waitFor(() => expect(mocks.deleteAnnotation).toHaveBeenCalledWith("t1", "list"));
+});
+
+test("undo brings the annotation back without a server call", async () => {
+  setup([ann("old")]);
+  await userEvent.click(await screen.findByTestId("annotation-marker"));
+  await userEvent.click(screen.getByRole("button", { name: 'Delete annotation for "Buy milk"' }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(screen.getByTestId("annotation-marker")).toBeInTheDocument();
+  act(() => void window.dispatchEvent(new Event("pagehide")));
+  expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
 });
 
 test("Escape closes the editor", async () => {

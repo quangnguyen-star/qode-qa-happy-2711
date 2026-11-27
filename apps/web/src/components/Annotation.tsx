@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { Field } from "@/components/ui/field";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import type { AnnotationView } from "../lib/api";
 import { useAnnotations } from "../lib/useAnnotations";
 
@@ -24,7 +28,9 @@ export function AnnotateControl({
   view: AnnotationView;
 }) {
   const { annotationFor, save, remove } = useAnnotations(view);
-  const annotation = annotationFor(todoId);
+  const [hidden, setHidden] = useState(false);
+  const annotation = hidden ? undefined : annotationFor(todoId);
+  const [confirming, setConfirming] = useState(false);
   const [mode, setMode] = useState<Mode>("closed");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -32,8 +38,19 @@ export function AnnotateControl({
 
   const close = () => {
     setMode("closed");
+    setConfirming(false);
     setError(null);
   };
+
+  const { remove: removeAnnotation } = useUndoableDelete({
+    label: "Annotation",
+    onHide: () => setHidden(true),
+    onRestore: () => setHidden(false),
+    commit: async () => {
+      await remove.mutateAsync(todoId);
+      setHidden(false);
+    },
+  });
 
   useEffect(() => {
     if (mode === "closed") return;
@@ -80,17 +97,13 @@ export function AnnotateControl({
     }
   };
 
-  const onDelete = async () => {
-    try {
-      await remove.mutateAsync(todoId);
-      close();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete the annotation.");
-    }
+  const onDelete = () => {
+    close();
+    removeAnnotation();
   };
 
   const errorEl = error && (
-    <p role="alert" data-testid="annotation-error" className="text-xs text-red-600">
+    <p role="alert" data-testid="annotation-error" className="text-xs text-[var(--color-destructive)]">
       {error}
     </p>
   );
@@ -111,31 +124,33 @@ export function AnnotateControl({
         if (e.key === "Escape" && mode !== "closed") close();
       }}
     >
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="sm"
         data-testid="annotate-button"
         aria-label={`Annotate "${todoTitle}"`}
         aria-expanded={mode !== "closed"}
-        className="rounded border px-1.5 py-0.5 text-xs"
         onClick={onAnnotate}
       >
         Annotate
-      </button>
+      </Button>
       {annotation && (
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           data-testid="annotation-marker"
           aria-label={`Annotation for "${todoTitle}"`}
-          className="rounded border px-1.5 py-0.5 text-xs"
           onClick={onMarker}
         >
           Note
-        </button>
+        </Button>
       )}
       {annotation?.source === "claude" && (
         <span
           data-testid={`annotation-claude-${annotation.id}`}
-          className="rounded border px-1.5 py-0.5 text-xs"
+          className="rounded border border-[var(--color-input)] px-1.5 py-0.5 text-xs"
         >
           via Claude
         </span>
@@ -145,31 +160,41 @@ export function AnnotateControl({
           role="group"
           data-testid="annotation-note"
           aria-label={`Note for "${todoTitle}"`}
-          className="absolute left-0 top-full z-20 mt-1 w-64 space-y-2 rounded border bg-white p-2 text-sm shadow"
+          className="absolute left-0 top-full z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border border-[var(--color-input)] bg-[var(--color-card)] p-3 text-sm text-[var(--color-card-foreground)] shadow-md"
         >
           <p className="whitespace-pre-wrap break-words">{annotation.body}</p>
           {errorEl}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              data-testid="annotation-edit"
-              aria-label={`Edit annotation for "${todoTitle}"`}
-              className="rounded border px-1.5 py-0.5 text-xs"
-              onClick={openEditor}
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              data-testid="annotation-delete"
-              aria-label={`Delete annotation for "${todoTitle}"`}
-              className="rounded border px-1.5 py-0.5 text-xs"
-              disabled={remove.isPending}
-              onClick={onDelete}
-            >
-              Delete
-            </button>
-          </div>
+          {confirming ? (
+            <ConfirmInline
+              message="Delete this annotation?"
+              onConfirm={onDelete}
+              onCancel={() => setConfirming(false)}
+            />
+          ) : (
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="annotation-edit"
+                aria-label={`Edit annotation for "${todoTitle}"`}
+                onClick={openEditor}
+              >
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                data-testid="annotation-delete"
+                aria-label={`Delete annotation for "${todoTitle}"`}
+                disabled={remove.isPending}
+                onClick={() => setConfirming(true)}
+              >
+                Delete
+              </Button>
+            </div>
+          )}
         </div>
       )}
       {mode === "editor" && (
@@ -177,44 +202,48 @@ export function AnnotateControl({
           role="group"
           data-testid="annotation-editor"
           aria-label={`Annotation editor for "${todoTitle}"`}
-          className="absolute left-0 top-full z-20 mt-1 w-64 space-y-2 rounded border bg-white p-2 text-sm shadow"
+          className="absolute left-0 top-full z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border border-[var(--color-input)] bg-[var(--color-card)] p-3 text-sm text-[var(--color-card-foreground)] shadow-md"
         >
-          <textarea
-            data-testid="annotation-input"
-            aria-label={`Annotation text for "${todoTitle}"`}
-            className="w-full rounded border p-1"
-            rows={3}
-            value={draft}
-            autoFocus
-            onChange={(e) => {
-              setDraft(e.target.value);
-              setError(null);
-            }}
-          />
-          <p className="text-xs text-gray-500">
+          <Field id={`annotation-field-${todoId}`} label="Annotation">
+            <textarea
+              data-testid="annotation-input"
+              aria-label={`Annotation text for "${todoTitle}"`}
+              className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+              rows={3}
+              value={draft}
+              autoFocus
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setError(null);
+              }}
+            />
+          </Field>
+          <p className="text-xs text-[var(--color-muted-foreground)]">
             {draft.length}/{ANNOTATION_MAX}
           </p>
           {errorEl}
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               data-testid="annotation-save"
               aria-label={`Save annotation for "${todoTitle}"`}
-              className="rounded border px-1.5 py-0.5 text-xs"
               disabled={save.isPending}
               onClick={onSave}
             >
               Save
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               data-testid="annotation-cancel"
               aria-label={`Cancel annotation for "${todoTitle}"`}
-              className="rounded border px-1.5 py-0.5 text-xs"
               onClick={close}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}

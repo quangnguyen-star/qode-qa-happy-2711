@@ -1,8 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, type Subtask } from "@/lib/api";
+
+const REQUIRED = "Subtask title is required";
 
 export const subtasksKey = (todoId: string) => ["subtasks", todoId] as const;
 
@@ -26,6 +34,56 @@ export function SubtaskProgress({
   );
 }
 
+// Delete for one subtask: one inline confirmation, then the row hides and the delete waits out the undo window.
+function SubtaskDelete({
+  todoId,
+  todoTitle,
+  subtask,
+  onHidden,
+  onDeleted,
+}: {
+  todoId: string;
+  todoTitle: string;
+  subtask: Subtask;
+  onHidden: (id: string, hidden: boolean) => void;
+  onDeleted: () => Promise<unknown>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const { remove } = useUndoableDelete({
+    label: `Subtask "${subtask.title}"`,
+    onHide: () => onHidden(subtask.id, true),
+    onRestore: () => onHidden(subtask.id, false),
+    commit: async () => {
+      await api.deleteSubtask(todoId, subtask.id);
+      await onDeleted();
+    },
+  });
+
+  if (confirming) {
+    return (
+      <ConfirmInline
+        message={`Delete subtask "${subtask.title}"?`}
+        onConfirm={() => {
+          setConfirming(false);
+          remove();
+        }}
+        onCancel={() => setConfirming(false)}
+      />
+    );
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-label={`Delete subtask "${subtask.title}" of "${todoTitle}"`}
+      onClick={() => setConfirming(true)}
+    >
+      Delete
+    </Button>
+  );
+}
+
 export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: string }) {
   const queryClient = useQueryClient();
   const key = subtasksKey(todoId);
@@ -33,9 +91,19 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const newInput = useRef<HTMLInputElement>(null);
   const query = useQuery({ queryKey: key, queryFn: () => api.listSubtasks(todoId) });
   const items = [...(Array.isArray(query.data) ? query.data : [])].sort((a, b) => a.position - b.position);
-  const doneCount = items.filter((s) => s.done).length;
+  const visible = items.filter((s) => !hidden.has(s.id));
+  const doneCount = visible.filter((s) => s.done).length;
+  const setRowHidden = (id: string, isHidden: boolean) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (isHidden) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["todos"] });
@@ -71,18 +139,12 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
     },
     onSettled: refresh,
   });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.deleteSubtask(todoId, id),
-    onSuccess: refresh,
-    onError: fail,
-  });
-
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const trimmed = newTitle.trim();
     if (!trimmed) {
-      setError("Subtask title is required");
+      setError(REQUIRED);
       return;
     }
     add.mutate(trimmed);
@@ -111,18 +173,34 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
   return (
     <div data-testid={`subtasks-${todoId}`} className="space-y-2 text-sm">
       <p data-testid={`subtasks-progress-${todoId}`} className="text-[var(--color-muted-foreground)]">
-        {doneCount} of {items.length} done
+        {doneCount} of {visible.length} done
       </p>
+      {query.isLoading && <ListSkeleton rows={2} label="Loading subtasks" />}
       {query.isError && (
-        <p role="status" className="text-[var(--color-destructive)]">
-          {query.error.message}
-        </p>
+        <ErrorNotice
+          title="Could not load the subtasks"
+          message="Check your connection, then try again."
+          retry={() => void query.refetch()}
+        />
+      )}
+      {!query.isLoading && !query.isError && visible.length === 0 && (
+        <EmptyState
+          title="No subtasks yet"
+          body="Break this todo into smaller steps."
+          action={{ label: "Add a subtask", onClick: () => newInput.current?.focus() }}
+        />
       )}
       <ul className="space-y-1">
         {items.map((s, i) => (
-          <li key={s.id} data-testid={`subtask-${s.id}`} className="flex flex-wrap items-center gap-1">
+          <li
+            key={s.id}
+            data-testid={`subtask-${s.id}`}
+            hidden={hidden.has(s.id)}
+            className="flex flex-wrap items-center gap-1"
+          >
             <input
               type="checkbox"
+              className="size-5 accent-[var(--color-primary)] pointer-coarse:size-6"
               aria-label={`Mark subtask "${s.title}" of "${todoTitle}" as done`}
               checked={s.done}
               onChange={() => update.mutate({ id: s.id, patch: { done: !s.done } })}
@@ -130,7 +208,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
             {editing === s.id ? (
               <Input
                 autoFocus
-                className="h-7 flex-1"
+                className="h-8 min-w-0 flex-1 pointer-coarse:h-11"
                 aria-label={`Subtask title for "${s.title}" of "${todoTitle}"`}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -179,32 +257,39 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
             >
               Down
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`Delete subtask "${s.title}" of "${todoTitle}"`}
-              onClick={() => remove.mutate(s.id)}
-            >
-              Delete
-            </Button>
+            <SubtaskDelete
+              todoId={todoId}
+              todoTitle={todoTitle}
+              subtask={s}
+              onHidden={setRowHidden}
+              onDeleted={refresh}
+            />
           </li>
         ))}
       </ul>
-      <form onSubmit={submit} noValidate className="flex gap-2">
-        <Input
-          aria-label={`New subtask for "${todoTitle}"`}
-          placeholder="Subtask title"
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-        />
-        <Button type="submit" aria-label={`Add subtask to "${todoTitle}"`} disabled={add.isPending}>
+      <form onSubmit={submit} noValidate className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field
+            id={`new-subtask-${todoId}`}
+            label="New subtask"
+            error={error === REQUIRED ? error : undefined}
+          >
+            <Input
+              ref={newInput}
+              aria-label={`New subtask for "${todoTitle}"`}
+              placeholder="Subtask title"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Button type="submit" variant="secondary" aria-label={`Add subtask to "${todoTitle}"`} disabled={add.isPending}>
           Add
         </Button>
       </form>
-      {error && (
+      {error && error !== REQUIRED && (
         <p role="alert" className="text-[var(--color-destructive)]">
-          {error}
+          {error}. Your change was not saved - try again.
         </p>
       )}
     </div>

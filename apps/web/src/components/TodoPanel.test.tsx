@@ -188,3 +188,21 @@ test("an owner's fields are enabled", async () => {
   expect(inert(screen.getByLabelText('Description for "Write report" in details'))).toBe(false);
   expect(screen.queryByTestId("todo-panel-readonly")).toBeNull();
 });
+
+test("Tab wraps inside the open panel and the panel is modal", async () => {
+  window.history.replaceState(null, "", "/?sort=due&todo=t1");
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail())));
+  renderApp();
+  await screen.findByDisplayValue("Write report");
+  const panel = screen.getByTestId("todo-panel");
+  expect(panel.getAttribute("aria-modal")).toBe("true");
+  const focusable = Array.from(
+    panel.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])"),
+  ).filter((el) => !el.closest("[hidden]"));
+  const last = focusable[focusable.length - 1];
+  last.focus();
+  fireEvent.keyDown(last, { key: "Tab" });
+  expect(document.activeElement).toBe(focusable[0]);
+  fireEvent.keyDown(focusable[0], { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(last);
+});

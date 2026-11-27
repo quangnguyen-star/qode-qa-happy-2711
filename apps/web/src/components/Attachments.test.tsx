@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { Attachments } from "./Attachments";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -16,7 +17,11 @@ function setup(attachments = [att("a1")], response?: Response) {
   const fetchMock = vi.fn().mockImplementation(async () => response ?? new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", fetchMock);
   const onChange = vi.fn();
-  render(<Attachments todoId="t1" attachments={attachments} onChange={onChange} />);
+  render(
+    <ToastProvider>
+      <Attachments todoId="t1" attachments={attachments} onChange={onChange} />
+    </ToastProvider>,
+  );
   return { fetchMock, onChange };
 }
 
@@ -76,12 +81,31 @@ test("lightbox opens and closes with the button and Escape", async () => {
   expect(screen.queryByTestId("attachment-full")).toBeNull();
 });
 
-test("delete sends DELETE and notifies the parent", async () => {
+test("delete asks once, hides the image and sends DELETE when the undo window ends", async () => {
   const { fetchMock, onChange } = setup();
   await userEvent.click(screen.getByTestId("attachment-delete"));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  act(() => void window.dispatchEvent(new Event("pagehide")));
   await waitFor(() => expect(onChange).toHaveBeenCalled());
   expect(fetchMock).toHaveBeenCalledWith(
     "/api/todos/t1/attachments/a1",
     expect.objectContaining({ method: "DELETE" }),
   );
+});
+
+test("undo restores the image without a request", async () => {
+  const { fetchMock } = setup();
+  await userEvent.click(screen.getByTestId("attachment-delete"));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  act(() => void window.dispatchEvent(new Event("pagehide")));
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getByTestId("attachment-delete")).toBeTruthy();
+});
+
+test("shows an empty state with one primary action when there are no images", () => {
+  setup([]);
+  expect(screen.getByText("No images yet")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Choose an image" })).toBeTruthy();
 });

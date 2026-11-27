@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Note } from "@/components/Note";
+import { Field } from "@/components/ui/field";
 import type { DueTodo } from "@/lib/api";
 
 export const NOTE_MAX = 2000;
@@ -22,6 +23,7 @@ export function NoteEditor({
   const [draft, setDraft] = useState(todo.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const sfx = scope ? ` in ${scope}` : "";
+  const fieldId = useId();
 
   async function save(note: string | null) {
     setError(null);
@@ -90,19 +92,22 @@ export function NoteEditor({
       )}
       {editing && (
         <div className="space-y-2">
-          <textarea
-            data-testid={inline ? `todo-note-input-${scope}` : "todo-note-input"}
-            aria-label={`Description for "${todo.title}"${sfx}`}
-            className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
-            rows={4}
-            maxLength={NOTE_MAX}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={inline ? saveOnBlur : undefined}
-          />
+          <Field id={`${fieldId}-note`} label="Description" hint={`Up to ${NOTE_MAX} characters`}>
+            <textarea
+              data-testid={inline ? `todo-note-input-${scope}` : "todo-note-input"}
+              aria-label={`Description for "${todo.title}"${sfx}`}
+              className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              rows={4}
+              maxLength={NOTE_MAX}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={inline ? saveOnBlur : undefined}
+            />
+          </Field>
           {!inline && (
             <Button
               type="button"
+              variant="primary"
               size="sm"
               data-testid="todo-note-save"
               aria-label={`Save description for "${todo.title}"${sfx}`}

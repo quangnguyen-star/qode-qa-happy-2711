@@ -87,7 +87,7 @@ export function Note({ source }: { source: string }) {
   return (
     <div
       data-testid="todo-note"
-      className="space-y-2 text-sm [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5"
+      className="min-w-0 space-y-2 break-words text-sm [&_a]:underline [&_pre]:overflow-x-auto [&_ul]:list-disc [&_ul]:pl-5"
     >
       {renderBlocks(source)}
     </div>

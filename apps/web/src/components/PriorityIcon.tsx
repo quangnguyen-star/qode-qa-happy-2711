@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Flag } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, type Priority } from "@/lib/api";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
@@ -12,10 +12,10 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
 };
 const LEVELS: Priority[] = ["urgent", "high", "medium", "low", "none"];
 const COLOR: Record<Priority, string> = {
-  urgent: "text-red-600",
-  high: "text-orange-500",
-  medium: "text-yellow-500",
-  low: "text-blue-500",
+  urgent: "text-[var(--color-destructive)]",
+  high: "text-[var(--color-warning)]",
+  medium: "text-[var(--color-info)]",
+  low: "text-[var(--color-success)]",
   none: "text-[var(--color-muted-foreground)]",
 };
 
@@ -24,11 +24,13 @@ export function PriorityIcon({
   title,
   priority,
   scope,
+  showLabel = false,
 }: {
   todoId: string;
   title: string;
   priority: Priority | undefined;
   scope?: string;
+  showLabel?: boolean;
 }) {
   const sfx = scope ? ` in ${scope}` : "";
   const tid = scope ? `-${scope}` : "";
@@ -36,6 +38,7 @@ export function PriorityIcon({
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const set = useMutation({
     mutationFn: (p: Priority) => api.setTodoPriority(todoId, p),
     onSuccess: () => {
@@ -47,14 +50,24 @@ export function PriorityIcon({
   });
 
   return (
-    <span className="relative inline-flex shrink-0 items-center">
+    <span
+      className="relative inline-flex shrink-0 items-center gap-2"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={trigger}
         type="button"
         data-testid={`priority-icon-${todoId}${tid}`}
         aria-label={`Priority of "${title}"${sfx}: ${PRIORITY_LABEL[level]}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`inline-flex h-6 w-6 items-center justify-center rounded ${COLOR[level]}`}
+        className={`inline-flex h-6 w-6 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] pointer-coarse:h-11 pointer-coarse:w-11 ${COLOR[level]}`}
         onClick={() => setOpen((o) => !o)}
       >
         <Flag
@@ -63,6 +76,11 @@ export function PriorityIcon({
           fill={level === "none" ? "none" : "currentColor"}
         />
       </button>
+      {showLabel && (
+        <span aria-hidden="true" className="text-sm text-[var(--color-foreground)]">
+          {PRIORITY_LABEL[level]}
+        </span>
+      )}
       {open && (
         <span
           role="menu"
@@ -77,7 +95,7 @@ export function PriorityIcon({
               aria-checked={l === level}
               data-testid={`priority-option-${todoId}-${l}${tid}`}
               aria-label={`Set priority of "${title}"${sfx} to ${PRIORITY_LABEL[l]}`}
-              className="rounded px-2 py-1 text-left hover:bg-black/10"
+              className="rounded px-2 py-1 text-left hover:bg-[var(--color-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] pointer-coarse:min-h-11"
               onClick={() => {
                 setOpen(false);
                 if (l !== level) set.mutate(l);
@@ -89,7 +107,7 @@ export function PriorityIcon({
         </span>
       )}
       {error && (
-        <span role="alert" className="sr-only">
+        <span role="alert" className="text-xs text-[var(--color-destructive)]">
           {error}
         </span>
       )}

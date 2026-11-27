@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Note } from "@/components/Note";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorNotice } from "@/components/ui/error-notice";
+import { Field } from "@/components/ui/field";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, type Activity, type Comment } from "@/lib/api";
 
 const COMMENT_MAX = 2000;
@@ -89,7 +95,18 @@ function CommentItem({
   const [draft, setDraft] = useState(comment.body);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const name = `${comment.body} (${comment.id})`;
+  const { remove } = useUndoableDelete({
+    label: "Comment",
+    onHide: () => setHidden(true),
+    onRestore: () => setHidden(false),
+    commit: async () => {
+      await api.deleteComment(todoId, comment.id);
+      await onChanged();
+    },
+  });
 
   async function run(call: () => Promise<unknown>, after?: () => void) {
     setBusy(true);
@@ -115,7 +132,11 @@ function CommentItem({
   }
 
   return (
-    <li data-testid={`thread-comment-${comment.id}`} className="space-y-1 rounded-md border border-[var(--color-input)] p-2">
+    <li
+      data-testid={`thread-comment-${comment.id}`}
+      hidden={hidden}
+      className="space-y-1 rounded-lg border border-[var(--color-input)] p-2"
+    >
       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
         <span>Comment</span>
         <time dateTime={comment.createdAt}>{formatTime(comment.createdAt)}</time>
@@ -124,21 +145,23 @@ function CommentItem({
       </div>
       {editing ? (
         <div className="space-y-1">
-          <textarea
-            data-testid={`thread-comment-edit-input-${comment.id}`}
-            aria-label={`Edit comment ${comment.id}`}
-            className="min-h-20 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
+          <Field id={`thread-comment-edit-field-${comment.id}`} label="Edit comment" error={error ?? undefined}>
+            <textarea
+              data-testid={`thread-comment-edit-input-${comment.id}`}
+              aria-label={`Edit comment ${comment.id}`}
+              className="min-h-24 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </Field>
           <div className="flex gap-2">
-            <Button type="button" size="sm" disabled={busy} data-testid={`thread-comment-save-${comment.id}`} aria-label={`Save comment ${comment.id}`} onClick={save}>
+            <Button type="button" variant="primary" size="sm" disabled={busy} data-testid={`thread-comment-save-${comment.id}`} aria-label={`Save comment ${comment.id}`} onClick={save}>
               Save
             </Button>
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="secondary"
               data-testid={`thread-comment-cancel-${comment.id}`}
               aria-label={`Cancel editing comment ${comment.id}`}
               onClick={() => {
@@ -154,12 +177,12 @@ function CommentItem({
       ) : (
         <Note source={comment.body} />
       )}
-      {error && (
+      {error && !editing && (
         <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {error}
+          {error}. Your change was not saved - try again.
         </p>
       )}
-      {canModify && !editing && (
+      {canModify && !editing && !confirming && (
         <div className="flex gap-2">
           <Button
             type="button"
@@ -181,19 +204,38 @@ function CommentItem({
             disabled={busy}
             data-testid={`thread-comment-delete-${comment.id}`}
             aria-label={`Delete comment: ${name}`}
-            onClick={() => void run(() => api.deleteComment(todoId, comment.id))}
+            onClick={() => setConfirming(true)}
           >
             Delete
           </Button>
         </div>
       )}
+      {confirming && (
+        <ConfirmInline
+          message="Delete this comment?"
+          onConfirm={() => {
+            setConfirming(false);
+            remove();
+          }}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
     </li>
   );
 }
 
-function Composer({ todoId, onPosted }: { todoId: string; onPosted: () => Promise<unknown> }) {
+function Composer({
+  todoId,
+  onPosted,
+  inputRef,
+}: {
+  todoId: string;
+  onPosted: () => Promise<unknown>;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [postError, setPostError] = useState<string | null>(null);
   const post = useMutation({
     mutationFn: (text: string) => api.addComment(todoId, text),
   });
@@ -205,12 +247,13 @@ function Composer({ todoId, onPosted }: { todoId: string; onPosted: () => Promis
       return;
     }
     setError(null);
+    setPostError(null);
     try {
       await post.mutateAsync(body);
       await onPosted();
       setBody("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setPostError(err instanceof Error ? err.message : "Request failed");
     }
   }
 
@@ -222,23 +265,26 @@ function Composer({ todoId, onPosted }: { todoId: string; onPosted: () => Promis
         void submit();
       }}
     >
-      <textarea
-        data-testid="thread-composer-input"
-        aria-label="New comment"
-        placeholder="Write a comment (Markdown supported)"
-        className="min-h-20 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
-        value={body}
-        onChange={(e) => {
-          setBody(e.target.value);
-          setError(null);
-        }}
-      />
-      {error && (
+      <Field id={`thread-composer-${todoId}`} label="New comment" error={error ?? undefined}>
+        <textarea
+          ref={inputRef}
+          data-testid="thread-composer-input"
+          aria-label="New comment"
+          placeholder="Write a comment (Markdown supported)"
+          className="min-h-24 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          value={body}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      {postError && (
         <p role="alert" data-testid="thread-composer-error" className="text-sm text-[var(--color-destructive)]">
-          {error}
+          {postError}. Your comment was not posted - check it and try again.
         </p>
       )}
-      <Button type="submit" size="sm" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending || body.trim() === ""}>
+      <Button type="submit" variant="secondary" size="sm" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending || body.trim() === ""}>
         Post
       </Button>
     </form>
@@ -251,21 +297,28 @@ export function TodoThread({ todoId, access }: { todoId: string; access: "owner"
   const thread = useQuery({ queryKey: threadKey(todoId), queryFn: () => api.listThread(todoId), retry: false });
   const refresh = () => queryClient.invalidateQueries({ queryKey: threadKey(todoId) });
   const items = Array.isArray(thread.data) ? thread.data : [];
+  const composer = useRef<HTMLTextAreaElement>(null);
 
   return (
     <div data-testid="todo-thread" className="space-y-3">
       <h3 className="text-xs font-medium uppercase tracking-wide text-[var(--color-muted-foreground)]">Thread</h3>
-      {isOwner && <Composer todoId={todoId} onPosted={refresh} />}
+      {isOwner && <Composer todoId={todoId} onPosted={refresh} inputRef={composer} />}
       {thread.isLoading ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">Loading thread…</p>
+        <ListSkeleton rows={3} label="Loading thread" />
       ) : thread.isError ? (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {thread.error instanceof Error ? thread.error.message : "Could not load the thread"}
-        </p>
+        <ErrorNotice
+          title="Could not load the thread"
+          message="Check your connection, then try again."
+          retry={() => void thread.refetch()}
+        />
       ) : items.length === 0 ? (
-        <p data-testid="thread-empty" className="text-sm text-[var(--color-muted-foreground)]">
-          No activity yet.{isOwner ? " Write the first comment above." : ""}
-        </p>
+        <div data-testid="thread-empty">
+          <EmptyState
+            title="No comments yet"
+            body={isOwner ? "Start the conversation about this todo." : "Nothing has been said about this todo yet."}
+            action={isOwner ? { label: "Write a comment", onClick: () => composer.current?.focus() } : undefined}
+          />
+        </div>
       ) : (
         <ol className="space-y-2">
           {items.map((item) =>

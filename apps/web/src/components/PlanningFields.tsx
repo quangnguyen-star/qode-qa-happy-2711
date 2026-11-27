@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { DueTodo, PlanningPatch } from "@/lib/api";
 
@@ -44,12 +45,16 @@ function EffortInput({
   run,
   testId,
   sfx,
+  id,
+  "aria-describedby": describedBy,
 }: {
   todo: Pick<DueTodo, "title" | "effortHours">;
   setError: (e: string | null) => void;
   run: (patch: PlanningPatch) => Promise<void>;
   testId: string;
   sfx: string;
+  id?: string;
+  "aria-describedby"?: string;
 }) {
   const current = todo.effortHours ?? null;
   const [draft, setDraft] = useState(current === null ? "" : String(current));
@@ -69,14 +74,16 @@ function EffortInput({
   }
 
   return (
-    <input
+    <Input
       type="number"
+      id={id}
+      aria-describedby={describedBy}
       min={0}
       max={999}
       step={0.1}
       data-testid={testId}
       aria-label={`Effort hours for "${todo.title}"${sfx}`}
-      className="h-8 w-20 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
+      className="h-8 w-24 pointer-coarse:h-11"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -136,30 +143,36 @@ export function PlanningFields({
   return (
     <div
       data-testid={`planning-fields${tid}`}
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-start gap-3"
       draggable={false}
       onDragStart={(e) => {
         e.preventDefault();
         e.stopPropagation();
       }}
     >
-      <Input
-        type="date"
-        className="h-8 w-auto"
-        data-testid={`planning-start${tid}`}
-        aria-label={`Start date for "${todo.title}"${sfx}`}
-        value={todo.startDate ?? ""}
-        onChange={(e) => setDate("startDate", e.target.value)}
-      />
-      <Input
-        type="date"
-        className="h-8 w-auto"
-        data-testid={`planning-end${tid}`}
-        aria-label={`Expected end for "${todo.title}"${sfx}`}
-        value={todo.dueDate ?? ""}
-        onChange={(e) => setDate("dueDate", e.target.value)}
-      />
-      <EffortInput todo={todo} setError={setError} run={run} testId={`planning-effort${tid}`} sfx={sfx} />
+      <Field id={`planning-start-field-${todo.id}${tid}`} label="Start date">
+        <Input
+          type="date"
+          className="h-8 w-auto pointer-coarse:h-11"
+          data-testid={`planning-start${tid}`}
+          aria-label={`Start date for "${todo.title}"${sfx}`}
+          value={todo.startDate ?? ""}
+          onChange={(e) => setDate("startDate", e.target.value)}
+        />
+      </Field>
+      <Field id={`planning-end-field-${todo.id}${tid}`} label="Expected end">
+        <Input
+          type="date"
+          className="h-8 w-auto pointer-coarse:h-11"
+          data-testid={`planning-end${tid}`}
+          aria-label={`Expected end for "${todo.title}"${sfx}`}
+          value={todo.dueDate ?? ""}
+          onChange={(e) => setDate("dueDate", e.target.value)}
+        />
+      </Field>
+      <Field id={`planning-effort-field-${todo.id}${tid}`} label="Effort (hours)" hint="0 to 999">
+        <EffortInput todo={todo} setError={setError} run={run} testId={`planning-effort${tid}`} sfx={sfx} />
+      </Field>
       <ErrorLine error={error} />
     </div>
   );

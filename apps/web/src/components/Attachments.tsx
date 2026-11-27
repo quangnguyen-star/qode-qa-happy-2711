@@ -1,10 +1,86 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmInline } from "@/components/ui/confirm-inline";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, attachmentUrl, type Attachment } from "@/lib/api";
 
 const MAX_IMAGES = 3;
 const MAX_BYTES = 2 * 1024 * 1024;
 const ACCEPTED = ["image/png", "image/jpeg"];
+
+// One thumbnail with its delete: a single inline confirmation, then it hides and the delete waits out the undo window.
+function AttachmentThumb({
+  todoId,
+  attachment,
+  sfx,
+  onOpen,
+  onHidden,
+  onDeleted,
+}: {
+  todoId: string;
+  attachment: Attachment;
+  sfx: string;
+  onOpen: () => void;
+  onHidden: (id: string, hidden: boolean) => void;
+  onDeleted: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const { remove } = useUndoableDelete({
+    label: "Image",
+    onHide: () => {
+      setHidden(true);
+      onHidden(attachment.id, true);
+    },
+    onRestore: () => {
+      setHidden(false);
+      onHidden(attachment.id, false);
+    },
+    commit: async () => {
+      await api.deleteAttachment(todoId, attachment.id);
+      onDeleted();
+    },
+  });
+
+  return (
+    <div hidden={hidden} className="relative flex flex-col gap-1">
+      <button
+        type="button"
+        aria-label={`View full-size image${sfx}`}
+        className="rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        onClick={onOpen}
+      >
+        <img
+          data-testid="attachment-thumb"
+          src={attachmentUrl(todoId, attachment.id)}
+          alt="Attachment"
+          className="h-16 w-16 rounded-md object-cover"
+        />
+      </button>
+      {confirming ? (
+        <ConfirmInline
+          message="Delete this image?"
+          onConfirm={() => {
+            setConfirming(false);
+            remove();
+          }}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : (
+        <button
+          type="button"
+          data-testid="attachment-delete"
+          aria-label={`Delete image${sfx}`}
+          className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-full border border-[var(--color-input)] bg-[var(--color-background)] text-xs text-[var(--color-foreground)] pointer-coarse:size-11"
+          onClick={() => setConfirming(true)}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function Attachments({
   todoId,
@@ -21,6 +97,16 @@ export function Attachments({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const fileInput = useRef<HTMLInputElement>(null);
+  const visibleCount = attachments.filter((a) => !hidden.has(a.id)).length;
+  const setThumbHidden = (id: string, isHidden: boolean) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (isHidden) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   useEffect(() => {
     if (!open) return;
@@ -56,54 +142,42 @@ export function Attachments({
     }
   }
 
-  async function onDelete(attId: string) {
-    setError(null);
-    try {
-      await api.deleteAttachment(todoId, attId);
-      onChange();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
-    }
-  }
-
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {attachments.slice(0, MAX_IMAGES).map((a) => (
-          <div key={a.id} className="relative">
-            <button type="button" aria-label={`View full-size image${sfx}`} onClick={() => setOpen(a.id)}>
-              <img
-                data-testid="attachment-thumb"
-                src={attachmentUrl(todoId, a.id)}
-                alt="Attachment"
-                className="h-16 w-16 rounded-md object-cover"
-              />
-            </button>
-            <button
-              type="button"
-              data-testid="attachment-delete"
-              aria-label={`Delete image${sfx}`}
-              className="absolute right-0 top-0 rounded-full bg-[var(--color-background)] px-1.5 text-xs"
-              onClick={() => onDelete(a.id)}
-            >
-              ×
-            </button>
-          </div>
+          <AttachmentThumb
+            key={a.id}
+            todoId={todoId}
+            attachment={a}
+            sfx={sfx}
+            onOpen={() => setOpen(a.id)}
+            onHidden={setThumbHidden}
+            onDeleted={onChange}
+          />
         ))}
-        {attachments.length < MAX_IMAGES && (
-          <label className="text-sm">
+        {visibleCount < MAX_IMAGES && (
+          <label className="flex min-h-8 items-center text-sm font-medium pointer-coarse:min-h-11">
             Add image
             <input
+              ref={fileInput}
               type="file"
               accept="image/png,image/jpeg"
               data-testid="attachment-add"
-              className="ml-2 text-sm"
+              className="ml-2 min-w-0 text-sm"
               disabled={busy}
               onChange={onPick}
             />
           </label>
         )}
       </div>
+      {visibleCount === 0 && (
+        <EmptyState
+          title="No images yet"
+          body="Attach a PNG or JPEG up to 2 MB."
+          action={{ label: "Choose an image", onClick: () => fileInput.current?.click() }}
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm text-[var(--color-destructive)]">
           {error}

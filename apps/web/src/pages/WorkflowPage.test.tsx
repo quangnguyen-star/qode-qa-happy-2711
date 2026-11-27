@@ -1,11 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { act } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { api, ApiError, type Stage } from "@/lib/api";
 import WorkflowPage from "./WorkflowPage";
 
 afterEach(() => vi.restoreAllMocks());
+
+// The delete fires when the 5 s undo window ends, on pagehide or on navigation.
+const flushPendingDeletes = () => act(() => void window.dispatchEvent(new Event("pagehide")));
 
 const stages: Stage[] = [
   { id: "s1", name: "Todo", color: "#111111", position: 0, category: "not_started", allowedNext: null },
@@ -16,7 +21,9 @@ const stages: Stage[] = [
 function setup() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <WorkflowPage />
+      <ToastProvider>
+        <WorkflowPage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -61,7 +68,12 @@ test("deleting a stage with todos asks where to move them", async () => {
     .mockResolvedValueOnce(undefined);
   setup();
   await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(screen.queryByTestId("stage-row-s2")).toBeNull();
+  flushPendingDeletes();
   await userEvent.click(await screen.findByTestId("stage-delete-confirm"));
+  expect(screen.queryByTestId("stage-row-s2")).toBeNull();
+  flushPendingDeletes();
   await waitFor(() => expect(del).toHaveBeenLastCalledWith("s2", "s1"));
 });
 
@@ -70,5 +82,20 @@ test("a last-of-category refusal shows inline", async () => {
   vi.spyOn(api, "deleteStage").mockRejectedValue(new ApiError(409, "Cannot delete the last Done stage"));
   setup();
   await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Done"' }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  flushPendingDeletes();
   expect((await screen.findByRole("alert")).textContent).toContain("last Done");
+});
+
+test("undo restores a deleted stage without calling the api", async () => {
+  vi.spyOn(api, "listStages").mockResolvedValue(stages);
+  const del = vi.spyOn(api, "deleteStage").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(screen.queryByTestId("stage-row-s2")).toBeNull();
+  await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  expect(screen.getByTestId("stage-row-s2")).toBeTruthy();
+  flushPendingDeletes();
+  expect(del).not.toHaveBeenCalled();
 });
