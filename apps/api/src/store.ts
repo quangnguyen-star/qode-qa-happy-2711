@@ -41,13 +41,14 @@ export interface Store {
     note?: string | null,
     tags?: string[],
     status?: TodoStatus,
+    startDate?: string | null,
   ): Promise<Todo | null>;
-  /** Null when the todo, or a target `listId`, is not the user's. */
+  /** Null when the todo, or a target `listId`, is not the user's; "start_after_due" when the merged dates are out of order. */
   updateTodo(
     userId: string,
     id: string,
-    patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus },
-  ): Promise<Todo | null>;
+    patch: { done?: boolean; dueDate?: string | null; startDate?: string | null; listId?: string | null; note?: string | null; tags?: string[]; status?: TodoStatus },
+  ): Promise<Todo | "start_after_due" | null>;
   /** Sets `status` and position=index for each id, atomically. Null (and no change) when any id is not the user's. */
   moveTodos(userId: string, status: TodoStatus, orderedIds: string[]): Promise<Todo[] | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
@@ -100,6 +101,7 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     position: row.position,
     createdAt: (row.createdAt ?? new Date()).toISOString(),
     dueDate: row.dueDate ?? null,
+    startDate: row.startDate ?? null,
     listId: row.listId ?? null,
     note: row.note ?? null,
     tags: row.tags ?? [],
@@ -217,7 +219,7 @@ export function createDbStore(): Store {
         .where(eq(todos.userId, userId));
       return rows.map((r) => r.tag).sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo") {
+    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate) {
       if (listId && !(await ownsList(userId, listId))) return null;
       const position = await nextPosition(db, userId, status);
       const [row] = await db
@@ -227,6 +229,7 @@ export function createDbStore(): Store {
           userId,
           title,
           dueDate: dueDate ?? null,
+          startDate: startDate ?? null,
           listId: listId ?? null,
           note: note ?? null,
           tags: tags ?? [],
@@ -239,7 +242,7 @@ export function createDbStore(): Store {
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
       const target: TodoStatus | undefined = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
-      const set = { dueDate: patch.dueDate, listId: patch.listId, note: patch.note, tags: patch.tags };
+      const set = { dueDate: patch.dueDate, startDate: patch.startDate, listId: patch.listId, note: patch.note, tags: patch.tags };
       if (!target && Object.values(set).every((v) => v === undefined)) {
         const [row] = await db
           .select()
@@ -248,15 +251,28 @@ export function createDbStore(): Store {
           .limit(1);
         return row ? (await withAttachments([row]))[0] : null;
       }
-      const [row] = await db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx) => {
+        if (patch.startDate !== undefined || patch.dueDate !== undefined) {
+          const [current] = await tx
+            .select({ startDate: todos.startDate, dueDate: todos.dueDate })
+            .from(todos)
+            .where(and(eq(todos.id, id), eq(todos.userId, userId)))
+            .for("update");
+          if (!current) return null;
+          const start = patch.startDate !== undefined ? patch.startDate : current.startDate;
+          const due = patch.dueDate !== undefined ? patch.dueDate : current.dueDate;
+          if (start && due && start > due) return "start_after_due" as const;
+        }
         const move = target ? { ...flagsOf(target), position: await nextPosition(tx, userId, target, id) } : {};
         return tx
           .update(todos)
           .set({ ...set, ...move })
           .where(and(eq(todos.id, id), eq(todos.userId, userId)))
-          .returning();
+          .returning()
+          .then(([row]) => row ?? null);
       });
-      return row ? (await withAttachments([row]))[0] : null;
+      if (result === "start_after_due") return result;
+      return result ? (await withAttachments([result]))[0] : null;
     },
     async moveTodos(userId, status, orderedIds) {
       const rows = await db.transaction(async (tx) => {

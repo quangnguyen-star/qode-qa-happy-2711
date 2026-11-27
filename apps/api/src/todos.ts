@@ -1,5 +1,5 @@
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import { CreateTodoSchema, MoveTodosSchema, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
+import { CreateTodoSchema, MoveTodosSchema, START_AFTER_DUE, TagsSchema, UpdateTodoSchema, type User } from "@scaffold/shared";
 import { requireUser } from "./auth";
 import type { Store } from "./store";
 
@@ -96,6 +96,10 @@ export function todosRouter(store: Store): Router {
   router.post("/", async (req, res) => {
     const parsed = CreateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
+      if (parsed.error.issues.some((i) => i.message === START_AFTER_DUE)) {
+        res.status(400).json({ error: START_AFTER_DUE });
+        return;
+      }
       res.status(400).json({ error: "Title must be between 1 and 200 characters and note at most 2000 characters, and tags at most 10 of 1 to 30 characters each" });
       return;
     }
@@ -107,6 +111,7 @@ export function todosRouter(store: Store): Router {
       normalizeNote(parsed.data.note),
       parsed.data.tags,
       parsed.data.status,
+      parsed.data.startDate,
     );
     if (!todo) {
       res.status(404).json({ error: "List not found" });
@@ -132,17 +137,26 @@ export function todosRouter(store: Store): Router {
   router.patch("/:id", async (req, res) => {
     const parsed = UpdateTodoSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Provide done (boolean), status (todo, in_progress or done), dueDate (YYYY-MM-DD or null) listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
+      if (parsed.error.issues.some((i) => i.message === START_AFTER_DUE)) {
+        res.status(400).json({ error: START_AFTER_DUE });
+        return;
+      }
+      res.status(400).json({ error: "Provide done (boolean), status (todo, in_progress or done), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
       done: parsed.data.done,
       dueDate: parsed.data.dueDate,
+      startDate: parsed.data.startDate,
       listId: parsed.data.listId,
       note: normalizeNote(parsed.data.note),
       tags: parsed.data.tags,
       status: parsed.data.status,
     });
+    if (todo === "start_after_due") {
+      res.status(400).json({ error: START_AFTER_DUE });
+      return;
+    }
     if (!todo) {
       res.status(404).json({ error: "Todo or list not found" });
       return;

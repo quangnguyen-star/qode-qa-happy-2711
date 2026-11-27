@@ -65,6 +65,7 @@ export const todos = pgTable(
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
     dueDate: date("due_date"),
+    startDate: date("start_date"),
     note: text("note"),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     listId: text("list_id").references(() => lists.id, { onDelete: "set null" }),

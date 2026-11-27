@@ -54,6 +54,7 @@ export const TodoSchema = z.object({
   position: z.number(),
   createdAt: z.string(),
   dueDate: DueDate.nullable(),
+  startDate: DueDate.nullable(),
   listId: z.string().nullable(),
   note: NoteSchema.nullable(),
   tags: z.array(z.string()).default([]),
@@ -61,29 +62,38 @@ export const TodoSchema = z.object({
 });
 export type Todo = z.infer<typeof TodoSchema>;
 
-export const CreateTodoSchema = z.object({
-  title: z.string().trim().min(1).max(200),
-  dueDate: DueDate.nullable().optional(),
-  listId: z.string().nullable().optional(),
-  note: NoteSchema.nullable().optional(),
-  tags: TagsSchema.optional(),
-  status: TodoStatusSchema.optional(),
-});
+export const START_AFTER_DUE = "Start date must not be after due date";
+const startNotAfterDue = (v: { startDate?: string | null; dueDate?: string | null }) =>
+  !v.startDate || !v.dueDate || v.startDate <= v.dueDate;
+
+export const CreateTodoSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    dueDate: DueDate.nullable().optional(),
+    startDate: DueDate.nullable().optional(),
+    listId: z.string().nullable().optional(),
+    note: NoteSchema.nullable().optional(),
+    tags: TagsSchema.optional(),
+    status: TodoStatusSchema.optional(),
+  })
+  .refine(startNotAfterDue, START_AFTER_DUE);
 export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
 export const UpdateTodoSchema = z
   .object({
     done: z.boolean().optional(),
     dueDate: DueDate.nullable().optional(),
+    startDate: DueDate.nullable().optional(),
     listId: z.string().nullable().optional(),
     note: NoteSchema.nullable().optional(),
     tags: TagsSchema.optional(),
     status: TodoStatusSchema.optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.dueDate !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.status !== undefined,
-    "Provide done, dueDate, listId, note, tags and/or status",
-  );
+    (v) => v.done !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.status !== undefined,
+    "Provide done, dueDate, startDate, listId, note, tags and/or status",
+  )
+  .refine(startNotAfterDue, START_AFTER_DUE);
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;
 
 export const MoveTodosSchema = z.object({

@@ -75,7 +75,7 @@ function memoryStore() {
     async listTags(userId) {
       return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
     },
-    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo") {
+    async createTodo(userId, title, dueDate, listId, note, tags, status = "todo", startDate) {
       if (listId && !owns(userId, listId)) return null;
       const t = {
         id: randomUUID(),
@@ -86,6 +86,7 @@ function memoryStore() {
         position: nextPos(userId, status),
         createdAt: new Date().toISOString(),
         dueDate: dueDate ?? null,
+        startDate: startDate ?? null,
         listId: listId ?? null,
         note: note ?? null,
         tags: tags ?? [],
@@ -97,6 +98,9 @@ function memoryStore() {
       const t = todos.find((x) => x.id === id && x.userId === userId);
       if (!t) return null;
       if (patch.listId && !owns(userId, patch.listId)) return null;
+      const start = patch.startDate !== undefined ? patch.startDate : t.startDate;
+      const due = patch.dueDate !== undefined ? patch.dueDate : t.dueDate;
+      if (start && due && start > due) return "start_after_due";
       if (patch.listId !== undefined) t.listId = patch.listId;
       const target = patch.status ?? (patch.done === undefined ? undefined : patch.done ? "done" : "todo");
       if (target) {
@@ -105,6 +109,7 @@ function memoryStore() {
         t.done = target === "done";
       }
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
+      if (patch.startDate !== undefined) t.startDate = patch.startDate;
       if (patch.note !== undefined) t.note = patch.note;
       if (patch.tags !== undefined) t.tags = patch.tags;
       return withAtts(t);
