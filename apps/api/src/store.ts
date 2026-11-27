@@ -315,6 +315,7 @@ export function createDbStore(): Store {
     },
     async getTodoStats(userId) {
       const today = new Date().toISOString().slice(0, 10);
+      const windowStart = new Date(Date.parse(today) - (STATS_DAYS - 1) * 86_400_000).toISOString();
       const [row] = await db
         .select({
           todo: sql<number>`count(*) filter (where not ${todos.done} and not ${todos.inProgress})::int`,
@@ -335,7 +336,7 @@ export function createDbStore(): Store {
           and(
             eq(todos.userId, userId),
             eq(todos.done, true),
-            sql`${todos.completedAt} >= (${today}::date - ${STATS_DAYS - 1}) at time zone 'UTC'`,
+            sql`${todos.completedAt} >= ${windowStart}::timestamptz`,
           ),
         )
         .groupBy(sql`1`);
