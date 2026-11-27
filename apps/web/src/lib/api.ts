@@ -79,11 +79,25 @@ export type DueTodo = Todo & {
   endDate?: string | null;
   listId?: string | null;
   note?: string | null;
+  notes?: TodoNote[];
   attachments?: Attachment[];
   tags?: string[];
   status: TodoStatus;
   position: number;
 };
+
+export type NoteSource = "user" | "claude";
+export type TodoNote = { id: string; body: string; source: NoteSource; createdAt: string };
+
+// Local copy of the frozen API keys contract (key is only present on the create response).
+export type ApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
+export type CreatedApiKey = ApiKey & { key: string };
 
 export type PlanningPatch = {
   startDate?: string | null;
@@ -115,6 +129,7 @@ export type Annotation = {
   todoId: string;
   view: AnnotationView;
   body: string;
+  source?: NoteSource;
   createdAt: string;
   updatedAt: string;
 };
@@ -206,5 +221,8 @@ export const api = {
     ),
   deleteAnnotation: (todoId: string, view: AnnotationView) =>
     request<void>(`/api/annotations/${encodeURIComponent(todoId)}/${view}`, json("DELETE")),
+  listApiKeys: () => request<ApiKey[]>("/api/keys"),
+  createApiKey: (name: string) => request<CreatedApiKey>("/api/keys", json("POST", { name })),
+  deleteApiKey: (id: string) => request<void>(`/api/keys/${encodeURIComponent(id)}`, json("DELETE")),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

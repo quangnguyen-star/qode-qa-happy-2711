@@ -8,6 +8,7 @@ import BoardPage from "./pages/BoardPage";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
+import SettingsPage from "./pages/SettingsPage";
 import ProgressPage from "./pages/ProgressPage";
 import TimelinePage from "./pages/TimelinePage";
 import SharedWithMePage from "./pages/SharedWithMePage";
@@ -64,6 +65,9 @@ export default function App() {
               <Link href="/profile" className="underline">
                 Profile
               </Link>
+              <Link href="/settings" className="underline">
+                Settings
+              </Link>
               <Button
                 type="button"
                 variant="outline"
@@ -91,6 +95,7 @@ export default function App() {
           <Route path="/timeline">{user ? <TimelinePage /> : <Redirect to="/login" />}</Route>
           <Route path="/progress">{user ? <ProgressPage /> : <Redirect to="/login" />}</Route>
           <Route path="/profile">{user ? <ProfilePage user={user} /> : <Redirect to="/login" />}</Route>
+          <Route path="/settings">{user ? <SettingsPage /> : <Redirect to="/login" />}</Route>
           <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>

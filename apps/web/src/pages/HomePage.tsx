@@ -36,6 +36,19 @@ function NoteEditor({
   return (
     <div className="space-y-2">
       {todo.note && <Note source={todo.note} />}
+      {todo.notes?.map((n) => (
+        <div key={n.id} data-testid={`todo-appended-note-${n.id}`} className="space-y-1">
+          {n.source === "claude" && (
+            <span
+              data-testid={`todo-note-claude-${n.id}`}
+              className="rounded border px-1.5 py-0.5 text-xs"
+            >
+              via Claude
+            </span>
+          )}
+          <Note source={n.body} />
+        </div>
+      ))}
       <div className="flex gap-2">
         <Button
           type="button"

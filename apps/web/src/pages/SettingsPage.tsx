@@ -1,0 +1,179 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { api, type CreatedApiKey } from "@/lib/api";
+
+const KEYS_KEY = ["api-keys"] as const;
+const NAME_MAX = 60;
+const NAME_ERROR = `Enter a key name of 1–${NAME_MAX} characters`;
+
+function lastUsed(value: string | null): string {
+  return value ? new Date(value).toLocaleString() : "Never";
+}
+
+export default function SettingsPage() {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedApiKey | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+
+  const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => api.listApiKeys() });
+
+  const create = useMutation({
+    mutationFn: (keyName: string) => api.createApiKey(keyName),
+    onSuccess: (key) => {
+      setCreated(key);
+      setCopied(false);
+      setCopyFailed(false);
+      setName("");
+      queryClient.invalidateQueries({ queryKey: KEYS_KEY });
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
+  const revoke = useMutation({
+    mutationFn: (id: string) => api.deleteApiKey(id),
+    onSuccess: (_void, id) => {
+      if (created?.id === id) setCreated(null);
+      queryClient.invalidateQueries({ queryKey: KEYS_KEY });
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const trimmed = name.trim();
+    if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
+      setError(NAME_ERROR);
+      return;
+    }
+    create.mutate(trimmed);
+  }
+
+  function onRevoke(id: string, keyName: string) {
+    setError(null);
+    if (!window.confirm(`Revoke API key "${keyName}"? Anything using it will stop working.`)) return;
+    revoke.mutate(id);
+  }
+
+  async function onCopy() {
+    if (!created) return;
+    try {
+      await navigator.clipboard.writeText(created.key);
+      setCopied(true);
+      setCopyFailed(false);
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="space-y-4 py-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+        <section aria-labelledby="api-keys-heading" className="space-y-4">
+          <h2 id="api-keys-heading" className="text-lg font-semibold">
+            API keys
+          </h2>
+          <div className="space-y-1 text-sm">
+            <p>
+              MCP URL: <code data-testid="mcp-url">{`${window.location.origin}/mcp`}</code>
+            </p>
+            <p data-testid="mcp-auth-hint" className="text-[var(--color-muted-foreground)]">
+              <code>Authorization: Bearer &lt;key&gt;</code>
+            </p>
+          </div>
+          <form onSubmit={onSubmit} noValidate className="flex items-end gap-2">
+            <div className="flex-1 space-y-1">
+              <label htmlFor="api-key-name" className="text-sm font-medium">
+                Key name
+              </label>
+              <Input
+                id="api-key-name"
+                data-testid="api-key-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <Button type="submit" data-testid="api-key-create" disabled={create.isPending}>
+              Create key
+            </Button>
+          </form>
+          {error && (
+            <p role="alert" data-testid="api-keys-error" className="text-sm text-[var(--color-destructive)]">
+              {error}
+            </p>
+          )}
+          {created && (
+            <div data-testid="api-key-created" className="space-y-2 rounded border p-3 text-sm">
+              <p>
+                New key <strong>{created.name}</strong>
+              </p>
+              <code data-testid="api-key-value" className="block break-all">
+                {created.key}
+              </code>
+              <p data-testid="api-key-notice">This key won't be shown again. Copy it now.</p>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" data-testid="api-key-copy" onClick={onCopy}>
+                  Copy key
+                </Button>
+                {copied && (
+                  <span role="status" data-testid="api-key-copied">
+                    Copied
+                  </span>
+                )}
+                {copyFailed && (
+                  <span data-testid="api-key-copy-failed">Copy failed, select the key and copy it manually</span>
+                )}
+              </div>
+            </div>
+          )}
+          {keys.isLoading ? (
+            <p className="text-sm text-[var(--color-muted-foreground)]">Loading keys…</p>
+          ) : keys.isError ? (
+            <p role="alert" className="text-sm text-[var(--color-destructive)]">
+              {keys.error.message}
+            </p>
+          ) : keys.data && keys.data.length > 0 ? (
+            <ul className="space-y-2">
+              {keys.data.map((k) => (
+                <li
+                  key={k.id}
+                  data-testid={`api-key-row-${k.id}`}
+                  className="flex items-center justify-between gap-2 text-sm"
+                >
+                  <span>
+                    <span className="font-medium">{k.name}</span>{" "}
+                    <code data-testid={`api-key-prefix-${k.id}`}>{k.prefix}</code>{" "}
+                    <span data-testid={`api-key-last-used-${k.id}`}>Last used: {lastUsed(k.lastUsedAt)}</span>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid={`api-key-revoke-${k.id}`}
+                    aria-label={`Revoke key "${k.name}"`}
+                    disabled={revoke.isPending}
+                    onClick={() => onRevoke(k.id, k.name)}
+                  >
+                    Revoke
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p data-testid="api-keys-empty" className="text-sm text-[var(--color-muted-foreground)]">
+              No API keys yet. Create one above to connect an MCP client.
+            </p>
+          )}
+        </section>
+      </CardContent>
+    </Card>
+  );
+}

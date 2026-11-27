@@ -132,6 +132,14 @@ export function AnnotateControl({
           Note
         </button>
       )}
+      {annotation?.source === "claude" && (
+        <span
+          data-testid={`annotation-claude-${annotation.id}`}
+          className="rounded border px-1.5 py-0.5 text-xs"
+        >
+          via Claude
+        </span>
+      )}
       {mode === "note" && annotation && (
         <div
           role="group"
