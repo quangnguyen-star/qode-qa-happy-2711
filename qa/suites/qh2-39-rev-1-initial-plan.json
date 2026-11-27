@@ -1,0 +1,302 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-39-theme",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-39-theme",
+    "email": "qa+qh2-39-theme@gomu.ai",
+    "tag": "QA RUN qh2-39-theme"
+  },
+  "scenarios": [
+    {
+      "name": "A signed-out visitor switches theme on the login page and it persists",
+      "tags": [
+        "happy-path",
+        "theme"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the login page signed out",
+          "url": "/login"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the theme switch is in the header",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "theme-toggle"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch offers dark while the app is light",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click the theme switch to go dark",
+          "target": {
+            "by": "testid",
+            "name": "theme-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch now offers light, so dark is active",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to light theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read the persisted choice",
+          "url": "/login"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the dark choice is kept (a saved choice beats the OS light default)",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to light theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch no longer offers dark after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click the switch to go back to light",
+          "target": {
+            "by": "testid",
+            "name": "theme-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch offers dark again",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload again",
+          "url": "/login"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the light choice is kept",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "A signed-in person switches theme on the home page and it persists",
+      "tags": [
+        "happy-path",
+        "theme"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the theme switch is in the header",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "theme-toggle"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch offers dark while the app is light",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click the theme switch to go dark",
+          "target": {
+            "by": "testid",
+            "name": "theme-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch now offers light, so dark is active",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to light theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read the persisted choice",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the dark choice is kept (a saved choice beats the OS light default)",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to light theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch no longer offers dark after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click the switch to go back to light",
+          "target": {
+            "by": "testid",
+            "name": "theme-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the switch offers dark again",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload again",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the light choice is kept",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Switch to dark theme",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
