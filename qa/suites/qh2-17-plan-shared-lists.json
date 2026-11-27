@@ -1,0 +1,683 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-17-shared-lists",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-17-shared-lists",
+    "email": "qa+qh2-17-shared-lists@gomu.ai",
+    "tag": "QA RUN qh2-17-shared-lists"
+  },
+  "scenarios": [
+    {
+      "name": "Create a list, move a todo in and out, share it, recipient sees it read-only, unshare, third user sees nothing",
+      "tags": [
+        "happy-path",
+        "lists",
+        "sharing"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user a",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user a",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user a lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a new list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-name"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list appears in our lists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list item is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the todo into the list",
+          "target": {
+            "by": "testid",
+            "name": "todo-move"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo and list persist after reload",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo is still listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the todo back out to no list",
+          "target": {
+            "by": "testid",
+            "name": "todo-move"
+          },
+          "value": "No list"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after moving out",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo survives leaving the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the todo into the list again",
+          "target": {
+            "by": "testid",
+            "name": "todo-move"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user B's email to share",
+          "target": {
+            "by": "testid",
+            "name": "share-email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "share the list",
+          "target": {
+            "by": "testid",
+            "name": "share-submit"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after sharing",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the share can be removed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "share-remove"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user b",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the shared lists page",
+          "url": "/shared"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared list is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "shared-list-item"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared list name is visible",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared todo is visible",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recipient cannot move the todo",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-move"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recipient cannot unshare",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "share-remove"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recipient has no share form",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "share-email"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login for user a",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign in as user a",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user a is signed in",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "stop sharing the list",
+          "target": {
+            "by": "testid",
+            "name": "share-remove"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after unsharing",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no shares remain on the list",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "share-remove"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login for user b",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign in as user b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b is signed in",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the shared lists page",
+          "url": "/shared"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the unshared list is gone from Shared with me",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "shared-list-item"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no shared list of ours remains",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} list",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user c",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user c email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-c@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user c password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user c",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user c lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the shared lists page",
+          "url": "/shared"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user C sees no shared list",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "shared-list-item"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user C sees none of our lists",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} list",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user C sees none of our todos",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "QA RUN {{run_id}} todo",
+            "count": 0
+          }
+        }
+      ]
+    }
+  ]
+}
