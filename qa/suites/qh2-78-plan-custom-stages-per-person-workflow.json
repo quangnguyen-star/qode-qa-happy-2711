@@ -1,0 +1,859 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-78-custom-stages",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-78-custom-stages",
+    "email": "qa+qh2-78-custom-stages@gomu.ai",
+    "tag": "QA RUN qh2-78-custom-stages"
+  },
+  "scenarios": [
+    {
+      "name": "Workflow: see the default stages, add a stage and use it on the board",
+      "tags": [
+        "happy-path",
+        "workflow"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwa"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Settings from the header",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Settings",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /settings",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/settings"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Workflow page from Settings",
+          "target": {
+            "by": "testid",
+            "name": "workflow-link"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /workflow",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/workflow"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "To do stage is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "textbox",
+              "name": "Name of stage \"To do\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress stage is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "textbox",
+              "name": "Name of stage \"In progress\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done stage is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "textbox",
+              "name": "Name of stage \"Done\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the new stage",
+          "target": {
+            "by": "label",
+            "name": "Stage name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} Review"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "pick its category",
+          "target": {
+            "by": "label",
+            "name": "Stage category",
+            "exact": true
+          },
+          "value": "In progress"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add the stage",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add stage",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new stage is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "textbox",
+              "name": "Name of stage \"QA RUN {{run_id}} Review\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the board has a column for the new stage",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "region",
+              "name": "QA RUN {{run_id}} Review",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the To do column",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "New todo title in To do",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} first card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add to To do",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to To do",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} first card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the card to QA RUN {{run_id}} Review with its Move to select (drag is not expressible)",
+          "target": {
+            "by": "role",
+            "role": "combobox",
+            "name": "Move \"QA RUN {{run_id}} first card\" to",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} Review"
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the card's stage",
+          "script": "stage_probe.sh",
+          "args": [
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} first card"
+          ],
+          "capture": {
+            "stage": "$.stage",
+            "category": "$.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card is in the custom stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stage",
+            "value": "QA RUN {{run_id}} Review"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stage keeps its category",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "category",
+            "value": "in_progress"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Workflow: restrict a move and see the board refuse it",
+      "tags": [
+        "happy-path",
+        "workflow"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwb"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Settings from the header",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Settings",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /settings",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/settings"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Workflow page from Settings",
+          "target": {
+            "by": "testid",
+            "name": "workflow-link"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /workflow",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/workflow"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the new stage",
+          "target": {
+            "by": "label",
+            "name": "Stage name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} Hold"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "pick its category",
+          "target": {
+            "by": "label",
+            "name": "Stage category",
+            "exact": true
+          },
+          "value": "In progress"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add the stage",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add stage",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "stop the new stage from moving to Done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Stage \"QA RUN {{run_id}} Hold\" can move to \"Done\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the QA RUN {{run_id}} Hold column",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "New todo title in QA RUN {{run_id}} Hold",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} limited card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add to QA RUN {{run_id}} Hold",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to QA RUN {{run_id}} Hold",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} limited card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the card to Done with its Move to select (drag is not expressible)",
+          "target": {
+            "by": "role",
+            "role": "combobox",
+            "name": "Move \"QA RUN {{run_id}} limited card\" to",
+            "exact": true
+          },
+          "value": "Done"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal names the stages and the allowed moves",
+          "expected": {
+            "kind": "text_present",
+            "text": "Moving from \"QA RUN {{run_id}} Hold\" to \"Done\" is not allowed. Allowed moves from \"QA RUN {{run_id}} Hold\": To do, In progress."
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the card's stage",
+          "script": "stage_probe.sh",
+          "args": [
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} limited card"
+          ],
+          "capture": {
+            "stage": "$.stage",
+            "category": "$.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card stays in its original stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stage",
+            "value": "QA RUN {{run_id}} Hold"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Workflow: delete a stage that has todos and move them to another stage",
+      "tags": [
+        "happy-path",
+        "workflow"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-c@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwc"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Settings from the header",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Settings",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /settings",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/settings"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Workflow page from Settings",
+          "target": {
+            "by": "testid",
+            "name": "workflow-link"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on /workflow",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/workflow"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the new stage",
+          "target": {
+            "by": "label",
+            "name": "Stage name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} doomed"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "pick its category",
+          "target": {
+            "by": "label",
+            "name": "Stage category",
+            "exact": true
+          },
+          "value": "In progress"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add the stage",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add stage",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title into the QA RUN {{run_id}} doomed column",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "New todo title in QA RUN {{run_id}} doomed",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} carried card"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add to QA RUN {{run_id}} doomed",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to QA RUN {{run_id}} doomed",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} carried card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the workflow page",
+          "url": "/workflow"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the extra stage",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete stage \"QA RUN {{run_id}} doomed\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "it asks where to move the todos",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Move todos to",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "choose where its todos go",
+          "target": {
+            "by": "label",
+            "name": "Move todos to",
+            "exact": true
+          },
+          "value": "To do"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Confirm delete",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the card's stage",
+          "script": "stage_probe.sh",
+          "args": [
+            "qa+{{run_id}}-c@gomu.ai",
+            "Qa-{{run_id}}-pwc",
+            "QA RUN {{run_id}} carried card"
+          ],
+          "capture": {
+            "stage": "$.stage",
+            "category": "$.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card landed in To do",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stage",
+            "value": "To do"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MCP: list_stages and move_todo move a todo to Done by name",
+      "tags": [
+        "happy-path",
+        "mcp"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-m@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwm"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "drive the stage tools on /mcp with a fresh key",
+          "script": "workflow_probe.sh",
+          "args": [
+            "qa+{{run_id}}-m@gomu.ai",
+            "Qa-{{run_id}}-pwm",
+            "QA RUN {{run_id}} stage todo"
+          ],
+          "capture": {
+            "stages": "$.stages",
+            "todo_id": "$.todo_id",
+            "moved_done": "$.moved_done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the default stages are listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stages",
+            "value": "To do,In progress,Done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is done after move_todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "moved_done",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}
