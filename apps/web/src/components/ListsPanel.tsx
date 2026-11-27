@@ -126,6 +126,7 @@ export function ListsPanel({ selected, onSelect }: Props) {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-testid="list-share-open"
                   aria-label={`Share list "${l.name}"`}
                   onClick={() => setSharing(sharing === l.id ? null : l.id)}
                 >

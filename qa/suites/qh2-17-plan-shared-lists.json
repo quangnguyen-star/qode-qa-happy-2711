@@ -205,6 +205,15 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the share dialog for the list",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open"
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "enter user B's email to share",
           "target": {
@@ -227,6 +236,15 @@
           "op": "navigate",
           "intent": "reload after sharing",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the share dialog to see recipients",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open"
+          }
         },
         {
           "kind": "assert",
@@ -445,6 +463,15 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "open the share dialog to see recipients",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "stop sharing the list",
           "target": {
             "by": "testid",
@@ -456,6 +483,15 @@
           "op": "navigate",
           "intent": "reload after unsharing",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the share dialog to see recipients",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open"
+          }
         },
         {
           "kind": "assert",
