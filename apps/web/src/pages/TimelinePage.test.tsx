@@ -74,6 +74,19 @@ test("keyboard on the end handle patches dueDate; failure shows an alert", async
   expect((await screen.findByRole("alert")).textContent).toContain("Start date must not be after");
 });
 
+test("clicking a handle focuses it without saving, then a key press patches once", async () => {
+  mocks.setTodoDates.mockResolvedValue(todo({}));
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-12-10" })]);
+  const handle = await screen.findByTestId("timeline-handle-end");
+  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100 });
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 100 });
+  expect(document.activeElement).toBe(handle);
+  expect(mocks.setTodoDates).not.toHaveBeenCalled();
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledTimes(1));
+  expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-11" });
+});
+
 test("scheduling an undated todo sends its date", async () => {
   mocks.setTodoDates.mockResolvedValue(todo({}));
   setup([todo({ title: "Loose" })]);

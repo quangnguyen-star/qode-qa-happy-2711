@@ -161,6 +161,7 @@ export default function TimelinePage() {
 
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, t: DueTodo, handle: Handle, origin: Span) {
     e.preventDefault();
+    e.currentTarget.focus();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const state = { id: t.id, handle, origin, startX: e.clientX, next: origin };
     dragRef.current = state;
