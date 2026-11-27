@@ -1,0 +1,190 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
+import type { TodoDetail } from "@/lib/api";
+import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
+
+const detail = (over: Partial<TodoDetail> = {}): TodoDetail =>
+  ({
+    id: "t1",
+    title: "Write report",
+    done: false,
+    createdAt: "2026-01-01T00:00:00Z",
+    dueDate: null,
+    startDate: null,
+    endDate: null,
+    effortHours: null,
+    note: "old text",
+    notes: [],
+    tags: [],
+    attachments: [],
+    subtasks: [],
+    position: 0,
+    priority: "none",
+    stageId: "s1",
+    annotationCount: 2,
+    access: "owner",
+    ...over,
+  }) as TodoDetail;
+
+const stages = [{ id: "s1", name: "Backlog", color: "#000", position: 0, category: "backlog", allowedNext: null }];
+
+// List endpoints a rendered child may call answer with an empty array, the real shape, so no
+// component ever receives a detail object where it expects a list.
+function listShape(path: string): unknown[] | null {
+  if (path === "/api/stages") return stages;
+  if (path === "/api/tags" || path.startsWith("/api/todos?")) return [];
+  if (path.endsWith("/subtasks") || path.endsWith("/thread")) return [];
+  return null;
+}
+
+function stubFetch(handler: (path: string, init?: RequestInit) => Response | Promise<Response>) {
+  const fn = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
+    const list = init?.method && init.method !== "GET" ? null : listShape(path);
+    return list ? ok(list) : handler(path, init);
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+
+function Row() {
+  const panel = useTodoPanel();
+  return (
+    <ul>
+      <li data-testid="row" {...panel.rowProps("t1")}>
+        <OpenTodoButton todoId="t1" title="Write report" />
+        <input type="checkbox" aria-label="done" />
+      </li>
+    </ul>
+  );
+}
+
+function renderApp() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <Row />
+      <TodoPanel />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => window.history.replaceState(null, "", "/?sort=due"));
+afterEach(() => vi.unstubAllGlobals());
+
+test("a row click opens the panel and keeps other params; inner controls and drags do not open it", async () => {
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail())));
+  renderApp();
+  await userEvent.click(screen.getByRole("checkbox", { name: "done" }));
+  expect(window.location.search).toBe("?sort=due");
+  markDragged();
+  await userEvent.click(screen.getByTestId("row"));
+  expect(window.location.search).toBe("?sort=due");
+  await new Promise((r) => setTimeout(r, 350));
+  await userEvent.click(screen.getByTestId("row"));
+  await waitFor(() => expect(window.location.search).toBe("?sort=due&todo=t1"));
+  expect(await screen.findByDisplayValue("Write report")).toBeTruthy();
+  await waitFor(() => expect(screen.getByTestId("todo-panel-annotations-t1").textContent).toBe("Annotations: 2"));
+  expect(screen.getByTestId("todo-thread-mount")).toBeTruthy();
+});
+
+test("Escape closes the panel, drops the param and returns focus to the opener", async () => {
+  window.history.replaceState(null, "", "/?sort=due&todo=t1");
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail())));
+  renderApp();
+  await screen.findByDisplayValue("Write report");
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(window.location.search).toBe("?sort=due"));
+  expect(screen.queryByTestId("todo-panel")).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("open-todo-t1")));
+});
+
+test("an unknown id shows Todo not found and the param is dropped on close", async () => {
+  window.history.replaceState(null, "", "/?todo=nope");
+  stubFetch(() => new Response(JSON.stringify({ error: "Not found" }), { status: 404 }));
+  renderApp();
+  expect(await screen.findByText("Todo not found")).toBeTruthy();
+  await userEvent.click(screen.getByTestId("todo-panel-close"));
+  await waitFor(() => expect(window.location.search).toBe(""));
+});
+
+test("a title saves on blur and a failed save shows the error and keeps the draft", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  const fetchFn = stubFetch((p, init) => {
+    if (p === "/api/stages") return ok(stages);
+    if (init?.method === "PATCH") return new Response(JSON.stringify({ error: "Title too long" }), { status: 400 });
+    return ok(detail());
+  });
+  renderApp();
+  const input = await screen.findByLabelText("Title in details");
+  await userEvent.clear(input);
+  await userEvent.type(input, "Renamed");
+  await userEvent.tab();
+  expect(await screen.findByText("Title too long")).toBeTruthy();
+  expect((screen.getByLabelText("Title in details") as HTMLInputElement).value).toBe("Renamed");
+  const patch = fetchFn.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(patch?.[1].body)).toEqual({ title: "Renamed" });
+});
+
+test("a description saves on blur and the detail refreshes", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  let note = "old text";
+  stubFetch((p, init) => {
+    if (p === "/api/stages") return ok(stages);
+    if (init?.method === "PATCH") {
+      note = JSON.parse(init.body as string).note;
+    }
+    return ok(detail({ note }));
+  });
+  renderApp();
+  const area = await screen.findByLabelText('Description for "Write report" in details');
+  await userEvent.clear(area);
+  await userEvent.type(area, "new text");
+  await userEvent.tab();
+  await waitFor(() => expect(note).toBe("new text"));
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText('Description for "Write report" in details') as HTMLTextAreaElement).value,
+    ).toBe("new text"),
+  );
+});
+
+// Controls inside the read-only fieldset are disabled through the fieldset, so the element's own
+// `disabled` property stays false; `:disabled` is what the browser and users actually see.
+const inert = (el: HTMLElement) => el.matches(":disabled");
+
+test("a shared todo opens read-only: every field is disabled", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail({ access: "shared" }))));
+  renderApp();
+  expect(await screen.findByTestId("todo-panel-readonly")).toBeTruthy();
+  const t = '"Write report" in details';
+  await waitFor(() => expect(screen.getByLabelText("Stage in details")).toBeTruthy());
+  const fields = [
+    screen.getByLabelText("Title in details"),
+    screen.getByLabelText(`Description for ${t}`),
+    screen.getByLabelText("Stage in details"),
+    screen.getByRole("button", { name: `Priority of "Write report" in details: None` }),
+    screen.getByLabelText(`Add tag to ${t}`),
+    screen.getByLabelText(`Start date for ${t}`),
+    screen.getByLabelText(`Expected end for ${t}`),
+    screen.getByLabelText(`Effort hours for ${t}`),
+    screen.getByTestId("attachment-add"),
+  ];
+  for (const el of fields) expect(inert(el)).toBe(true);
+  expect(screen.queryByLabelText(`New subtask for ${t}`)).toBeNull();
+});
+
+test("an owner's fields are enabled", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail())));
+  renderApp();
+  const title = await screen.findByLabelText("Title in details");
+  expect(inert(title)).toBe(false);
+  expect(inert(screen.getByLabelText('Description for "Write report" in details'))).toBe(false);
+  expect(screen.queryByTestId("todo-panel-readonly")).toBeNull();
+});

@@ -6,6 +6,8 @@ import { PriorityIcon } from "@/components/PriorityIcon";
 import { EffortField } from "@/components/PlanningFields";
 import { api, type DueTodo } from "@/lib/api";
 import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
+import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
+import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
 
 export const TIMELINE_KEY = ["todos", "timeline"] as const;
 
@@ -125,6 +127,7 @@ function barClass(overdue: boolean, done: boolean): string {
 
 export default function TimelinePage() {
   const queryClient = useQueryClient();
+  const panel = useTodoPanel();
   const [zoom, setZoom] = useState<Zoom>("day");
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -179,6 +182,7 @@ export default function TimelinePage() {
     const delta = Math.round((e.clientX - cur.startX) / dayWidth);
     const next = moveHandle(cur.origin, cur.handle, delta);
     if (next.start === cur.next.start && next.end === cur.next.end) return;
+    markDragged();
     const updated = { ...cur, next };
     dragRef.current = updated;
     setDrag(updated);
@@ -188,6 +192,7 @@ export default function TimelinePage() {
     const cur = dragRef.current;
     dragRef.current = null;
     setDrag(null);
+    if (cur) markDragged();
     if (cur && !cancelled) commit(t, cur.handle, cur.origin, cur.next);
   }
 
@@ -266,6 +271,7 @@ export default function TimelinePage() {
                   <div key={t.id} className="relative" style={{ height: ROW_HEIGHT }}>
                     <div
                       data-testid="timeline-bar"
+                      {...panel.rowProps(t.id)}
                       className={`absolute top-1 flex h-7 items-center rounded-md px-3 text-sm ${barClass(overdue, isDoneTodo(t))}`}
                       style={{
                         left: (span.start - range.start) * dayWidth,
@@ -275,7 +281,7 @@ export default function TimelinePage() {
                       <span className="relative z-10 ml-2 mr-1">
                         <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
                       </span>
-                      <span className="min-w-0 truncate">{t.title}</span>
+                      <OpenTodoButton todoId={t.id} title={t.title} className="truncate" />
                       {overdue && <span className="ml-2 shrink-0 text-xs font-semibold">Overdue</span>}
                       {(["start", "end"] as const).map((handle) => (
                         <button
@@ -351,10 +357,12 @@ export default function TimelinePage() {
             ) : (
               <ul className="space-y-3">
                 {unscheduled.map((t) => (
-                  <li key={t.id} className="space-y-1 text-sm">
-                    <span className={t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}>
-                      {t.title}
-                    </span>
+                  <li key={t.id} className="space-y-1 text-sm" {...panel.rowProps(t.id)}>
+                    <OpenTodoButton
+                      todoId={t.id}
+                      title={t.title}
+                      className={t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}
+                    />
                     <Input
                       type="date"
                       aria-label={`Start date for "${t.title}"`}
@@ -377,6 +385,7 @@ export default function TimelinePage() {
           </aside>
         </div>
       )}
+      <TodoPanel />
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import type {
+  Activity,
+  Comment,
   CreateSavedFilter,
   Credentials,
   Health,
@@ -7,11 +9,14 @@ import type {
   SortDir,
   SortKey,
   Subtask,
+  ThreadItem,
   Todo,
+  TodoDetail,
   User,
 } from "@scaffold/shared";
 
-export type { Priority, SavedFilter, SortDir, SortKey, Subtask };
+export type { Activity, Comment, Priority, SavedFilter, SortDir, SortKey, Subtask, ThreadItem, TodoDetail };
+export type TodoAccess = TodoDetail["access"];
 
 export class ApiError extends Error {
   constructor(
@@ -322,5 +327,23 @@ export const api = {
     request<SavedFilter>(`/api/saved-filters/${encodeURIComponent(id)}`, json("PATCH", { name })),
   deleteSavedFilter: (id: string) =>
     request<void>(`/api/saved-filters/${encodeURIComponent(id)}`, json("DELETE")),
+  setTodoTitle: (id: string, title: string) =>
+    request<DueTodo>(`/api/todos/${encodeURIComponent(id)}`, json("PATCH", { title })),
+  getTodoDetail: (id: string) =>
+    request<TodoDetail>(`/api/todos/${encodeURIComponent(id)}`),
+  listThread: (id: string) =>
+    request<ThreadItem[]>(`/api/todos/${encodeURIComponent(id)}/thread`),
+  addComment: (id: string, body: string) =>
+    request<Comment>(`/api/todos/${encodeURIComponent(id)}/comments`, json("POST", { body })),
+  updateComment: (id: string, commentId: string, body: string) =>
+    request<Comment>(
+      `/api/todos/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`,
+      json("PATCH", { body }),
+    ),
+  deleteComment: (id: string, commentId: string) =>
+    request<void>(
+      `/api/todos/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`,
+      json("DELETE"),
+    ),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

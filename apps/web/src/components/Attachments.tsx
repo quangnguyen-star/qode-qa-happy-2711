@@ -10,11 +10,14 @@ export function Attachments({
   todoId,
   attachments,
   onChange,
+  scope,
 }: {
   todoId: string;
   attachments: Attachment[];
   onChange: () => void;
+  scope?: string;
 }) {
+  const sfx = scope ? ` in ${scope}` : "";
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function Attachments({
       <div className="flex flex-wrap items-center gap-2">
         {attachments.slice(0, MAX_IMAGES).map((a) => (
           <div key={a.id} className="relative">
-            <button type="button" aria-label="View full-size image" onClick={() => setOpen(a.id)}>
+            <button type="button" aria-label={`View full-size image${sfx}`} onClick={() => setOpen(a.id)}>
               <img
                 data-testid="attachment-thumb"
                 src={attachmentUrl(todoId, a.id)}
@@ -79,7 +82,7 @@ export function Attachments({
             <button
               type="button"
               data-testid="attachment-delete"
-              aria-label="Delete image"
+              aria-label={`Delete image${sfx}`}
               className="absolute right-0 top-0 rounded-full bg-[var(--color-background)] px-1.5 text-xs"
               onClick={() => onDelete(a.id)}
             >
@@ -110,7 +113,7 @@ export function Attachments({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Full-size image"
+          aria-label={`Full-size image${sfx}`}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/70 p-4"
         >
           <img

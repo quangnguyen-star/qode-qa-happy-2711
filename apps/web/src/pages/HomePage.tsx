@@ -10,7 +10,7 @@ import { FilterBar } from "@/components/FilterBar";
 import { SortMenu } from "@/components/SortMenu";
 import { SavedFilters } from "@/components/SavedFilters";
 import { useTodoFilters } from "@/lib/useTodoFilters";
-import { Note } from "@/components/Note";
+import { NoteEditor, NOTE_MAX } from "@/components/NoteEditor";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
@@ -18,94 +18,11 @@ import { EFFORT_ERROR, EffortField, parseEffort } from "@/components/PlanningFie
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 import { isDoneTodo } from "@/lib/stage";
+import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
+import { useTodoPanel } from "@/lib/useTodoPanel";
 
 const TODOS_KEY = ["todos"] as const;
-const NOTE_MAX = 2000;
 const TAGS_KEY = ["tags"] as const;
-
-function NoteEditor({
-  todo,
-  onSave,
-}: {
-  todo: Todo;
-  onSave: (note: string | null) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(todo.note ?? "");
-
-  function save(note: string | null) {
-    onSave(note);
-    setEditing(false);
-  }
-
-  return (
-    <div className="space-y-2">
-      {todo.note && <Note source={todo.note} />}
-      {todo.notes?.map((n) => (
-        <div key={n.id} data-testid={`todo-appended-note-${n.id}`} className="space-y-1">
-          {n.source === "claude" && (
-            <span
-              data-testid={`todo-note-claude-${n.id}`}
-              className="rounded border px-1.5 py-0.5 text-xs"
-            >
-              via Claude
-            </span>
-          )}
-          <Note source={n.body} />
-        </div>
-      ))}
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          data-testid="todo-note-edit"
-          aria-label={`${todo.note ? "Edit" : "Add"} note for "${todo.title}"`}
-          onClick={() => {
-            setDraft(todo.note ?? "");
-            setEditing(!editing);
-          }}
-        >
-          {todo.note ? "Edit note" : "Add note"}
-        </Button>
-        {todo.note && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-testid="todo-note-clear"
-            aria-label={`Clear note for "${todo.title}"`}
-            onClick={() => save(null)}
-          >
-            Clear
-          </Button>
-        )}
-      </div>
-      {editing && (
-        <div className="space-y-2">
-          <textarea
-            data-testid="todo-note-input"
-            aria-label={`Note for "${todo.title}"`}
-            className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
-            rows={4}
-            maxLength={NOTE_MAX}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button
-            type="button"
-            size="sm"
-            data-testid="todo-note-save"
-            aria-label={`Save note for "${todo.title}"`}
-            onClick={() => save(draft.trim() === "" ? null : draft)}
-          >
-            Save
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function localToday(): string {
   const d = new Date();
@@ -115,6 +32,7 @@ function localToday(): string {
 
 export default function HomePage() {
   const queryClient = useQueryClient();
+  const panel = useTodoPanel();
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -308,8 +226,8 @@ export default function HomePage() {
           />
           <textarea
             data-testid="new-todo-note"
-            aria-label="New todo note"
-            placeholder="Note (Markdown supported)"
+            aria-label="New todo description"
+            placeholder="Description (Markdown supported)"
             className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
             rows={2}
             maxLength={NOTE_MAX}
@@ -374,7 +292,7 @@ export default function HomePage() {
               const t = item;
               const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
               return (
-              <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3">
+              <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3" {...panel.rowProps(t.id)}>
                 <input
                   type="checkbox"
                   data-testid="todo-done"
@@ -383,9 +301,11 @@ export default function HomePage() {
                   onChange={() => toggle.mutate(t)}
                 />
                 <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                <span className={`flex-1 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
-                  {t.title}
-                </span>
+                <OpenTodoButton
+                  todoId={t.id}
+                  title={t.title}
+                  className={`flex-1 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                />
                 <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
                 {overdue && (
                   <span data-testid="todo-overdue" className="text-sm font-medium text-[var(--color-destructive)]">
@@ -481,6 +401,7 @@ export default function HomePage() {
             })}
           </ul>
         )}
+        <TodoPanel />
       </CardContent>
     </Card>
   );

@@ -43,11 +43,13 @@ function EffortInput({
   setError,
   run,
   testId,
+  sfx,
 }: {
   todo: Pick<DueTodo, "title" | "effortHours">;
   setError: (e: string | null) => void;
   run: (patch: PlanningPatch) => Promise<void>;
   testId: string;
+  sfx: string;
 }) {
   const current = todo.effortHours ?? null;
   const [draft, setDraft] = useState(current === null ? "" : String(current));
@@ -73,7 +75,7 @@ function EffortInput({
       max={999}
       step={0.1}
       data-testid={testId}
-      aria-label={`Effort hours for "${todo.title}"`}
+      aria-label={`Effort hours for "${todo.title}"${sfx}`}
       className="h-8 w-20 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
@@ -101,14 +103,24 @@ export function EffortField({
   const { error, setError, run } = useSave(onSave);
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <EffortInput todo={todo} setError={setError} run={run} testId={testId} />
+      <EffortInput todo={todo} setError={setError} run={run} testId={testId} sfx="" />
       <ErrorLine error={error} />
     </span>
   );
 }
 
 // Start, expected end (dueDate) and effort for one todo.
-export function PlanningFields({ todo, onSave }: { todo: DueTodo; onSave: Save }) {
+export function PlanningFields({
+  todo,
+  onSave,
+  scope,
+}: {
+  todo: DueTodo;
+  onSave: Save;
+  scope?: string;
+}) {
+  const sfx = scope ? ` in ${scope}` : "";
+  const tid = scope ? `-${scope}` : "";
   const { error, setError, run } = useSave(onSave);
 
   function setDate(key: "startDate" | "dueDate", value: string) {
@@ -123,7 +135,7 @@ export function PlanningFields({ todo, onSave }: { todo: DueTodo; onSave: Save }
 
   return (
     <div
-      data-testid="planning-fields"
+      data-testid={`planning-fields${tid}`}
       className="flex flex-wrap items-center gap-2"
       draggable={false}
       onDragStart={(e) => {
@@ -134,20 +146,20 @@ export function PlanningFields({ todo, onSave }: { todo: DueTodo; onSave: Save }
       <Input
         type="date"
         className="h-8 w-auto"
-        data-testid="planning-start"
-        aria-label={`Start date for "${todo.title}"`}
+        data-testid={`planning-start${tid}`}
+        aria-label={`Start date for "${todo.title}"${sfx}`}
         value={todo.startDate ?? ""}
         onChange={(e) => setDate("startDate", e.target.value)}
       />
       <Input
         type="date"
         className="h-8 w-auto"
-        data-testid="planning-end"
-        aria-label={`Expected end for "${todo.title}"`}
+        data-testid={`planning-end${tid}`}
+        aria-label={`Expected end for "${todo.title}"${sfx}`}
         value={todo.dueDate ?? ""}
         onChange={(e) => setDate("dueDate", e.target.value)}
       />
-      <EffortInput todo={todo} setError={setError} run={run} testId="planning-effort" />
+      <EffortInput todo={todo} setError={setError} run={run} testId={`planning-effort${tid}`} sfx={sfx} />
       <ErrorLine error={error} />
     </div>
   );

@@ -23,11 +23,15 @@ export function PriorityIcon({
   todoId,
   title,
   priority,
+  scope,
 }: {
   todoId: string;
   title: string;
   priority: Priority | undefined;
+  scope?: string;
 }) {
+  const sfx = scope ? ` in ${scope}` : "";
+  const tid = scope ? `-${scope}` : "";
   const level = priority ?? "none";
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -36,6 +40,7 @@ export function PriorityIcon({
     mutationFn: (p: Priority) => api.setTodoPriority(todoId, p),
     onSuccess: () => {
       setError(null);
+      queryClient.invalidateQueries({ queryKey: ["todo"] });
       return queryClient.invalidateQueries({ queryKey: ["todos"] });
     },
     onError: (err: Error) => setError(err.message),
@@ -45,8 +50,8 @@ export function PriorityIcon({
     <span className="relative inline-flex shrink-0 items-center">
       <button
         type="button"
-        data-testid={`priority-icon-${todoId}`}
-        aria-label={`Priority of "${title}": ${PRIORITY_LABEL[level]}`}
+        data-testid={`priority-icon-${todoId}${tid}`}
+        aria-label={`Priority of "${title}"${sfx}: ${PRIORITY_LABEL[level]}`}
         aria-haspopup="menu"
         aria-expanded={open}
         className={`inline-flex h-6 w-6 items-center justify-center rounded ${COLOR[level]}`}
@@ -61,7 +66,7 @@ export function PriorityIcon({
       {open && (
         <span
           role="menu"
-          aria-label={`Set priority of "${title}"`}
+          aria-label={`Set priority of "${title}"${sfx}`}
           className="absolute left-0 top-7 z-30 flex w-28 flex-col rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 text-sm text-[var(--color-foreground)] shadow"
         >
           {LEVELS.map((l) => (
@@ -70,8 +75,8 @@ export function PriorityIcon({
               type="button"
               role="menuitemradio"
               aria-checked={l === level}
-              data-testid={`priority-option-${todoId}-${l}`}
-              aria-label={`Set priority of "${title}" to ${PRIORITY_LABEL[l]}`}
+              data-testid={`priority-option-${todoId}-${l}${tid}`}
+              aria-label={`Set priority of "${title}"${sfx} to ${PRIORITY_LABEL[l]}`}
               className="rounded px-2 py-1 text-left hover:bg-black/10"
               onClick={() => {
                 setOpen(false);

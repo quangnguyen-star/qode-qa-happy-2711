@@ -12,11 +12,14 @@ export function TagEditor({
   title,
   tags,
   onChange,
+  scope,
 }: {
   title: string;
   tags: string[];
   onChange: (tags: string[]) => void;
+  scope?: string;
 }) {
+  const sfx = scope ? ` in ${scope}` : "";
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +57,7 @@ export function TagEditor({
             <button
               type="button"
               data-testid="todo-tag-remove"
-              aria-label={`Remove tag ${tag} from "${title}"`}
+              aria-label={`Remove tag ${tag} from "${title}"${sfx}`}
               onClick={() => onChange(tags.filter((t) => t !== tag))}
             >
               ×
@@ -64,7 +67,7 @@ export function TagEditor({
         <Input
           data-testid="todo-tag-input"
           className="h-7 w-32 text-xs"
-          aria-label={`Add tag to "${title}"`}
+          aria-label={`Add tag to "${title}"${sfx}`}
           placeholder="Add tag"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

@@ -4,8 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Note } from "@/components/Note";
 import { api, type SharedList } from "@/lib/api";
+import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
+import { useTodoPanel } from "@/lib/useTodoPanel";
 
 export default function SharedWithMePage() {
+  const panel = useTodoPanel();
   const [open, setOpen] = useState<SharedList | null>(null);
   const lists = useQuery({ queryKey: ["shared-lists"], queryFn: api.sharedLists });
   const todos = useQuery({
@@ -56,11 +59,13 @@ export default function SharedWithMePage() {
             ) : (
               <ul className="space-y-1">
                 {todoItems.map((t) => (
-                  <li key={t.id} data-testid="shared-todo-item" className="space-y-1">
+                  <li key={t.id} data-testid="shared-todo-item" className="space-y-1" {...panel.rowProps(t.id)}>
                     <div className="flex items-center gap-3">
-                      <span className={`flex-1 ${t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
-                        {t.title}
-                      </span>
+                      <OpenTodoButton
+                        todoId={t.id}
+                        title={t.title}
+                        className={`flex-1 ${t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                      />
                       {t.done && <span className="text-sm text-[var(--color-muted-foreground)]">Done</span>}
                     </div>
                     {t.note && <Note source={t.note} />}
@@ -70,6 +75,7 @@ export default function SharedWithMePage() {
             )}
           </section>
         )}
+        <TodoPanel />
       </CardContent>
     </Card>
   );

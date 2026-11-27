@@ -34,7 +34,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const query = useQuery({ queryKey: key, queryFn: () => api.listSubtasks(todoId) });
-  const items = [...(query.data ?? [])].sort((a, b) => a.position - b.position);
+  const items = [...(Array.isArray(query.data) ? query.data : [])].sort((a, b) => a.position - b.position);
   const doneCount = items.filter((s) => s.done).length;
 
   const refresh = () => {

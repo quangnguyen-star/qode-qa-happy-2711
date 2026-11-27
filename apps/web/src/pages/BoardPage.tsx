@@ -13,6 +13,8 @@ import { useTodoFilters } from "@/lib/useTodoFilters";
 import { PlanningFields } from "@/components/PlanningFields";
 import { api, type DueTodo, type Stage } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
+import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
+import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
 
 export const BOARD_KEY = ["todos", "board"] as const;
 export const STAGES_KEY = ["stages"] as const;
@@ -75,6 +77,7 @@ function Column({
 }) {
   const title = stage.name;
   const queryClient = useQueryClient();
+  const panel = useTodoPanel();
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const add = useMutation({
@@ -142,11 +145,16 @@ function Column({
               data-testid="board-card"
               draggable
               className="space-y-2 rounded-md border border-[var(--color-input)] p-2"
+              {...panel.rowProps(t.id)}
               onDragStart={(e) => {
+                markDragged();
                 e.dataTransfer?.setData("text/plain", t.id);
                 onDragId(t.id);
               }}
-              onDragEnd={() => onDragId(null)}
+              onDragEnd={() => {
+                markDragged();
+                onDragId(null);
+              }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
@@ -158,9 +166,11 @@ function Column({
             >
               <div className="flex items-center gap-2">
                 <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                <span className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}>
-                  {t.title}
-                </span>
+                <OpenTodoButton
+                  todoId={t.id}
+                  title={t.title}
+                  className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}
+                />
                 <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
               </div>
               <select
@@ -300,6 +310,7 @@ export default function BoardPage() {
           ))}
         </div>
       )}
+      <TodoPanel />
     </div>
   );
 }
