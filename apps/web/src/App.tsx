@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Redirect, Route, Switch } from "wouter";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { api, type ProfileUser } from "@/lib/api";
 import { ME_KEY, useMe } from "@/lib/auth";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
+import ProfilePage from "./pages/ProfilePage";
 
 export default function App() {
   const queryClient = useQueryClient();
   const me = useMe();
-  const user = me.data ?? null;
+  const user: ProfileUser | null = me.data ?? null;
 
   const logout = useMutation({
     mutationFn: api.logout,
@@ -27,7 +28,15 @@ export default function App() {
         </Link>
         {user && (
           <div className="flex items-center gap-3 text-sm">
-            <span data-testid="user-email">{user.email}</span>
+            <span data-testid="user-name" className="font-medium">
+              {user.displayName ?? user.email}
+            </span>
+            <span data-testid="user-email" className="text-[var(--color-muted-foreground)]">
+              {user.email}
+            </span>
+            <Link href="/profile" className="underline">
+              Profile
+            </Link>
             <Button
               type="button"
               variant="outline"
@@ -50,6 +59,7 @@ export default function App() {
       ) : (
         <Switch>
           <Route path="/">{user ? <HomePage /> : <Redirect to="/login" />}</Route>
+          <Route path="/profile">{user ? <ProfilePage user={user} /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
           <Route>

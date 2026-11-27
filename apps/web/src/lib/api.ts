@@ -43,6 +43,9 @@ function unwrapUser(body: User | { user: User }): User {
   return "user" in body ? body.user : body;
 }
 
+// Matches the frozen contract; replace with the shared User once it carries displayName.
+export type ProfileUser = User & { displayName?: string | null };
+
 // Typed API client. Types come from @scaffold/shared, so a contract change
 // surfaces as a type error on both sides.
 export const api = {
@@ -53,6 +56,8 @@ export const api = {
     request<User | { user: User }>("/api/auth/login", json("POST", c)).then(unwrapUser),
   logout: () => request<void>("/api/auth/logout", json("POST")),
   me: () => request<User | { user: User }>("/api/auth/me").then(unwrapUser),
+  updateProfile: (displayName: string) =>
+    request<ProfileUser>("/api/auth/profile", json("PATCH", { displayName })),
   listTodos: () => request<Todo[]>("/api/todos"),
   addTodo: (title: string) => request<Todo>("/api/todos", json("POST", { title })),
   setTodoDone: (id: string, done: boolean) =>
