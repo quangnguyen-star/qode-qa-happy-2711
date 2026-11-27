@@ -1,16 +1,22 @@
-import type { Todo } from "@scaffold/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { api, type DueTodo as Todo } from "@/lib/api";
 
 const TODOS_KEY = ["todos"] as const;
+
+function localToday(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 export default function HomePage() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
+  const [dueDate, setDueDate] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const todos = useQuery({ queryKey: TODOS_KEY, queryFn: api.listTodos });
@@ -19,15 +25,21 @@ export default function HomePage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: TODOS_KEY });
 
   const add = useMutation({
-    mutationFn: api.addTodo,
+    mutationFn: (v: { title: string; dueDate?: string }) => api.addTodo(v.title, v.dueDate),
     onSuccess: () => {
       setTitle("");
+      setDueDate("");
       return refresh();
     },
     onError,
   });
   const toggle = useMutation({
     mutationFn: (t: Todo) => api.setTodoDone(t.id, !t.done),
+    onSuccess: refresh,
+    onError,
+  });
+  const setDue = useMutation({
+    mutationFn: (v: { id: string; dueDate: string | null }) => api.setTodoDueDate(v.id, v.dueDate),
     onSuccess: refresh,
     onError,
   });
@@ -41,10 +53,11 @@ export default function HomePage() {
       setError("Title is required");
       return;
     }
-    add.mutate(trimmed);
+    add.mutate({ title: trimmed, dueDate: dueDate || undefined });
   }
 
   const items = todos.data ?? [];
+  const today = localToday();
 
   return (
     <Card>
@@ -57,6 +70,14 @@ export default function HomePage() {
             placeholder="What needs doing?"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+          />
+          <Input
+            type="date"
+            className="w-auto"
+            data-testid="new-todo-due-date"
+            aria-label="New todo due date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
           />
           <Button type="submit" disabled={add.isPending}>
             Add
@@ -78,7 +99,9 @@ export default function HomePage() {
           <p className="text-sm text-[var(--color-muted-foreground)]">No todos yet</p>
         ) : (
           <ul className="space-y-2">
-            {items.map((t) => (
+            {items.map((t) => {
+              const overdue = !t.done && !!t.dueDate && t.dueDate < today;
+              return (
               <li key={t.id} data-testid="todo-item" className="flex items-center gap-3">
                 <input
                   type="checkbox"
@@ -90,6 +113,30 @@ export default function HomePage() {
                 <span className={`flex-1 ${t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
                   {t.title}
                 </span>
+                {overdue && (
+                  <span data-testid="todo-overdue" className="text-sm font-medium text-[var(--color-destructive)]">
+                    Overdue
+                  </span>
+                )}
+                <input
+                  type="date"
+                  data-testid="todo-due-date"
+                  aria-label={`Due date for "${t.title}"`}
+                  className={overdue ? "text-[var(--color-destructive)]" : ""}
+                  value={t.dueDate ?? ""}
+                  onChange={(e) => setDue.mutate({ id: t.id, dueDate: e.target.value || null })}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid="todo-due-clear"
+                  aria-label={`Clear due date for "${t.title}"`}
+                  disabled={!t.dueDate}
+                  onClick={() => setDue.mutate({ id: t.id, dueDate: null })}
+                >
+                  Clear
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -101,7 +148,8 @@ export default function HomePage() {
                   Delete
                 </Button>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </CardContent>

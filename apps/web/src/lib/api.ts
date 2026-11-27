@@ -44,6 +44,9 @@ function unwrapUser(body: User | { user: User }): User {
 }
 
 // Matches the frozen contract; replace with the shared User once it carries displayName.
+// Matches the frozen contract; replace with the shared Todo once it carries dueDate.
+export type DueTodo = Todo & { dueDate: string | null };
+
 export type ProfileUser = User & { displayName?: string | null };
 
 // Typed API client. Types come from @scaffold/shared, so a contract change
@@ -58,9 +61,12 @@ export const api = {
   me: () => request<User | { user: User }>("/api/auth/me").then(unwrapUser),
   updateProfile: (displayName: string) =>
     request<ProfileUser>("/api/auth/profile", json("PATCH", { displayName })),
-  listTodos: () => request<Todo[]>("/api/todos"),
-  addTodo: (title: string) => request<Todo>("/api/todos", json("POST", { title })),
+  listTodos: () => request<DueTodo[]>("/api/todos"),
+  addTodo: (title: string, dueDate?: string) =>
+    request<DueTodo>("/api/todos", json("POST", dueDate ? { title, dueDate } : { title })),
   setTodoDone: (id: string, done: boolean) =>
-    request<Todo>(`/api/todos/${id}`, json("PATCH", { done })),
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", { done })),
+  setTodoDueDate: (id: string, dueDate: string | null) =>
+    request<DueTodo>(`/api/todos/${id}`, json("PATCH", { dueDate })),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

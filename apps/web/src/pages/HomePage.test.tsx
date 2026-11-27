@@ -1,0 +1,87 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import HomePage from "./HomePage";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const todo = (over: Record<string, unknown>) => ({
+  id: "t1",
+  title: "Pay rent",
+  done: false,
+  createdAt: "2026-01-01T00:00:00Z",
+  dueDate: null,
+  ...over,
+});
+
+function setup(todos: unknown[]) {
+  const fetchMock = vi.fn().mockImplementation(async (_path: string, init?: RequestInit) => {
+    const body = init?.method === "PATCH" ? todos[0] : init?.method === "POST" ? todo({}) : todos;
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <HomePage />
+    </QueryClientProvider>,
+  );
+  return fetchMock;
+}
+
+test("an undone todo with a past date is marked overdue", async () => {
+  setup([todo({ dueDate: "2000-01-01" })]);
+  expect(await screen.findByTestId("todo-overdue")).toBeTruthy();
+  expect((screen.getByTestId("todo-due-date") as HTMLInputElement).value).toBe("2000-01-01");
+});
+
+test("future, undated and done todos are not overdue", async () => {
+  setup([
+    todo({ id: "a", dueDate: "2999-01-01" }),
+    todo({ id: "b" }),
+    todo({ id: "c", dueDate: "2000-01-01", done: true }),
+  ]);
+  expect(await screen.findAllByTestId("todo-item")).toHaveLength(3);
+  expect(screen.queryByTestId("todo-overdue")).toBeNull();
+});
+
+test("changing the date sends a PATCH with dueDate", async () => {
+  const fetchMock = setup([todo({})]);
+  const input = await screen.findByTestId("todo-due-date");
+  await userEvent.type(input, "2030-05-06");
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1",
+    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ dueDate: "2030-05-06" }) }),
+  );
+});
+
+test("Clear sends dueDate null", async () => {
+  const fetchMock = setup([todo({ dueDate: "2030-05-06" })]);
+  await userEvent.click(await screen.findByTestId("todo-due-clear"));
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/todos/t1",
+    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ dueDate: null }) }),
+  );
+});
+
+test("the add form sends the date, and works without one", async () => {
+  const fetchMock = setup([]);
+  await screen.findByText("No todos yet");
+  await userEvent.type(screen.getByTestId("todo-input"), "A");
+  await userEvent.type(screen.getByTestId("new-todo-due-date"), "2030-05-06");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/todos",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "A", dueDate: "2030-05-06" }) }),
+    ),
+  );
+  await userEvent.type(screen.getByTestId("todo-input"), "B");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/todos",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "B" }) }),
+    ),
+  );
+});

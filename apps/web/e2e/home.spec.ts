@@ -30,3 +30,28 @@ test("signup, add, toggle, delete and sign out", async ({ page }) => {
   await page.getByTestId("logout").click();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("set, clear and highlight due dates", async ({ page }) => {
+  const email = `qa+${Date.now()}@example.com`;
+  await page.goto("/signup");
+  await page.getByTestId("email").fill(email);
+  await page.getByTestId("password").fill("correct-horse-battery");
+  await page.getByTestId("submit").click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.getByTestId("todo-input").fill("Pay rent");
+  await page.getByTestId("new-todo-due-date").fill("2000-01-01");
+  await page.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByTestId("todo-due-date")).toHaveValue("2000-01-01");
+  await expect(page.getByTestId("todo-overdue")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByTestId("todo-due-date")).toHaveValue("2000-01-01");
+
+  await page.getByTestId("todo-due-date").fill("2999-12-31");
+  await expect(page.getByTestId("todo-overdue")).toHaveCount(0);
+  await expect(page.getByTestId("todo-due-date")).toHaveValue("2999-12-31");
+
+  await page.getByTestId("todo-due-clear").click();
+  await expect(page.getByTestId("todo-due-date")).toHaveValue("");
+});
