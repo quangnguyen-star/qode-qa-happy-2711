@@ -14,7 +14,12 @@ const todo = (over: Partial<DueTodo>): DueTodo => ({
   ...over,
 });
 
-const mocks = vi.hoisted(() => ({ listTodos: vi.fn(), setTodoDates: vi.fn(), listAnnotations: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  listTodos: vi.fn(),
+  setTodoDates: vi.fn(),
+  listAnnotations: vi.fn(),
+  setTodoPriority: vi.fn(),
+}));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
 function setup(todos: DueTodo[]) {
@@ -117,6 +122,14 @@ test("a done todo shows its actual end, styled late only when after the expected
   expect(await screen.findAllByTestId("timeline-actual-end")).toHaveLength(2);
   expect(screen.getByLabelText("Finished late: Late one")).toBeTruthy();
   expect(screen.queryByLabelText("Finished late: On time")).toBeNull();
+});
+
+test("a bar shows a priority icon named with the title and level and sets priority from its menu", async () => {
+  mocks.setTodoPriority.mockResolvedValue({});
+  setup([todo({ priority: "high", startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  fireEvent.click(await screen.findByLabelText('Priority of "Plan": High'));
+  fireEvent.click(screen.getByLabelText('Set priority of "Plan" to Urgent'));
+  await waitFor(() => expect(mocks.setTodoPriority).toHaveBeenCalledWith("a", "urgent"));
 });
 
 test("editing effort patches effortHours and rejects out-of-range values", async () => {

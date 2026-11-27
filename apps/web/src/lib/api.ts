@@ -1,4 +1,17 @@
-import type { Credentials, Health, Todo, User } from "@scaffold/shared";
+import type {
+  CreateSavedFilter,
+  Credentials,
+  Health,
+  Priority,
+  SavedFilter,
+  SortDir,
+  SortKey,
+  Subtask,
+  Todo,
+  User,
+} from "@scaffold/shared";
+
+export type { Priority, SavedFilter, SortDir, SortKey, Subtask };
 
 export class ApiError extends Error {
   constructor(
@@ -88,6 +101,10 @@ export type DueTodo = Todo & {
   attachments?: Attachment[];
   tags?: string[];
   position: number;
+  priority?: Priority;
+  subtaskCount?: number;
+  subtasksDone?: number;
+  subtasks?: Subtask[];
   stageId?: string;
   stage?: TodoStage;
 };
@@ -135,7 +152,19 @@ export type PlanningPatch = {
   effortHours?: number | null;
 };
 
-export type TodoFilters = { listId?: string; tags?: string[]; q?: string };
+export type SubtaskPatch = { title?: string; done?: boolean; position?: number };
+
+export type TodoFilters = {
+  listId?: string;
+  tags?: string[];
+  q?: string;
+  priority?: Priority[];
+  stageCategory?: StageCategory[];
+  sortBy?: SortKey;
+  sortDir?: SortDir;
+};
+
+export type SavedFilterInput = CreateSavedFilter;
 
 // Local copy of the frozen attachments contract until the shared type lands on main.
 export type Attachment = {
@@ -191,6 +220,10 @@ export const api = {
     if (opts.listId) params.set("listId", opts.listId);
     if (opts.tags && opts.tags.length > 0) params.set("tags", opts.tags.join(","));
     if (opts.q && opts.q.trim()) params.set("q", opts.q.trim());
+    if (opts.priority && opts.priority.length > 0) params.set("priority", opts.priority.join(","));
+    if (opts.stageCategory && opts.stageCategory.length > 0) params.set("stageCategory", opts.stageCategory.join(","));
+    if (opts.sortBy) params.set("sortBy", opts.sortBy);
+    if (opts.sortDir) params.set("sortDir", opts.sortDir);
     const qs = params.toString();
     return request<DueTodo[]>(qs ? `/api/todos?${qs}` : "/api/todos");
   },
@@ -266,5 +299,28 @@ export const api = {
       `/api/stages/${encodeURIComponent(id)}${moveTo ? `?moveTo=${encodeURIComponent(moveTo)}` : ""}`,
       json("DELETE"),
     ),
+  setTodoPriority: (id: string, priority: Priority) =>
+    request<DueTodo>(`/api/todos/${encodeURIComponent(id)}`, json("PATCH", { priority })),
+  listSubtasks: (todoId: string) =>
+    request<Subtask[]>(`/api/todos/${encodeURIComponent(todoId)}/subtasks`),
+  addSubtask: (todoId: string, title: string) =>
+    request<Subtask>(`/api/todos/${encodeURIComponent(todoId)}/subtasks`, json("POST", { title })),
+  updateSubtask: (todoId: string, subtaskId: string, patch: SubtaskPatch) =>
+    request<Subtask>(
+      `/api/todos/${encodeURIComponent(todoId)}/subtasks/${encodeURIComponent(subtaskId)}`,
+      json("PATCH", patch),
+    ),
+  deleteSubtask: (todoId: string, subtaskId: string) =>
+    request<void>(
+      `/api/todos/${encodeURIComponent(todoId)}/subtasks/${encodeURIComponent(subtaskId)}`,
+      json("DELETE"),
+    ),
+  listSavedFilters: () => request<SavedFilter[]>("/api/saved-filters"),
+  createSavedFilter: (input: SavedFilterInput) =>
+    request<SavedFilter>("/api/saved-filters", json("POST", input)),
+  renameSavedFilter: (id: string, name: string) =>
+    request<SavedFilter>(`/api/saved-filters/${encodeURIComponent(id)}`, json("PATCH", { name })),
+  deleteSavedFilter: (id: string) =>
+    request<void>(`/api/saved-filters/${encodeURIComponent(id)}`, json("DELETE")),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

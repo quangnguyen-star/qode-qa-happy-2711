@@ -9,6 +9,8 @@ import { TagEditor, normalizeTag } from "@/components/TagEditor";
 import { FilterBar } from "@/components/FilterBar";
 import { Note } from "@/components/Note";
 import { AnnotateControl } from "@/components/Annotation";
+import { PriorityIcon } from "@/components/PriorityIcon";
+import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
 import { EFFORT_ERROR, EffortField, parseEffort } from "@/components/PlanningFields";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
@@ -375,9 +377,11 @@ export default function HomePage() {
                   checked={isDoneTodo(t)}
                   onChange={() => toggle.mutate(t)}
                 />
+                <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
                 <span className={`flex-1 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
                   {t.title}
                 </span>
+                <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
                 {overdue && (
                   <span data-testid="todo-overdue" className="text-sm font-medium text-[var(--color-destructive)]">
                     Overdue
@@ -449,6 +453,7 @@ export default function HomePage() {
                   Delete
                 </Button>
                 <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
+                <SubtasksToggle todoId={t.id} todoTitle={t.title} />
                 <div className="w-full">
                   <TagEditor
                     title={t.title}

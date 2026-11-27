@@ -1,0 +1,93 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Flag } from "lucide-react";
+import { useState } from "react";
+import { api, type Priority } from "@/lib/api";
+
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  urgent: "Urgent",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+  none: "None",
+};
+const LEVELS: Priority[] = ["urgent", "high", "medium", "low", "none"];
+const COLOR: Record<Priority, string> = {
+  urgent: "text-red-600",
+  high: "text-orange-500",
+  medium: "text-yellow-500",
+  low: "text-blue-500",
+  none: "text-[var(--color-muted-foreground)]",
+};
+
+export function PriorityIcon({
+  todoId,
+  title,
+  priority,
+}: {
+  todoId: string;
+  title: string;
+  priority: Priority | undefined;
+}) {
+  const level = priority ?? "none";
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = useMutation({
+    mutationFn: (p: Priority) => api.setTodoPriority(todoId, p),
+    onSuccess: () => {
+      setError(null);
+      return queryClient.invalidateQueries({ queryKey: ["todos"] });
+    },
+    onError: (err: Error) => setError(err.message),
+  });
+
+  return (
+    <span className="relative inline-flex shrink-0 items-center">
+      <button
+        type="button"
+        data-testid={`priority-icon-${todoId}`}
+        aria-label={`Priority of "${title}": ${PRIORITY_LABEL[level]}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`inline-flex h-6 w-6 items-center justify-center rounded ${COLOR[level]}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Flag
+          aria-hidden="true"
+          className="h-4 w-4"
+          fill={level === "none" ? "none" : "currentColor"}
+        />
+      </button>
+      {open && (
+        <span
+          role="menu"
+          aria-label={`Set priority of "${title}"`}
+          className="absolute left-0 top-7 z-30 flex w-28 flex-col rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 text-sm text-[var(--color-foreground)] shadow"
+        >
+          {LEVELS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              role="menuitemradio"
+              aria-checked={l === level}
+              data-testid={`priority-option-${todoId}-${l}`}
+              aria-label={`Set priority of "${title}" to ${PRIORITY_LABEL[l]}`}
+              className="rounded px-2 py-1 text-left hover:bg-black/10"
+              onClick={() => {
+                setOpen(false);
+                if (l !== level) set.mutate(l);
+              }}
+            >
+              {PRIORITY_LABEL[l]}
+            </button>
+          ))}
+        </span>
+      )}
+      {error && (
+        <span role="alert" className="sr-only">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}

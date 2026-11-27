@@ -33,6 +33,25 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
+test("cards show priority and subtask progress only when subtasks exist", async () => {
+  mocks.listTodos.mockResolvedValue([
+    { ...todo("a", "s-todo", 0), priority: "low", subtaskCount: 5, subtasksDone: 2 },
+    todo("b", "s-todo", 1),
+  ]);
+  mocks.listStages.mockResolvedValue(stages);
+  mocks.listAnnotations.mockResolvedValue([]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <BoardPage />
+    </QueryClientProvider>,
+  );
+  expect((await screen.findByTestId("subtask-progress-a")).textContent).toBe("2/5");
+  expect(screen.queryByTestId("subtask-progress-b")).toBeNull();
+  expect(screen.getByLabelText('Priority of "T-a": Low')).toBeTruthy();
+  expect(screen.getByLabelText('Priority of "T-b": None')).toBeTruthy();
+});
+
 const data = () => [todo("a", "s-todo", 0), todo("b", "s-todo", 1), todo("c", "s-prog", 0)];
 
 beforeEach(() => {

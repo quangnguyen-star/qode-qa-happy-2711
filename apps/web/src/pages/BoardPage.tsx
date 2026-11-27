@@ -4,6 +4,8 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
+import { PriorityIcon } from "@/components/PriorityIcon";
+import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
 import { PlanningFields } from "@/components/PlanningFields";
 import { api, type DueTodo, type Stage } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
@@ -150,9 +152,13 @@ function Column({
                 if (id) onDrop(id, stage.id, t.id);
               }}
             >
-              <span className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}>
-                {t.title}
-              </span>
+              <div className="flex items-center gap-2">
+                <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
+                <span className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}>
+                  {t.title}
+                </span>
+                <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
+              </div>
               <select
                 aria-label={`Move "${t.title}" to`}
                 className="block h-8 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm"
@@ -173,6 +179,7 @@ function Column({
                 }}
               />
               <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
+              <SubtasksToggle todoId={t.id} todoTitle={t.title} />
             </li>
           ))}
         </ul>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { AnnotateControl } from "@/components/Annotation";
+import { PriorityIcon } from "@/components/PriorityIcon";
 import { EffortField } from "@/components/PlanningFields";
 import { api, type DueTodo } from "@/lib/api";
 import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
@@ -271,6 +272,9 @@ export default function TimelinePage() {
                         width: (span.end - span.start + 1) * dayWidth,
                       }}
                     >
+                      <span className="relative z-10 ml-2 mr-1">
+                        <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
+                      </span>
                       <span className="min-w-0 truncate">{t.title}</span>
                       {overdue && <span className="ml-2 shrink-0 text-xs font-semibold">Overdue</span>}
                       {(["start", "end"] as const).map((handle) => (

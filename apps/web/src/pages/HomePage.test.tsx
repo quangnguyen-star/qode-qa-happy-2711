@@ -38,6 +38,27 @@ function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
   return fetchMock;
 }
 
+test("list rows show priority and the subtask count only when subtasks exist", async () => {
+  setup([
+    todo({ id: "a", title: "Alpha", priority: "urgent", subtaskCount: 5, subtasksDone: 2 }),
+    todo({ id: "b", title: "Beta" }),
+  ]);
+  expect((await screen.findByTestId("subtask-progress-a")).textContent).toBe("2/5");
+  expect(screen.queryByTestId("subtask-progress-b")).toBeNull();
+  expect(screen.getByLabelText('Priority of "Alpha": Urgent')).toBeTruthy();
+  expect(screen.getByLabelText('Priority of "Beta": None')).toBeTruthy();
+});
+
+test("choosing a priority from the menu sends a PATCH with priority", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Alpha" })]);
+  await userEvent.click(await screen.findByLabelText('Priority of "Alpha": None'));
+  await userEvent.click(screen.getByLabelText('Set priority of "Alpha" to High'));
+  await waitFor(() => {
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(call?.[1].body)).toEqual({ priority: "high" });
+  });
+});
+
 test("an undone todo with a past date is marked overdue", async () => {
   setup([todo({ dueDate: "2000-01-01" })]);
   expect(await screen.findByTestId("todo-overdue")).toBeTruthy();
