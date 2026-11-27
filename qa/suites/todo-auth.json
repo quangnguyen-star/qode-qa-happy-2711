@@ -109,7 +109,7 @@
           "intent": "we own exactly one todo item",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 1
           }
         },
@@ -134,7 +134,7 @@
           "intent": "one persisted todo after reload",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 1
           }
         },
@@ -189,7 +189,7 @@
           "intent": "we own no todo items",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 0
           }
         },
@@ -217,7 +217,7 @@
           "intent": "still no todo items after reload",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 0
           }
         },
@@ -383,7 +383,7 @@
           "intent": "user A owns one todo",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 1
           }
         },
@@ -479,7 +479,7 @@
           "intent": "user B sees none of A's todos",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 0
           }
         },
@@ -563,7 +563,7 @@
           "intent": "user A still owns one todo",
           "expected": {
             "kind": "owned_count",
-            "owned_tag": "{{run_id}}",
+            "owned_tag": "QA RUN {{run_id}} todo",
             "count": 1
           }
         }
