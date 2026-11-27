@@ -78,7 +78,11 @@ export type DueTodo = Todo & {
   note?: string | null;
   attachments?: Attachment[];
   tags?: string[];
+  status: TodoStatus;
+  position: number;
 };
+
+export type TodoStatus = "todo" | "in_progress" | "done";
 
 export type TodoFilters = { listId?: string; tags?: string[]; q?: string };
 
@@ -134,15 +138,18 @@ export const api = {
     request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
-  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[]) =>
+  addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], status?: TodoStatus) =>
     request<DueTodo>(
       "/api/todos",
       json("POST", {
         title,
+        ...(status ? { status } : {}),
         ...(dueDate ? { dueDate } : {}), ...(note ? { note } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
       }),
     ),
+  moveBoard: (status: TodoStatus, orderedIds: string[]) =>
+    request<DueTodo[]>("/api/todos/board", json("PUT", { status, orderedIds })),
   setTodoNote: (id: string, note: string | null) =>
     request<DueTodo>(`/api/todos/${id}`, json("PATCH", { note })),
   setTodoDone: (id: string, done: boolean) =>
