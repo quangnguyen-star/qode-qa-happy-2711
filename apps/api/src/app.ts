@@ -6,9 +6,16 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import { authRouter } from "./auth";
+import { createDbStore, type Store } from "./store";
+import { todosRouter } from "./todos";
 
-export function createApp() {
+export function createApp(store: Store = createDbStore()) {
   const app = express();
+
+  // Behind the ingress the client IP arrives in X-Forwarded-For; without this the rate limiter
+  // would key every user to the proxy address (and express-rate-limit rejects the header).
+  app.set("trust proxy", 1);
 
   app.use(helmet());
   app.use(cors());
@@ -33,6 +40,16 @@ export function createApp() {
     res.json({ status: "ok" });
   });
 
+  app.use(
+    "/api/auth",
+    rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: "draft-7", legacyHeaders: false }),
+    authRouter(store),
+  );
+  app.use("/api/todos", todosRouter(store));
+  app.use("/api", (_req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
+
   // In production, serve the built web client from the same process.
   const clientDist = path.resolve(process.cwd(), "../web/dist");
   if (fs.existsSync(clientDist)) {
@@ -41,6 +58,11 @@ export function createApp() {
       res.sendFile(path.join(clientDist, "index.html"));
     });
   }
+
+  app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    req.log.error({ err }, "unhandled error");
+    res.status(500).json({ error: "Internal server error" });
+  });
 
   return app;
 }
