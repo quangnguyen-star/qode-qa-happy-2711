@@ -151,6 +151,16 @@ export type ApiKey = {
 };
 export type CreatedApiKey = ApiKey & { key: string };
 
+export type McpTool = {
+  name: string;
+  description: string;
+  parameters: {
+    type?: string;
+    properties?: Record<string, { type?: string | string[] }>;
+    required?: string[];
+  };
+};
+
 export type PlanningPatch = {
   startDate?: string | null;
   dueDate?: string | null;
@@ -345,5 +355,6 @@ export const api = {
       `/api/todos/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`,
       json("DELETE"),
     ),
+  listMcpTools: () => request<McpTool[]>("/api/mcp-tools"),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

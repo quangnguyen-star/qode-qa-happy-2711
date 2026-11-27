@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { api, type CreatedApiKey } from "@/lib/api";
+import { api, type CreatedApiKey, type McpTool } from "@/lib/api";
 
 const KEYS_KEY = ["api-keys"] as const;
 const NAME_MAX = 60;
@@ -12,6 +12,16 @@ const NAME_ERROR = `Enter a key name of 1–${NAME_MAX} characters`;
 
 function lastUsed(value: string | null): string {
   return value ? new Date(value).toLocaleString() : "Never";
+}
+
+function toolParams(tool: McpTool): { name: string; type: string; required: boolean }[] {
+  const props = tool.parameters?.properties ?? {};
+  const required = tool.parameters?.required ?? [];
+  return Object.entries(props).map(([pname, def]) => ({
+    name: pname,
+    type: Array.isArray(def?.type) ? def.type.join(" | ") : (def?.type ?? "any"),
+    required: required.includes(pname),
+  }));
 }
 
 export default function SettingsPage() {
@@ -23,6 +33,8 @@ export default function SettingsPage() {
   const [copyFailed, setCopyFailed] = useState(false);
 
   const keys = useQuery({ queryKey: KEYS_KEY, queryFn: () => api.listApiKeys() });
+
+  const tools = useQuery({ queryKey: ["mcp-tools"], queryFn: () => api.listMcpTools() });
 
   const create = useMutation({
     mutationFn: (keyName: string) => api.createApiKey(keyName),
@@ -89,6 +101,47 @@ export default function SettingsPage() {
             <p data-testid="mcp-auth-hint" className="text-[var(--color-muted-foreground)]">
               <code>Authorization: Bearer &lt;key&gt;</code>
             </p>
+          </div>
+          <div className="space-y-2" data-testid="mcp-tools">
+            <h3 className="text-sm font-semibold">Tools</h3>
+            {tools.isLoading ? (
+              <p data-testid="mcp-tools-loading" className="text-sm text-[var(--color-muted-foreground)]">
+                Loading tools...
+              </p>
+            ) : tools.isError ? (
+              <p role="alert" data-testid="mcp-tools-error" className="text-sm text-[var(--color-destructive)]">
+                Could not load tools: {tools.error.message}
+              </p>
+            ) : tools.data && tools.data.length > 0 ? (
+              <ul className="space-y-2">
+                {tools.data.map((t) => {
+                  const params = toolParams(t);
+                  return (
+                    <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded border p-2 text-sm">
+                      <code data-testid={`mcp-tool-name-${t.name}`} className="font-medium">{t.name}</code>
+                      <p data-testid={`mcp-tool-description-${t.name}`} className="text-[var(--color-muted-foreground)]">
+                        {t.description}
+                      </p>
+                      <ul data-testid={`mcp-tool-params-${t.name}`} className="text-xs">
+                        {params.length === 0 ? (
+                          <li>No parameters</li>
+                        ) : (
+                          params.map((p) => (
+                            <li key={p.name} data-testid={`mcp-tool-param-${t.name}-${p.name}`}>
+                              <code>{p.name}</code>: {p.type} ({p.required ? "required" : "optional"})
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p data-testid="mcp-tools-empty" className="text-sm text-[var(--color-muted-foreground)]">
+                No tools available.
+              </p>
+            )}
           </div>
           <form onSubmit={onSubmit} noValidate className="flex items-end gap-2">
             <div className="flex-1 space-y-1">

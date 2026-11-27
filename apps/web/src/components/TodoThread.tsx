@@ -9,6 +9,9 @@ const threadKey = (id: string) => ["todo", id, "thread"] as const;
 
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "none" : String(v));
 
+const tagList = (v: unknown) => (Array.isArray(v) ? v.join(", ") : show(v));
+const listName = (v: unknown) => (v === null || v === undefined || v === "" ? "No list" : String(v));
+
 const DATE_FIELDS: Record<string, string> = {
   startDate: "Start date",
   start: "Start date",
@@ -40,6 +43,14 @@ export function describeActivity(a: Activity): string {
       return `Effort changed from ${show(d.from)} to ${show(d.to)}`;
     case "subtask_ticked":
       return `${d.done ? "Ticked" : "Unticked"} subtask ${show(d.title)}`;
+    case "tags_changed":
+      return d.added !== undefined ? `Added tag ${tagList(d.added)}` : `Removed tag ${tagList(d.removed)}`;
+    case "list_changed":
+      return `Moved from list ${listName(d.from)} to list ${listName(d.to)}`;
+    case "attachment_added":
+      return `Added attachment ${show(d.name)}`;
+    case "attachment_removed":
+      return `Removed attachment ${show(d.name)}`;
     default:
       return "Updated";
   }
