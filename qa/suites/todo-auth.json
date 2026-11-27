@@ -1,0 +1,593 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "todo-auth",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "todo-auth",
+    "email": "qa+todo-auth@gomu.ai",
+    "tag": "QA RUN todo-auth"
+  },
+  "scenarios": [
+    {
+      "name": "Sign up, manage a todo, sign out and sign in again",
+      "tags": [
+        "happy-path",
+        "auth",
+        "todos"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign up",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign up",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign up form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-up lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header shows our email",
+          "expected": {
+            "kind": "text_present",
+            "text": "qa+{{run_id}}@gomu.ai"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "we own exactly one todo item",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 1
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the page to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo persisted server-side",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one persisted todo after reload",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 1
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "toggle the todo done",
+          "target": {
+            "by": "testid",
+            "name": "todo-done"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after toggle",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is still listed after toggle and reload",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-delete"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty state is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "No todos yet"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "we own no todo items",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload after delete",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the deletion persisted: empty state after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "No todos yet"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "still no todo items after reload",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign in again",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign in again",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign in again form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in again, the todo input is available",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "header shows our email after sign-in",
+          "expected": {
+            "kind": "text_present",
+            "text": "qa+{{run_id}}@gomu.ai"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "A second user cannot see the first user's todos",
+      "tags": [
+        "isolation"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign up as user A",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign up as user A",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign up as user A form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A is on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A owns one todo",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 1
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign up as user B",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign up as user B",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign up as user B form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B is on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "header shows user B's email",
+          "expected": {
+            "kind": "text_present",
+            "text": "qa+{{run_id}}-b@gomu.ai"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B sees no todos",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "No todos yet"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user B sees none of A's todos",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign in as user A again",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign in as user A again",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign in as user A again form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A is back",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A's todo is still there",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user A still owns one todo",
+          "expected": {
+            "kind": "owned_count",
+            "owned_tag": "{{run_id}}",
+            "count": 1
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Todos API refuses a request with no session",
+      "tags": [
+        "auth",
+        "api"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "anonymous read is refused",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "status": 401
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}
