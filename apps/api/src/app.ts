@@ -9,6 +9,7 @@ import pinoHttp from "pino-http";
 import { annotationsRouter } from "./annotations";
 import { authRouter } from "./auth";
 import { keysRouter } from "./keys";
+import { mcpRouter } from "./mcp";
 import { listsRouter, sharedListsRouter } from "./lists";
 import { createDbStore, type Store } from "./store";
 import { tagsRouter, todosRouter } from "./todos";
@@ -27,6 +28,12 @@ export function createApp(store: Store = createDbStore()) {
   // or turning it off in production, empties those charts. Don't log bodies, cookies or
   // Authorization headers.
   app.use(pinoHttp());
+  // Mounted ahead of the global JSON parser and limiter: it authenticates before parsing and has its own limit.
+  app.use(
+    "/mcp",
+    rateLimit({ windowMs: 15 * 60 * 1000, limit: 1000, standardHeaders: "draft-7", legacyHeaders: false }),
+    mcpRouter(store),
+  );
   app.use(express.json());
   app.use(cookieParser());
   app.use(
