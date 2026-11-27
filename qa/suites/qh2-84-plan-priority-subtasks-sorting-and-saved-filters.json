@@ -1,0 +1,1326 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-84-priority-subtasks-sorting-filters",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-84-priority-subtasks-sorting-filters",
+    "email": "qa+qh2-84-priority-subtasks-sorting-filters@gomu.ai",
+    "tag": "QA RUN qh2-84-priority-subtasks-sorting-filters"
+  },
+  "scenarios": [
+    {
+      "name": "List: set priority, add, tick, rename, reorder and delete subtasks, and ticking all does not finish the todo",
+      "tags": [
+        "happy-path",
+        "priority",
+        "subtasks"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwa"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} list todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} list todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a new todo shows priority None",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} list todo\": None",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the priority menu of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Priority of \"QA RUN {{run_id}} list todo\": None",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "set priority High",
+          "target": {
+            "by": "role",
+            "role": "menuitemradio",
+            "name": "Set priority of \"QA RUN {{run_id}} list todo\" to High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list row shows the High icon",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} list todo\": High",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo's priority",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} list todo"
+          ],
+          "capture": {
+            "priority": "$.priority",
+            "todo_id": "$.id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "High was saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "priority",
+            "value": "high"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the subtasks of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Show subtasks of \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a subtask",
+          "target": {
+            "by": "label",
+            "name": "New subtask for \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} step one"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the subtask",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a subtask",
+          "target": {
+            "by": "label",
+            "name": "New subtask for \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} step two"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the subtask",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the first subtask",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark subtask \"QA RUN {{run_id}} step one\" of \"QA RUN {{run_id}} list todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start renaming the second subtask",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Rename subtask \"QA RUN {{run_id}} step two\" of \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "rename the second subtask",
+          "target": {
+            "by": "label",
+            "name": "Subtask title for \"QA RUN {{run_id}} step two\" of \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} step two renamed"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "save the rename",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "move the renamed subtask up",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move subtask \"QA RUN {{run_id}} step two renamed\" of \"QA RUN {{run_id}} list todo\" up",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the renamed subtask",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete subtask \"QA RUN {{run_id}} step two renamed\" of \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a subtask",
+          "target": {
+            "by": "label",
+            "name": "New subtask for \"QA RUN {{run_id}} list todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} step three"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the subtask",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the new subtask",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark subtask \"QA RUN {{run_id}} step three\" of \"QA RUN {{run_id}} list todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list row shows subtask progress",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "subtask-progress-{{todo_id}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo after all subtasks are ticked",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-a@gomu.ai",
+            "Qa-{{run_id}}-pwa",
+            "QA RUN {{run_id}} list todo"
+          ],
+          "capture": {
+            "subtasks": "$.subtasks",
+            "done": "$.done",
+            "category": "$.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "both remaining subtasks are done",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "subtasks",
+            "value": "2/2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "ticking all subtasks did not finish the todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo stays in its stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "category",
+            "value": "not_started"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the board card shows subtask progress",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "subtask-progress-{{todo_id}}"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the board card shows the High icon",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} list todo\": High",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Board and list: priority icon, sort, filters, and a saved filter picked, renamed and deleted",
+      "tags": [
+        "happy-path",
+        "sort",
+        "filters",
+        "saved-filters"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwb"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} alpha card"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} alpha card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} beta card"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} beta card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the priority menu of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Priority of \"QA RUN {{run_id}} alpha card\": None",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "set priority High",
+          "target": {
+            "by": "role",
+            "role": "menuitemradio",
+            "name": "Set priority of \"QA RUN {{run_id}} alpha card\" to High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card shows its priority icon",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the priority menu of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Priority of \"QA RUN {{run_id}} beta card\": None",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "set priority Low",
+          "target": {
+            "by": "role",
+            "role": "menuitemradio",
+            "name": "Set priority of \"QA RUN {{run_id}} beta card\" to Low",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the board card shows the Low icon",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "sort the board by title",
+          "target": {
+            "by": "label",
+            "name": "Sort by",
+            "exact": true
+          },
+          "value": "Title"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "sort descending",
+          "target": {
+            "by": "label",
+            "name": "Sort direction",
+            "exact": true
+          },
+          "value": "Descending"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the sort key is kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Sort by",
+              "exact": true
+            },
+            "value": "title"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the sort direction is kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Sort direction",
+              "exact": true
+            },
+            "value": "desc"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "filter by priority High",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "filter by stage category Not started",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Not started",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the High todo stays",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Low todo is filtered out",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the saved filter",
+          "target": {
+            "by": "label",
+            "name": "Saved filter name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} high only"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the filter",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save filter",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "clear the filters",
+          "target": {
+            "by": "testid",
+            "name": "filters-clear"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Low todo is back",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "change the sort to Created",
+          "target": {
+            "by": "label",
+            "name": "Sort by",
+            "exact": true
+          },
+          "value": "Created"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "pick the empty choice first",
+          "target": {
+            "by": "label",
+            "name": "Saved filters",
+            "exact": true
+          },
+          "value": "Choose a saved filter"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "pick the saved filter",
+          "target": {
+            "by": "label",
+            "name": "Saved filters",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} high only"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the saved filter hides the Low todo again",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the saved filter keeps the High todo",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the saved filter restores the sort key",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Sort by",
+              "exact": true
+            },
+            "value": "title"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the saved filter restores the sort direction",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Sort direction",
+              "exact": true
+            },
+            "value": "desc"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start renaming the saved filter",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Rename saved filter \"QA RUN {{run_id}} high only\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the new name",
+          "target": {
+            "by": "label",
+            "name": "New saved filter name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} high renamed"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the new name",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save name",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the filter has its new name",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Rename saved filter \"QA RUN {{run_id}} high renamed\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the saved filter",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete saved filter \"QA RUN {{run_id}} high renamed\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the deleted filter is gone",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Rename saved filter \"QA RUN {{run_id}} high renamed\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "sort the list by priority",
+          "target": {
+            "by": "label",
+            "name": "Sort by",
+            "exact": true
+          },
+          "value": "Priority"
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "sort the list ascending",
+          "target": {
+            "by": "label",
+            "name": "Sort direction",
+            "exact": true
+          },
+          "value": "Ascending"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list sort key is set",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Sort by",
+              "exact": true
+            },
+            "value": "priority"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "filter the list by priority High",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the High row stays",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Low row is filtered out",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Saved filters are per person: another person does not see mine",
+      "tags": [
+        "happy-path",
+        "saved-filters"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-c@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwc"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "filter by priority High",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the saved filter",
+          "target": {
+            "by": "label",
+            "name": "Saved filter name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} mine"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the filter",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save filter",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owner has the saved filter selected",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Rename saved filter \"QA RUN {{run_id}} mine\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the owner's saved filters",
+          "script": "saved_filters_probe.sh",
+          "args": [
+            "qa+{{run_id}}-c@gomu.ai",
+            "Qa-{{run_id}}-pwc"
+          ],
+          "capture": {
+            "names": "$.names"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owner has the saved filter",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "names",
+            "value": "QA RUN {{run_id}} mine"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for another person",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-d@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwd"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the other person's saved filters",
+          "script": "saved_filters_probe.sh",
+          "args": [
+            "qa+{{run_id}}-d@gomu.ai",
+            "Qa-{{run_id}}-pwd"
+          ],
+          "capture": {
+            "names": "$.names"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the other person has no saved filters",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "names",
+            "value": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "MCP: priority, subtasks, sort and saved filters through the tools",
+      "tags": [
+        "happy-path",
+        "mcp"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-m@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwm"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "drive the priority, subtask, sort and saved-filter tools on /mcp",
+          "script": "plan_mcp_probe.sh",
+          "args": [
+            "qa+{{run_id}}-m@gomu.ai",
+            "Qa-{{run_id}}-pwm",
+            "QA RUN {{run_id}} mcp"
+          ],
+          "capture": {
+            "priority": "$.priority",
+            "subtasks": "$.subtasks",
+            "subtask_title": "$.subtask_title",
+            "subtask_done": "$.subtask_done",
+            "sorted_desc": "$.sorted_desc",
+            "saved_names": "$.saved_names",
+            "saved_todos": "$.saved_todos"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "update_todo set the priority",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "priority",
+            "value": "urgent"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "get_todo returns the subtask",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "subtasks",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add_subtask kept the title",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "subtask_title",
+            "value": "QA RUN {{run_id}} mcp step"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "update_subtask ticked it",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "subtask_done",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_todos sorts by title descending",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "sorted_desc",
+            "value": "beta,alpha"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_saved_filters lists the saved filter",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "saved_names",
+            "value": "urgent only"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "list_todos with the saved filter name returns only the urgent todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "saved_todos",
+            "value": "alpha"
+          }
+        }
+      ]
+    }
+  ]
+}
