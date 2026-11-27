@@ -1,0 +1,506 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-30-image-attachments",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-30-image-attachments",
+    "email": "qa+qh2-30-image-attachments@gomu.ai",
+    "tag": "QA RUN qh2-30-image-attachments"
+  },
+  "scenarios": [
+    {
+      "name": "Own todo offers an image add control and shows no attachments before any are added",
+      "tags": [
+        "happy-path",
+        "attachments"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "todo input is ready",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo persists",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo offers an add-image control",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-add"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no thumbnail exists before an upload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no lightbox is open",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-full"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recipient of a shared list sees the todo with no attachment controls or thumbnails",
+      "tags": [
+        "happy-path",
+        "attachments",
+        "sharing"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user b",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for user a",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user a password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up as user a",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user a lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a new list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-name"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list item is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "select",
+          "intent": "move the todo into the list",
+          "target": {
+            "by": "testid",
+            "name": "todo-move"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to read persisted state",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the owner sees the add-image control",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "attachment-add"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the share dialog for the list",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user B's email to share",
+          "target": {
+            "by": "testid",
+            "name": "share-email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "share the list",
+          "target": {
+            "by": "testid",
+            "name": "share-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the share has been saved",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "share-remove"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /login for user b",
+          "url": "/login"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter user b password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign in as user b",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "user b lands on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the shared lists page",
+          "url": "/shared"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared list is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "shared-list-item"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the shared list to load its todos",
+          "target": {
+            "by": "text",
+            "name": "QA RUN {{run_id}} list"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the shared todo is visible",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recipient has no add-image control",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-add"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recipient sees no thumbnails",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-thumb"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recipient has no delete control",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "attachment-delete"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
