@@ -72,8 +72,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "name": "To do",
-            "exact": false
+            "name": "New todo title in To do",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} todo card"
         },
@@ -84,8 +84,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "To do",
-            "exact": false
+            "name": "Add to To do",
+            "exact": true
           }
         },
         {
@@ -98,14 +98,29 @@
           }
         },
         {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo card is in the To do column",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} todo card\" to",
+              "exact": true
+            },
+            "value": "todo"
+          }
+        },
+        {
           "kind": "action",
           "op": "fill",
           "intent": "type a title into the In progress column add input",
           "target": {
             "by": "role",
             "role": "textbox",
-            "name": "In progress",
-            "exact": false
+            "name": "New todo title in In progress",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} doing card"
         },
@@ -116,8 +131,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "In progress",
-            "exact": false
+            "name": "Add to In progress",
+            "exact": true
           }
         },
         {
@@ -130,14 +145,29 @@
           }
         },
         {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the doing card is in the In progress column",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} doing card\" to",
+              "exact": true
+            },
+            "value": "in_progress"
+          }
+        },
+        {
           "kind": "action",
           "op": "fill",
           "intent": "type a title into the Done column add input",
           "target": {
             "by": "role",
             "role": "textbox",
-            "name": "Done",
-            "exact": false
+            "name": "New todo title in Done",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} done card"
         },
@@ -148,8 +178,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Done",
-            "exact": false
+            "name": "Add to Done",
+            "exact": true
           }
         },
         {
@@ -159,6 +189,21 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} done card"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the done card is in the Done column",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} done card\" to",
+              "exact": true
+            },
+            "value": "done"
           }
         },
         {
@@ -174,6 +219,36 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} doing card"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the todo card is still in To do",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} todo card\" to",
+              "exact": true
+            },
+            "value": "todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the done card is still in Done",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} done card\" to",
+              "exact": true
+            },
+            "value": "done"
           }
         }
       ]
@@ -201,8 +276,8 @@
           "target": {
             "by": "role",
             "role": "textbox",
-            "name": "To do",
-            "exact": false
+            "name": "New todo title in To do",
+            "exact": true
           },
           "value": "QA RUN {{run_id}} moving card"
         },
@@ -213,8 +288,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "To do",
-            "exact": false
+            "name": "Add to To do",
+            "exact": true
           }
         },
         {
@@ -227,28 +302,45 @@
           }
         },
         {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card is in the To do column",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "exact": true
+            },
+            "value": "todo"
+          }
+        },
+        {
           "kind": "action",
           "op": "select",
           "intent": "move the card to In progress with its Move to select (real drag is not expressible in the suite schema)",
           "target": {
             "by": "role",
             "role": "combobox",
-            "name": "Move to",
-            "exact": false,
-            "nth": 0
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
           },
           "value": "In progress"
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "a card is shown on the board",
+          "intent": "the moved card is in the In progress column",
           "expected": {
-            "kind": "visible",
+            "kind": "value_equals",
             "target": {
-              "by": "testid",
-              "name": "board-card"
-            }
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "exact": true
+            },
+            "value": "in_progress"
           }
         },
         {
@@ -267,17 +359,67 @@
           }
         },
         {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the card is still in In progress",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "exact": true
+            },
+            "value": "in_progress"
+          }
+        },
+        {
           "kind": "action",
           "op": "select",
           "intent": "move the card on to Done with its Move to select",
           "target": {
             "by": "role",
             "role": "combobox",
-            "name": "Move to",
-            "exact": false,
-            "nth": 0
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
           },
           "value": "Done"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card is now in the Done column",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "exact": true
+            },
+            "value": "done"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the card is still in Done",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "exact": true
+            },
+            "value": "done"
+          }
         },
         {
           "kind": "action",
@@ -351,12 +493,13 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "follow the Board link",
+          "intent": "follow the Board link in the header nav",
           "target": {
             "by": "role",
             "role": "link",
             "name": "Board",
-            "exact": false
+            "exact": true,
+            "nth": 0
           }
         },
         {
@@ -387,6 +530,21 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} list done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the ticked todo sits in the Done column",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "role",
+              "role": "combobox",
+              "name": "Move \"QA RUN {{run_id}} list done\" to",
+              "exact": true
+            },
+            "value": "done"
           }
         }
       ]
