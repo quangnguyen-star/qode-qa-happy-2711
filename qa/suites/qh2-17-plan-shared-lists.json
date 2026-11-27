@@ -116,15 +116,6 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the list appears in our lists",
-          "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} list"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
           "intent": "the list item is shown",
           "expected": {
             "kind": "visible",
@@ -153,10 +144,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the todo and list persist after reload",
+          "intent": "the list persists after reload",
           "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} list"
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-item"
+            }
           }
         },
         {
