@@ -1,0 +1,927 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-66-planning-fields",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-66-planning-fields",
+    "email": "qa+qh2-66-planning-fields@gomu.ai",
+    "tag": "QA RUN qh2-66-planning-fields"
+  },
+  "scenarios": [
+    {
+      "name": "List: set start, expected end and effort, keep them after reload, edit effort",
+      "tags": [
+        "happy-path",
+        "list"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} planned list todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} planned list todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set start date",
+          "target": {
+            "by": "label",
+            "name": "Start date for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          },
+          "value": "2026-12-01"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the start date field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set expected end",
+          "target": {
+            "by": "label",
+            "name": "Expected end for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the expected end field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          },
+          "value": "12.5"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "start date kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} planned list todo\"",
+              "exact": true
+            },
+            "value": "2026-12-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "expected end kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Expected end for \"QA RUN {{run_id}} planned list todo\"",
+              "exact": true
+            },
+            "value": "2026-12-10"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "effort kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+              "exact": true
+            },
+            "value": "12.5"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set new effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          },
+          "value": "20"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the new effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list again",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "edited effort kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+              "exact": true
+            },
+            "value": "20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Board: set start, expected end and effort on a card, keep them after reload",
+      "tags": [
+        "happy-path",
+        "board"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board",
+          "url": "/board"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title in To do",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "New todo title in To do",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} planned board todo"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "add the card",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to To do",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} planned board todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set start date",
+          "target": {
+            "by": "label",
+            "name": "Start date for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          },
+          "value": "2026-12-02"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the start date field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set expected end",
+          "target": {
+            "by": "label",
+            "name": "Expected end for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          },
+          "value": "2026-12-12"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the expected end field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          },
+          "value": "6"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "start date kept on the card",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} planned board todo\"",
+              "exact": true
+            },
+            "value": "2026-12-02"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "expected end kept on the card",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Expected end for \"QA RUN {{run_id}} planned board todo\"",
+              "exact": true
+            },
+            "value": "2026-12-12"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "effort kept on the card",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+              "exact": true
+            },
+            "value": "6"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set new effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          },
+          "value": "7.5"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the new effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the board again",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "edited effort kept",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+              "exact": true
+            },
+            "value": "7.5"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Timeline: set the fields, finishing shows the actual-end marker, reopening clears it",
+      "tags": [
+        "happy-path",
+        "timeline"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} planned timeline todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-start-date"
+          },
+          "value": "2026-11-01"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the expected end",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2026-11-05"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} planned timeline todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "start date shown on the timeline",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} planned timeline todo\"",
+              "exact": true
+            },
+            "value": "2026-11-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "expected end shown on the timeline",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Expected end for \"QA RUN {{run_id}} planned timeline todo\"",
+              "exact": true
+            },
+            "value": "2026-11-05"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} planned timeline todo\"",
+            "exact": true
+          },
+          "value": "4"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "effort kept on the timeline",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Effort hours for \"QA RUN {{run_id}} planned timeline todo\"",
+              "exact": true
+            },
+            "value": "4"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no actual-end marker while open",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "label",
+              "name": "Finished late: QA RUN {{run_id}} planned timeline todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} planned timeline todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the late actual-end marker shows",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Finished late: QA RUN {{run_id}} planned timeline todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "reopen the todo",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} planned timeline todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the marker is gone after reopening",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "label",
+              "name": "Finished late: QA RUN {{run_id}} planned timeline todo",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Progress: effort tiles match the stats and an effort of 1001 is rejected",
+      "tags": [
+        "happy-path",
+        "progress",
+        "validation"
+      ],
+      "session": false,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-s4@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw4"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} effort done todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} effort done todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set start date",
+          "target": {
+            "by": "label",
+            "name": "Start date for \"QA RUN {{run_id}} effort done todo\"",
+            "exact": true
+          },
+          "value": "2026-11-01"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the start date field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set expected end",
+          "target": {
+            "by": "label",
+            "name": "Expected end for \"QA RUN {{run_id}} effort done todo\"",
+            "exact": true
+          },
+          "value": "2026-11-05"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the expected end field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} effort done todo\"",
+            "exact": true
+          },
+          "value": "10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the first todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} effort done todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} effort open todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} effort open todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set effort",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} effort open todo\"",
+            "exact": true
+          },
+          "value": "5"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the effort field so it saves",
+          "key": "Tab"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter an effort above the limit",
+          "target": {
+            "by": "label",
+            "name": "Effort hours for \"QA RUN {{run_id}} effort open todo\"",
+            "exact": true
+          },
+          "value": "1001"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "leave the field",
+          "key": "Tab"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the effort message is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Effort must be between 0 and 999 hours",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read stats",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-s4@gomu.ai",
+            "Qa-{{run_id}}-pw4"
+          ],
+          "capture": {
+            "planned": "$.effortPlanned",
+            "done": "$.effortDone",
+            "late": "$.finishedLate"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "planned effort stayed at 15",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "planned",
+            "value": "15"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "planned effort tile",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-effort-planned"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "effort done tile",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-effort-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "finished late tile",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-late"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "planned number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{planned}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "done number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{done}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "late number matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "{{late}}",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
