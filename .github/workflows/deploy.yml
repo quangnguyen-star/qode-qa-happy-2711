@@ -369,7 +369,8 @@ jobs:
       # build of a trunk is never held up by it (an app that needs a third-party service to
       # boot would otherwise fail every build). The container runs with `.env.example`'s
       # filled-in values, PORT, and — when the scan found the app needs one — a throwaway
-      # Postgres. It is judged by what it prints: `FLEET_READY[<env>]=<path> <status>` on
+      # Postgres. An app that exits with the example values gets one more start without them:
+      # they are examples, and an image that answers without them is a sound image. It is judged by what it prints: `FLEET_READY[<env>]=<path> <status>` on
       # success, `FLEET_SMOKE_FAIL[<env>]=<reason>` plus the container's last log lines on
       # failure, and a failed step stops this job before the FLEET_IMAGE marker below, so a
       # build that does not start is never recorded as a build the fleet can ship.
@@ -386,7 +387,12 @@ jobs:
       #   * Environment. `docker run` never copies the runner's environment; the only variables
       #     the app gets are the env file's, PORT and DATABASE_URL. The env file is the repo's
       #     own `.env.example`, filtered to `NAME=value` lines — a bare `NAME` line, like a bare
-      #     `-e NAME`, WOULD copy the runner's value, so neither is ever written. This step's own
+      #     `-e NAME`, WOULD copy the runner's value, so neither is ever written. It is read the
+      #     way dotenv reads it, because `--env-file` has no comments at all: ` # …` after an
+      #     unquoted value is a comment (`TRUSTED_PROXIES=   # comma-separated IPs` handed the app
+      #     "# comma-separated IPs" and it exited on start), a quoted value keeps its `#` and loses
+      #     a comment after the closing quote, CRLF endings go, and a value left empty is dropped
+      #     like any blank one. `a#b` with no space before the `#` stays a value. This step's own
       #     env holds the registry coordinates (secrets) and none of it is passed on.
       #   * Files. No volume, no docker socket, no privileged flag: the checkout (which holds the
       #     Google credentials file) and $RUNNER_TEMP (the npmrc) are out of its reach.
@@ -423,13 +429,20 @@ jobs:
             return 0
           }
           trap cleanup EXIT
+          firstlog=""
           fail() {
             echo "FLEET_SMOKE_FAIL[$FLEET_ENV]=$1"
-            if [ -n "$cid" ]; then
+            if [ -n "$firstlog" ] || [ -n "$cid" ]; then
               fence="$(cat /proc/sys/kernel/random/uuid)"
-              echo "--- container log (last 40 lines) ---"
               echo "::stop-commands::$fence"
-              docker logs --tail 40 "$cid" 2>&1
+              if [ -n "$firstlog" ]; then
+                echo "--- container log with .env.example's values (last 40 lines) ---"
+                cat "$firstlog"
+              fi
+              if [ -n "$cid" ]; then
+                echo "--- container log (last 40 lines) ---"
+                docker logs --tail 40 "$cid" 2>&1
+              fi
               echo "::$fence::"
             fi
             exit 1
@@ -459,9 +472,14 @@ jobs:
           envfile="$RUNNER_TEMP/smoke.env"
           : > "$envfile"
           if [ -f .env.example ]; then
-            grep -E '^[A-Za-z_][A-Za-z0-9_]*=.+' .env.example \
-              | grep -v -E '^(PORT|DATABASE_URL)=' \
-              | sed -E "s/^([A-Za-z_][A-Za-z0-9_]*)=[\"'](.*)[\"']\$/\1=\2/" >> "$envfile" || true
+            sed -E \
+              -e 's/\r$//' \
+              -e '/^[A-Za-z_][A-Za-z0-9_]*=["'"'"']/!{s/[[:space:]]+#.*$//;s/[[:space:]]+$//}' \
+              -e 's/^([A-Za-z_][A-Za-z0-9_]*)="([^"]*)"[[:space:]]*(#.*)?$/\1=\2/' \
+              -e "s/^([A-Za-z_][A-Za-z0-9_]*)='([^']*)'[[:space:]]*(#.*)?\$/\1=\2/" \
+              .env.example \
+              | grep -E '^[A-Za-z_][A-Za-z0-9_]*=.+' \
+              | grep -v -E '^(PORT|DATABASE_URL)=' >> "$envfile" || true
           fi
           dburl=""
           if [ "$SMOKE_POSTGRES" = "true" ]; then
@@ -477,22 +495,59 @@ jobs:
             done
             dburl="postgresql://postgres:${pgpass}@${pgname}:5432/app"
           fi
-          args=(--network "$net" -p "127.0.0.1:${SMOKE_PORT}:${SMOKE_PORT}" --env-file "$envfile" -e "PORT=$SMOKE_PORT")
-          if [ -n "$dburl" ]; then args+=(-e "DATABASE_URL=$dburl"); fi
-          cid=$(docker run -d "${args[@]}" "$IMAGE") || fail "docker could not start the image"
-          deadline=$((SECONDS + ${SMOKE_TIMEOUT:-90}))
-          code=000
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            running=$(docker inspect -f '{{.State.Running}}' "$cid" 2>/dev/null || echo false)
-            if [ "$running" != "true" ]; then fail "the container exited before it answered on port $SMOKE_PORT"; fi
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${SMOKE_PORT}${SMOKE_PATH}" || true)
-            if printf '%s' "$code" | grep -Eq -e "$SMOKE_ACCEPT"; then
-              echo "FLEET_READY[$FLEET_ENV]=$SMOKE_PATH $code"
-              exit 0
+          # start <env file>: the app's container, on the private network, its port on loopback.
+          start() {
+            args=(--network "$net" -p "127.0.0.1:${SMOKE_PORT}:${SMOKE_PORT}" --env-file "$1" -e "PORT=$SMOKE_PORT")
+            if [ -n "$dburl" ]; then args+=(-e "DATABASE_URL=$dburl"); fi
+            cid=$(docker run -d "${args[@]}" "$IMAGE") || fail "docker could not start the image"
+          }
+          # probe: 0 answered (FLEET_READY printed), 1 the container exited, 2 no answer in time.
+          probe() {
+            deadline=$((SECONDS + ${SMOKE_TIMEOUT:-90}))
+            code=000
+            while [ "$SECONDS" -lt "$deadline" ]; do
+              running=$(docker inspect -f '{{.State.Running}}' "$cid" 2>/dev/null || echo false)
+              if [ "$running" != "true" ]; then return 1; fi
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:${SMOKE_PORT}${SMOKE_PATH}" || true)
+              if printf '%s' "$code" | grep -Eq -e "$SMOKE_ACCEPT"; then
+                echo "FLEET_READY[$FLEET_ENV]=$SMOKE_PATH $code"
+                return 0
+              fi
+              sleep 2
+            done
+            return 2
+          }
+          start "$envfile"
+          rc=0
+          probe || rc=$?
+          # The app exited WITH .env.example's values. Those are examples, not the app's settings
+          # (production gets its own from Deploy › Settings): a placeholder the app refuses to
+          # parse made a sound image fail setup. So it gets one more start with none of them —
+          # PORT and the throwaway DATABASE_URL only. Answering then, the image is good and the
+          # step passes, saying so; exiting again, it fails with both attempts' logs.
+          if [ "$rc" -eq 1 ] && [ -s "$envfile" ]; then
+            firstlog="$RUNNER_TEMP/smoke-first.log"
+            docker logs --tail 40 "$cid" > "$firstlog" 2>&1 || true
+            docker rm -f "$cid" >/dev/null 2>&1 || true
+            cid=""
+            bare="$RUNNER_TEMP/smoke-bare.env"
+            : > "$bare"
+            start "$bare"
+            rc=0
+            probe || rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "Note: the app exited with .env.example's values and started without them, so the image is fine. It refused one of those example values:"
+              fence="$(cat /proc/sys/kernel/random/uuid)"
+              echo "::stop-commands::$fence"
+              cat "$firstlog"
+              echo "::$fence::"
             fi
-            sleep 2
-          done
-          fail "no healthy answer on port $SMOKE_PORT at $SMOKE_PATH within ${SMOKE_TIMEOUT:-90} s (last HTTP status $code)"
+          fi
+          case "$rc" in
+            0) exit 0 ;;
+            1) fail "the container exited before it answered on port $SMOKE_PORT" ;;
+            *) fail "no healthy answer on port $SMOKE_PORT at $SMOKE_PATH within ${SMOKE_TIMEOUT:-90} s (last HTTP status $code)" ;;
+          esac
 
       # Three markers, read by collector/ci_poller from this job's log (the per-arch build jobs
       # print none). The DIGEST is what
