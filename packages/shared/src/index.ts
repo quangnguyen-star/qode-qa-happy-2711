@@ -29,6 +29,14 @@ export const DueDate = z
 
 export const NoteSchema = z.string().max(2000);
 
+export const AttachmentSchema = z.object({
+  id: z.string(),
+  contentType: z.enum(["image/png", "image/jpeg"]),
+  size: z.number().int(),
+  createdAt: z.string(),
+});
+export type Attachment = z.infer<typeof AttachmentSchema>;
+
 export const TodoSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -37,6 +45,7 @@ export const TodoSchema = z.object({
   dueDate: DueDate.nullable(),
   listId: z.string().nullable(),
   note: NoteSchema.nullable(),
+  attachments: z.array(AttachmentSchema).optional(),
 });
 export type Todo = z.infer<typeof TodoSchema>;
 

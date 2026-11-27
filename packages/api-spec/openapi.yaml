@@ -19,3 +19,60 @@ paths:
                 properties:
                   status:
                     type: string
+  /todos/{id}/attachments:
+    post:
+      operationId: addTodoAttachment
+      summary: Attach a PNG or JPEG (raw bytes, at most 2 MB, at most 3 per todo)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { description: Empty body or bytes are not a PNG or JPEG }
+        "404": { description: Todo not found }
+        "409": { description: The todo already has 3 images }
+        "413": { description: Body over 2 MB }
+        "415": { description: Content type is not image/png or image/jpeg }
+  /todos/{id}/attachments/{attId}:
+    get:
+      operationId: getTodoAttachment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: attId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The image bytes
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        "404": { description: Not found }
+    delete:
+      operationId: deleteTodoAttachment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: attId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+components:
+  schemas:
+    Attachment:
+      type: object
+      required: [id, contentType, size, createdAt]
+      properties:
+        id: { type: string }
+        contentType: { type: string, enum: [image/png, image/jpeg] }
+        size: { type: integer }
+        createdAt: { type: string, format: date-time }
+    TodoAttachments:
+      description: Todos gain an optional attachments array on the owner's GET, POST and PATCH /todos (omitted on shared-list todos; bytes never in JSON).
+      type: array
+      items: { $ref: "#/components/schemas/Attachment" }

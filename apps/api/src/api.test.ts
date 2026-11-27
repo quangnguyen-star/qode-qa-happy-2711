@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import type { List, Todo } from "@scaffold/shared";
+import type { Attachment, List, Todo } from "@scaffold/shared";
 import { createApp } from "./app";
 import type { Store, UserRecord } from "./store";
 
@@ -24,7 +24,12 @@ function memoryStore() {
     createdAt: l.createdAt,
     shareCount: shares.filter((x) => x.listId === l.id).length,
   });
+  const atts: { todoId: string; userId: string; contentType: Attachment["contentType"]; data: Buffer; meta: Attachment }[] = [];
   const strip = ({ userId: _userId, ...todo }: StoredTodo): Todo => todo;
+  const withAtts = (t: StoredTodo): Todo => ({
+    ...strip(t),
+    attachments: atts.filter((a) => a.todoId === t.id).map((a) => a.meta),
+  });
   const store: Store = {
     async createUser(email, passwordHash) {
       if (users.some((u) => u.email === email)) return null;
@@ -56,7 +61,7 @@ function memoryStore() {
       return todos
         .filter((t) => t.userId === userId && (listId === undefined || t.listId === listId))
         .reverse()
-        .map(strip);
+        .map(withAtts);
     },
     async createTodo(userId, title, dueDate, listId, note) {
       if (listId && !owns(userId, listId)) return null;
@@ -71,7 +76,7 @@ function memoryStore() {
         note: note ?? null,
       };
       todos.push(t);
-      return strip(t);
+      return withAtts(t);
     },
     async updateTodo(userId, id, patch) {
       const t = todos.find((x) => x.id === id && x.userId === userId);
@@ -81,12 +86,30 @@ function memoryStore() {
       if (patch.done !== undefined) t.done = patch.done;
       if (patch.dueDate !== undefined) t.dueDate = patch.dueDate;
       if (patch.note !== undefined) t.note = patch.note;
-      return strip(t);
+      return withAtts(t);
     },
     async deleteTodo(userId, id) {
       const i = todos.findIndex((x) => x.id === id && x.userId === userId);
       if (i < 0) return false;
       todos.splice(i, 1);
+      for (let j = atts.length - 1; j >= 0; j--) if (atts[j].todoId === id) atts.splice(j, 1);
+      return true;
+    },
+    async addAttachment(userId, todoId, contentType, data) {
+      if (!todos.some((x) => x.id === todoId && x.userId === userId)) return "not_found";
+      if (atts.filter((a) => a.todoId === todoId).length >= 3) return "limit";
+      const meta: Attachment = { id: randomUUID(), contentType, size: data.length, createdAt: new Date().toISOString() };
+      atts.push({ todoId, userId, contentType, data, meta });
+      return meta;
+    },
+    async getAttachment(userId, todoId, attId) {
+      const a = atts.find((x) => x.meta.id === attId && x.todoId === todoId && x.userId === userId);
+      return a ? { contentType: a.contentType, data: a.data } : null;
+    },
+    async removeAttachment(userId, todoId, attId) {
+      const i = atts.findIndex((x) => x.meta.id === attId && x.todoId === todoId && x.userId === userId);
+      if (i < 0) return false;
+      atts.splice(i, 1);
       return true;
     },
     async listLists(userId) {
@@ -144,7 +167,7 @@ function memoryStore() {
       return todos.filter((t) => t.listId === listId).map(strip);
     },
   };
-  return { store, users, sessions };
+  return { store, users, sessions, atts };
 }
 
 async function signup(app: ReturnType<typeof createApp>, email: string, password = validPassword) {
@@ -436,5 +459,123 @@ describe("lists and sharing", () => {
     expect(todos.body).toHaveLength(1);
     expect(todos.body[0].listId).toBeNull();
     expect((await request(app).get("/api/shared-lists").set("Cookie", rec.cookie)).body).toEqual([]);
+  });
+});
+
+describe("todo attachments", () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.from("pngdata")]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from("jpegdata")]);
+
+  async function setup() {
+    const mem = memoryStore();
+    const app = createApp(mem.store);
+    const owner = await signup(app, "owner@example.com");
+    const other = await signup(app, "other@example.com");
+    const rec = await signup(app, "rec@example.com");
+    const list = (await request(app).post("/api/lists").set("Cookie", owner.cookie).send({ name: "L" })).body;
+    const todo = (await request(app).post("/api/todos").set("Cookie", owner.cookie).send({ title: "t", listId: list.id })).body;
+    await request(app).post(`/api/lists/${list.id}/shares`).set("Cookie", owner.cookie).send({ email: "rec@example.com" });
+    return { ...mem, app, owner, other, rec, list, todo };
+  }
+  const upload = (app: ReturnType<typeof createApp>, cookie: string, id: string, type: string, body: Buffer) =>
+    request(app).post(`/api/todos/${id}/attachments`).set("Cookie", cookie).set("Content-Type", type).send(body);
+
+  it("stores PNG and JPEG, lists them on the todo and serves the bytes with safe headers", async () => {
+    const { app, owner, todo } = await setup();
+    const a = await upload(app, owner.cookie, todo.id, "image/png", png);
+    expect(a.status).toBe(201);
+    expect(a.body).toEqual({ id: expect.any(String), contentType: "image/png", size: png.length, createdAt: expect.any(String) });
+    expect((await upload(app, owner.cookie, todo.id, "image/jpeg", jpeg)).status).toBe(201);
+
+    const todos = await request(app).get("/api/todos").set("Cookie", owner.cookie);
+    expect(todos.body[0].attachments).toHaveLength(2);
+    expect(JSON.stringify(todos.body)).not.toContain("pngdata");
+
+    const got = await request(app)
+      .get(`/api/todos/${todo.id}/attachments/${a.body.id}`)
+      .set("Cookie", owner.cookie)
+      .buffer(true)
+      .parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on("data", (c: Buffer) => chunks.push(c));
+        r.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(got.status).toBe(200);
+    expect(got.body.equals(png)).toBe(true);
+    expect(got.headers["content-type"]).toBe("image/png");
+    expect(got.headers["x-content-type-options"]).toBe("nosniff");
+    expect(got.headers["cache-control"]).toBe("private, max-age=0, must-revalidate");
+    expect(got.headers["content-disposition"]).toBe("inline");
+  });
+
+  it("returns attachments on create and patch responses", async () => {
+    const { app, owner, todo } = await setup();
+    expect(todo.attachments).toEqual([]);
+    await upload(app, owner.cookie, todo.id, "image/png", png);
+    const patched = await request(app).patch(`/api/todos/${todo.id}`).set("Cookie", owner.cookie).send({ done: true });
+    expect(patched.body.attachments).toHaveLength(1);
+  });
+
+  it("rejects a 4th image with 409", async () => {
+    const { app, owner, todo, atts } = await setup();
+    for (let i = 0; i < 3; i++) expect((await upload(app, owner.cookie, todo.id, "image/png", png)).status).toBe(201);
+    const res = await upload(app, owner.cookie, todo.id, "image/jpeg", jpeg);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "A todo can have at most 3 images" });
+    expect(atts).toHaveLength(3);
+  });
+
+  it("rejects wrong type, spoofed bytes, empty and oversize bodies with a JSON error and stores nothing", async () => {
+    const { app, owner, todo, atts } = await setup();
+    const wrong = await upload(app, owner.cookie, todo.id, "image/gif", png);
+    expect(wrong.status).toBe(415);
+    expect(wrong.body.error).toEqual(expect.any(String));
+    expect((await upload(app, owner.cookie, todo.id, "application/json", Buffer.from("{}"))).status).toBe(415);
+    expect((await upload(app, owner.cookie, todo.id, "image/png", jpeg)).status).toBe(400);
+    expect((await upload(app, owner.cookie, todo.id, "image/png", Buffer.from("not an image"))).status).toBe(400);
+    const empty = await upload(app, owner.cookie, todo.id, "image/png", Buffer.alloc(0));
+    expect(empty.status).toBe(400);
+    expect(empty.body.error).toEqual(expect.any(String));
+    const big = await upload(app, owner.cookie, todo.id, "image/png", Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024)]));
+    expect(big.status).toBe(413);
+    expect(big.body.error).toEqual(expect.any(String));
+    expect(atts).toHaveLength(0);
+  });
+
+  it("accepts an image just under 2 MB, past the global JSON limit", async () => {
+    const { app, owner, todo } = await setup();
+    const body = Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024 - png.length - 1)]);
+    expect(body.length).toBeLessThan(2 * 1024 * 1024);
+    const res = await upload(app, owner.cookie, todo.id, "image/png", body);
+    expect(res.status).toBe(201);
+    expect(res.body.size).toBe(body.length);
+  });
+
+  it("hides attachments from other users, anonymous callers and shared-list recipients", async () => {
+    const { app, owner, other, rec, todo, list } = await setup();
+    const a = (await upload(app, owner.cookie, todo.id, "image/png", png)).body;
+    const url = `/api/todos/${todo.id}/attachments/${a.id}`;
+    for (const c of [other.cookie, rec.cookie]) {
+      expect((await request(app).get(url).set("Cookie", c)).status).toBe(404);
+      expect((await request(app).delete(url).set("Cookie", c)).status).toBe(404);
+      expect((await upload(app, c, todo.id, "image/png", png)).status).toBe(404);
+    }
+    expect((await request(app).get(url)).status).toBe(401);
+    expect((await request(app).delete(url)).status).toBe(401);
+    const shared = await request(app).get(`/api/shared-lists/${list.id}/todos`).set("Cookie", rec.cookie);
+    expect(shared.status).toBe(200);
+    expect(shared.body[0]).not.toHaveProperty("attachments");
+  });
+
+  it("deletes an attachment, and deleting the todo removes its attachments", async () => {
+    const { app, owner, todo, atts } = await setup();
+    const a = (await upload(app, owner.cookie, todo.id, "image/png", png)).body;
+    await upload(app, owner.cookie, todo.id, "image/png", png);
+    const url = `/api/todos/${todo.id}/attachments/${a.id}`;
+    expect((await request(app).delete(url).set("Cookie", owner.cookie)).status).toBe(204);
+    expect((await request(app).get(url).set("Cookie", owner.cookie)).status).toBe(404);
+    expect(atts).toHaveLength(1);
+    await request(app).delete(`/api/todos/${todo.id}`).set("Cookie", owner.cookie);
+    expect(atts).toHaveLength(0);
   });
 });

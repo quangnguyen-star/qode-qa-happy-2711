@@ -1,5 +1,11 @@
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
-import { boolean, date, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -60,6 +66,24 @@ export const todos = pgTable(
     listId: text("list_id").references(() => lists.id, { onDelete: "set null" }),
   },
   (t) => [index("todos_user_id_idx").on(t.userId), index("todos_list_id_idx").on(t.listId)],
+);
+
+export const todoAttachments = pgTable(
+  "todo_attachments",
+  {
+    id: text("id").primaryKey(),
+    todoId: text("todo_id")
+      .notNull()
+      .references(() => todos.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    contentType: text("content_type").notNull(),
+    size: integer("size").notNull(),
+    data: bytea("data").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [index("todo_attachments_todo_id_idx").on(t.todoId)],
 );
 
 // Zod schemas derived from the tables — keeps DB and validation in lockstep.

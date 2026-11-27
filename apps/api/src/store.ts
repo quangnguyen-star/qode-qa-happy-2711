@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq } from "drizzle-orm";
-import { db, listShares, lists, sessions, todos, users } from "@scaffold/db";
-import type { List, ListShare, SharedList, Todo, User } from "@scaffold/shared";
+import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { db, listShares, lists, sessions, todoAttachments, todos, users } from "@scaffold/db";
+import type { Attachment, List, ListShare, SharedList, Todo, User } from "@scaffold/shared";
+
+export const MAX_ATTACHMENTS = 3;
+
+export type AddAttachmentResult = Attachment | "not_found" | "limit";
 
 export interface UserRecord extends User {
   passwordHash: string;
@@ -31,6 +35,20 @@ export interface Store {
     patch: { done?: boolean; dueDate?: string | null; listId?: string | null; note?: string | null },
   ): Promise<Todo | null>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
+  /** "not_found" unless the todo is the user's; "limit" when it already has MAX_ATTACHMENTS (checked atomically). */
+  addAttachment(
+    userId: string,
+    todoId: string,
+    contentType: Attachment["contentType"],
+    data: Buffer,
+  ): Promise<AddAttachmentResult>;
+  /** Null unless the attachment belongs to one of the user's own todos. */
+  getAttachment(
+    userId: string,
+    todoId: string,
+    attId: string,
+  ): Promise<{ contentType: Attachment["contentType"]; data: Buffer } | null>;
+  removeAttachment(userId: string, todoId: string, attId: string): Promise<boolean>;
   listLists(userId: string): Promise<List[]>;
   createList(userId: string, name: string): Promise<List>;
   renameList(userId: string, id: string, name: string): Promise<List | null>;
@@ -56,6 +74,35 @@ function toTodo(row: typeof todos.$inferSelect): Todo {
     listId: row.listId ?? null,
     note: row.note ?? null,
   };
+}
+
+function toAttachment(row: Omit<typeof todoAttachments.$inferSelect, "data">): Attachment {
+  return {
+    id: row.id,
+    contentType: row.contentType as Attachment["contentType"],
+    size: row.size,
+    createdAt: (row.createdAt ?? new Date()).toISOString(),
+  };
+}
+
+/** Owner-facing todos carry their attachment metadata, fetched with one query for all the ids. */
+async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> {
+  if (rows.length === 0) return [];
+  const atts = await db
+    .select({
+      id: todoAttachments.id,
+      todoId: todoAttachments.todoId,
+      contentType: todoAttachments.contentType,
+      size: todoAttachments.size,
+      createdAt: todoAttachments.createdAt,
+    })
+    .from(todoAttachments)
+    .where(inArray(todoAttachments.todoId, rows.map((r) => r.id)))
+    .orderBy(todoAttachments.createdAt);
+  return rows.map((row) => ({
+    ...toTodo(row),
+    attachments: atts.filter((a) => a.todoId === row.id).map(toAttachment),
+  }));
 }
 
 function toList(row: typeof lists.$inferSelect, shareCount: number): List {
@@ -117,7 +164,7 @@ export function createDbStore(): Store {
         ? and(eq(todos.userId, userId), eq(todos.listId, listId))
         : eq(todos.userId, userId);
       const rows = await db.select().from(todos).where(where).orderBy(desc(todos.createdAt));
-      return rows.map(toTodo);
+      return withAttachments(rows);
     },
     async createTodo(userId, title, dueDate, listId, note) {
       if (listId && !(await ownsList(userId, listId))) return null;
@@ -125,7 +172,7 @@ export function createDbStore(): Store {
         .insert(todos)
         .values({ id: randomUUID(), userId, title, dueDate: dueDate ?? null, listId: listId ?? null, note: note ?? null })
         .returning();
-      return toTodo(row);
+      return { ...toTodo(row), attachments: [] };
     },
     async updateTodo(userId, id, patch) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
@@ -136,20 +183,57 @@ export function createDbStore(): Store {
           .from(todos)
           .where(and(eq(todos.id, id), eq(todos.userId, userId)))
           .limit(1);
-        return row ? toTodo(row) : null;
+        return row ? (await withAttachments([row]))[0] : null;
       }
       const [row] = await db
         .update(todos)
         .set(set)
         .where(and(eq(todos.id, id), eq(todos.userId, userId)))
         .returning();
-      return row ? toTodo(row) : null;
+      return row ? (await withAttachments([row]))[0] : null;
     },
     async deleteTodo(userId, id) {
       const rows = await db
         .delete(todos)
         .where(and(eq(todos.id, id), eq(todos.userId, userId)))
         .returning({ id: todos.id });
+      return rows.length > 0;
+    },
+    async addAttachment(userId, todoId, contentType, data) {
+      return db.transaction(async (tx) => {
+        const [todo] = await tx
+          .select({ id: todos.id })
+          .from(todos)
+          .where(and(eq(todos.id, todoId), eq(todos.userId, userId)))
+          .for("update");
+        if (!todo) return "not_found";
+        const [{ n }] = await tx.select({ n: count() }).from(todoAttachments).where(eq(todoAttachments.todoId, todoId));
+        if (n >= MAX_ATTACHMENTS) return "limit";
+        const [row] = await tx
+          .insert(todoAttachments)
+          .values({ id: randomUUID(), todoId, userId, contentType, size: data.length, data })
+          .returning({
+            id: todoAttachments.id,
+            contentType: todoAttachments.contentType,
+            size: todoAttachments.size,
+            createdAt: todoAttachments.createdAt,
+          });
+        return toAttachment(row);
+      });
+    },
+    async getAttachment(userId, todoId, attId) {
+      const [row] = await db
+        .select({ contentType: todoAttachments.contentType, data: todoAttachments.data })
+        .from(todoAttachments)
+        .where(and(eq(todoAttachments.id, attId), eq(todoAttachments.todoId, todoId), eq(todoAttachments.userId, userId)))
+        .limit(1);
+      return row ? { contentType: row.contentType as Attachment["contentType"], data: row.data } : null;
+    },
+    async removeAttachment(userId, todoId, attId) {
+      const rows = await db
+        .delete(todoAttachments)
+        .where(and(eq(todoAttachments.id, attId), eq(todoAttachments.todoId, todoId), eq(todoAttachments.userId, userId)))
+        .returning({ id: todoAttachments.id });
       return rows.length > 0;
     },
     async listLists(userId) {
