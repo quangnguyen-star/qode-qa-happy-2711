@@ -29,8 +29,6 @@ const EXTRA_TITLES: Record<string, string> = {
   "/signup": "Sign up",
 };
 
-const WIDE_PATHS = ["/board", "/timeline", "/progress"];
-
 function isActive(href: string, location: string): boolean {
   return href === "/" ? location === "/" : location === href || location.startsWith(`${href}/`);
 }
@@ -54,7 +52,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
   }, [title]);
 
   return (
-    <div className={`mx-auto px-4 py-6 sm:py-10 ${WIDE_PATHS.includes(location) ? "max-w-5xl" : "max-w-2xl"}`}>
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-[var(--color-primary)] focus:px-4 focus:py-2 focus:text-sm focus:text-[var(--color-primary-foreground)]"
@@ -73,9 +71,11 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
                 <span data-testid="user-name" className="hidden font-medium sm:inline">
                   {user.displayName ?? user.email}
                 </span>
-                <span data-testid="user-email" className="hidden text-[var(--color-muted-foreground)] sm:inline">
-                  {user.email}
-                </span>
+                {user.displayName && (
+                  <span data-testid="user-email" className="sr-only">
+                    {user.email}
+                  </span>
+                )}
                 <Button
                   type="button"
                   variant="outline"

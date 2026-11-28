@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -222,23 +221,6 @@ export default function HomePage() {
       <CardContent className="space-y-4 py-6">
         <div className="flex items-baseline justify-between">
           <h1 className="text-2xl font-semibold tracking-tight">Todos</h1>
-          <nav aria-label="View" className="flex gap-2 text-sm">
-            <span aria-current="page" className="font-medium">
-              List
-            </span>
-            <span aria-hidden="true">|</span>
-            <Link href="/board" className="underline">
-              Board
-            </Link>
-            <span aria-hidden="true">|</span>
-            <Link href="/timeline" className="underline">
-              Timeline
-            </Link>
-            <span aria-hidden="true">|</span>
-            <Link href="/progress" className="underline">
-              Progress
-            </Link>
-          </nav>
         </div>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
         <form onSubmit={onSubmit} noValidate data-tour="add-todo" className="flex flex-wrap items-start gap-3">

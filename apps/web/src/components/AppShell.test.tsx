@@ -26,9 +26,26 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "List" })).not.toHaveAttribute("aria-current");
     expect(screen.getByTestId("user-name")).toHaveTextContent("Ada");
-    expect(screen.getByTestId("user-email")).toHaveTextContent("a@example.com");
+    expect(screen.getByTestId("user-email")).toHaveClass("sr-only");
     expect(screen.getByTestId("theme-toggle")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Shared with me" })).toBeInTheDocument();
+  });
+
+  it("shows the identity once and omits the email element without a display name", () => {
+    renderShell("/");
+    expect(screen.getAllByText("Ada")).toHaveLength(1);
+    expect(screen.queryByText("a@example.com", { selector: ":not(.sr-only)" })).toBeNull();
+  });
+
+  it("uses one page width on every route", () => {
+    const { container } = render(
+      <Router hook={memoryLocation({ path: "/board" }).hook}>
+        <AppShell user={user} onSignOut={vi.fn()}>
+          <h1>Content</h1>
+        </AppShell>
+      </Router>,
+    );
+    expect(container.firstElementChild).toHaveClass("max-w-5xl");
   });
 
   it("offers a skip link to the main landmark", () => {
