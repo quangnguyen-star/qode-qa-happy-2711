@@ -1,0 +1,1378 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-154-plan-qa-happy-2711-ui-ux-improvement-spec-epics",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-154-plan-qa-happy-2711-ui-ux-improvement-spec-epics",
+    "email": "qa+qh2-154-plan-qa-happy-2711-ui-ux-improvement-spec-epics@gomu.ai",
+    "tag": "QA RUN qh2-154-plan-qa-happy-2711-ui-ux-improvement-spec-epics"
+  },
+  "scenarios": [
+    {
+      "name": "Todo drawer: edit title, overdue chip, delete with Undo",
+      "tags": [
+        "happy-path",
+        "list",
+        "drawer"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} drawer"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the drawer",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} drawer\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "edit the title in the drawer",
+          "target": {
+            "by": "label",
+            "name": "Title in details"
+          },
+          "value": "QA RUN {{run_id}} drawer edited"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer shows Saving…",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Saving…"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer then shows Saved",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Saved",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "get yesterday's date",
+          "script": "yesterday.sh",
+          "capture": {
+            "yday": "$.date"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set Expected end to yesterday",
+          "target": {
+            "by": "testid",
+            "name": "planning-end"
+          },
+          "value": "{{yday}}"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer shows Overdue · 1d",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Overdue · 1d",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the drawer with Esc",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list row shows Overdue · 1d",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Overdue · 1d",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list offers an Overdue filter",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Overdue"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edited title persisted after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} drawer edited",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the todo",
+          "target": {
+            "by": "testid",
+            "name": "todo-delete",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a toast appears with no confirm step",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "toast"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "undo the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Undo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is back",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} drawer edited",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload to confirm the restore reached the server",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the restored todo persists after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} drawer edited",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete it again to leave the list clean",
+          "target": {
+            "by": "testid",
+            "name": "todo-delete",
+            "nth": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth pages: sizing, show password, forgot password, sign out from every page",
+      "tags": [
+        "happy-path",
+        "auth"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open login while signed out",
+          "url": "/login"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "login card is capped at 400px",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "testid",
+              "name": "auth-card"
+            },
+            "styles": {
+              "max-width": "400px"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "reveal the password",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Show password"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the revealed field holds the password",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "password"
+            },
+            "value": "Qa-{{run_id}}-pw1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the button now offers Hide password",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Hide password"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Forgot password",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Forgot password"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type an email with no account",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-nobody@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "request the link",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Send reset link"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the reset result is the neutral message",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "If that email has an account, we sent a link"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open sign up",
+          "url": "/signup"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signup card is capped at 400px",
+          "expected": {
+            "kind": "style_match",
+            "target": {
+              "by": "testid",
+              "name": "auth-card"
+            },
+            "styles": {
+              "max-width": "400px"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signup has Show password",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Show password"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type our email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-auth@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type our password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed up and landed on the list",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Board",
+          "url": "/board"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out from Board",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Board sign out lands on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "login shows Signed out after leaving Board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Signed out"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "sign in again after Board",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-auth@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "back in",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out from Timeline",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Timeline sign out lands on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "login shows Signed out after leaving Timeline",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Signed out"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "sign in again after Timeline",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-auth@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "back in",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings",
+          "url": "/settings"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out from Settings",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Settings sign out lands on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "login shows Signed out after leaving Settings",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Signed out"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "sign in again after Settings",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-auth@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "back in",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open 404 page",
+          "url": "/no-such-page-{{run_id}}"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out from 404 page",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "404 page sign out lands on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "login shows Signed out after leaving 404 page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Signed out"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "sign in again after 404 page",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-auth@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "back in",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out from List",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "List sign out lands on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "login shows Signed out after leaving List",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Signed out"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile: change password and delete the account",
+      "tags": [
+        "happy-path",
+        "profile"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open sign up",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type our email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-prof@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type our password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed up and landed on the list",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Profile",
+          "url": "/profile"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the current password",
+          "target": {
+            "by": "label",
+            "name": "Current password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the new password",
+          "target": {
+            "by": "label",
+            "name": "New password",
+            "exact": true
+          },
+          "value": "Qa-{{run_id}}-pw2"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the change",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Change password"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the change is confirmed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Password changed"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "landed on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "sign in with the new password",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-prof@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "new password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw2"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new password works",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Profile again",
+          "url": "/profile"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start deleting the account",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete account"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type our email to confirm",
+          "target": {
+            "by": "label",
+            "name": "Type your email to confirm"
+          },
+          "value": "qa+{{run_id}}-prof@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete my account"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the account is gone and we are on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "the server no longer accepts the account",
+          "method": "POST",
+          "api_path": "/api/auth/login",
+          "status": 401,
+          "body": {
+            "email": "qa+{{run_id}}-prof@gomu.ai",
+            "password": "Qa-{{run_id}}-pw2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Board, Timeline and Share: overdue, compact cards, both themes, list delete Undo",
+      "tags": [
+        "happy-path",
+        "board",
+        "timeline"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "get yesterday's date",
+          "script": "yesterday.sh",
+          "capture": {
+            "yday": "$.date"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} late"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a second title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} done"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add another",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the first in the drawer",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} late\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "Expected end yesterday",
+          "target": {
+            "by": "testid",
+            "name": "planning-end"
+          },
+          "value": "{{yday}}"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the drawer",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "mark the second Done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} done\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Board",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our card is on the Board",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} late",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Board card shows Overdue · 1d",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Overdue · 1d",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "cards are rendered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "board-card",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Done card title is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} done",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a bar is drawn",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Timeline shows Overdue · 1d",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Overdue · 1d",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch theme",
+          "target": {
+            "by": "testid",
+            "name": "theme-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "bars stay visible in the other theme",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar title is readable in the other theme",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} late",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "back to the Board in the other theme",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Done title is shown in the other theme",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} done",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch back",
+          "target": {
+            "by": "testid",
+            "name": "theme-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a new list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-name"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list exists",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} list",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Share",
+          "target": {
+            "by": "testid",
+            "name": "list-share-open",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Share opens with its email field",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "share-email"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close Share",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the list menu",
+          "target": {
+            "by": "testid",
+            "name": "list-menu",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the list",
+          "target": {
+            "by": "testid",
+            "name": "list-menu-delete"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a toast with Undo appears with no confirm",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "toast"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "undo the list delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Undo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list is restored",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} list",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
