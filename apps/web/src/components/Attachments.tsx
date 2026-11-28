@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
+import { useSaveFailed } from "@/lib/use-save-failed";
 import { api, attachmentUrl, type Attachment } from "@/lib/api";
 
 const MAX_IMAGES = 3;
@@ -81,6 +82,7 @@ export function Attachments({
   scope?: string;
 }) {
   const sfx = scope ? ` in ${scope}` : "";
+  const saveFailed = useSaveFailed();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -119,11 +121,14 @@ export function Attachments({
       return;
     }
     setBusy(true);
-    try {
+    const upload = async () => {
       await api.uploadAttachment(todoId, file);
       onChange();
+    };
+    try {
+      await upload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      saveFailed("upload the image", () => void upload().catch(() => undefined), err instanceof Error ? err : undefined);
     } finally {
       setBusy(false);
     }

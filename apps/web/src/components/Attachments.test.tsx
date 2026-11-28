@@ -64,10 +64,11 @@ test("uploads the raw file with its type and no JSON content type", async () => 
   );
 });
 
-test("shows the server error inline", async () => {
+test("shows the server error once, in a toast", async () => {
   setup([], new Response(JSON.stringify({ error: "A todo can have at most 3 images" }), { status: 409 }));
   await userEvent.upload(screen.getByTestId("attachment-add"), new File(["x"], "a.png", { type: "image/png" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("A todo can have at most 3 images");
+  expect((await screen.findByTestId("toast-message")).textContent).toBe("A todo can have at most 3 images");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
 });
 
 test("lightbox opens and closes with the button and Escape", async () => {

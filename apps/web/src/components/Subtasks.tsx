@@ -6,6 +6,7 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { useSaveFailed } from "@/lib/use-save-failed";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, type Subtask } from "@/lib/api";
 
@@ -99,6 +100,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
     queryClient.invalidateQueries({ queryKey: ["todos"] });
     return queryClient.invalidateQueries({ queryKey: key });
   };
+  const saveFailed = useSaveFailed();
   const fail = (err: Error) => setError(err.message);
 
   const add = useMutation({
@@ -107,7 +109,10 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
       setNewTitle("");
       return refresh();
     },
-    onError: fail,
+    onError: (err, title) => {
+      fail(err);
+      saveFailed("add the subtask", () => add.mutate(title));
+    },
   });
   const update = useMutation({
     mutationFn: (v: { id: string; patch: { title?: string; done?: boolean; position?: number } }) =>
@@ -123,9 +128,10 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
       }
       return { previous };
     },
-    onError: (err: Error, _v, ctx) => {
+    onError: (err: Error, v, ctx) => {
       queryClient.setQueryData(key, ctx?.previous);
       fail(err);
+      saveFailed("update the subtask", () => update.mutate(v));
     },
     onSettled: refresh,
   });

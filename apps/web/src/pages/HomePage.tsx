@@ -23,6 +23,7 @@ import { formatDate, FIELD_LABELS } from "@/lib/format";
 import { api, type DueTodo as Todo } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
 import { useConfirmDone } from "@/lib/confirm-done";
+import { useSaveFailed } from "@/lib/use-save-failed";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
 import { Tour } from "@/components/Tour";
@@ -46,7 +47,6 @@ export default function HomePage() {
   const [effort, setEffort] = useState("");
   const [note, setNote] = useState("");
   const [newTags, setNewTags] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ title?: string; start?: string; effort?: string }>({});
   const { confirmDone, dialog: confirmDialog } = useConfirmDone();
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
@@ -72,7 +72,7 @@ export default function HomePage() {
   const stagesQuery = useQuery({ queryKey: ["stages"], queryFn: () => api.listStages() });
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
 
-  const onError = (err: Error) => setError(err.message);
+  const saveFailed = useSaveFailed();
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: TODOS_KEY }),
@@ -97,7 +97,9 @@ export default function HomePage() {
       setNewTags("");
       return refresh();
     },
-    onError,
+    onError: (err, v) => {
+      saveFailed("add the todo", () => add.mutate(v), err);
+    },
   });
   const toggle = useMutation({
     mutationFn: (t: Todo) => {
@@ -107,12 +109,16 @@ export default function HomePage() {
       return target ? api.setTodoStage(t.id, target.id) : api.setTodoDone(t.id, !isDoneTodo(t));
     },
     onSuccess: refresh,
-    onError,
+    onError: (err, t) => {
+      saveFailed("update the todo", () => toggle.mutate(t), err);
+    },
   });
   const move = useMutation({
     mutationFn: (v: { id: string; listId: string | null }) => api.setTodoList(v.id, v.listId),
     onSuccess: refresh,
-    onError,
+    onError: (err, v) => {
+      saveFailed("move the todo", () => move.mutate(v), err);
+    },
   });
   const undoable = useUndoableDelete({
     label: `"${deleting?.title ?? ""}"`,
@@ -155,7 +161,6 @@ export default function HomePage() {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     const form = e.currentTarget as HTMLFormElement;
     // type=number reports "" for garbage, so prefer the raw typed text when available.
     const effortInput = form.querySelector<HTMLInputElement>("#new-todo-effort");
@@ -321,11 +326,6 @@ export default function HomePage() {
           />
         </FilterBar>
         {confirmDialog}
-        {error && (
-          <p role="alert" className="text-sm text-[var(--color-destructive)]">
-            {error}
-          </p>
-        )}
         {todos.isError && (
           <ErrorNotice
             message="We could not load your todos. Check your connection and try again."

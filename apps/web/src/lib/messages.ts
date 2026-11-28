@@ -11,3 +11,5 @@ export const OFFLINE_PENDING = (count: number) =>
 export const OFFLINE_RETRY_FAILED = "Some changes could not be sent. They are kept and will be retried.";
 export const deleteFailed = (label: string) => `Could not delete ${label}. It has been restored - try again.`;
 export const deleted = (label: string) => `${label} deleted`;
+export const TOAST_RETRY = "Retry";
+export const saveFailed = (what: string) => `Could not ${what}. Check your connection and retry.`;

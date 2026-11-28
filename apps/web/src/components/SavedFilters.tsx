@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
+import { useSaveFailed } from "@/lib/use-save-failed";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useDismiss } from "@/components/FilterBar";
 import { api, type SavedFilter, type SavedFilterInput } from "@/lib/api";
@@ -42,6 +44,8 @@ export function SavedFilters({
   const selected = filters.find((f) => f.id === selectedId) ?? null;
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: SAVED_FILTERS_KEY });
+  const toast = useToast();
+  const saveFailed = useSaveFailed();
   const onError = (err: Error) => setError(messageOf(err));
 
   const save = useMutation({
@@ -50,9 +54,13 @@ export function SavedFilters({
       setName("");
       setNaming(false);
       setSelectedId(created?.id ?? "");
+      toast.show({ message: "Filter saved", tone: "success" });
       return refresh();
     },
-    onError,
+    onError: (err, input) => {
+      onError(err);
+      saveFailed("save the filter", () => save.mutate(input));
+    },
   });
   const rename = useMutation({
     mutationFn: (v: { id: string; name: string }) => api.renameSavedFilter(v.id, v.name),
@@ -60,7 +68,10 @@ export function SavedFilters({
       setRenameDraft(null);
       return refresh();
     },
-    onError,
+    onError: (err, v) => {
+      onError(err);
+      saveFailed("rename the filter", () => rename.mutate(v));
+    },
   });
   const undoable = useUndoableDelete({
     label: `Saved filter "${deleting?.name ?? ""}"`,

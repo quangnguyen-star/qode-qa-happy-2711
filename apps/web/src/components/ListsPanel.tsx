@@ -5,9 +5,11 @@ import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useDismiss } from "@/components/FilterBar";
 import { api, type List } from "@/lib/api";
+import { useSaveFailed } from "@/lib/use-save-failed";
 
 export const LISTS_KEY = ["lists"] as const;
 
@@ -30,6 +32,7 @@ export function ListsPanel({ selected, onSelect }: Props) {
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
   const items: List[] = (Array.isArray(lists.data) ? lists.data : []).filter((l) => !hiddenIds.includes(l.id));
   const refresh = () => queryClient.invalidateQueries({ queryKey: LISTS_KEY });
+  const saveFailed = useSaveFailed();
   const onError = (err: Error) => setError(err.message);
 
   const create = useMutation({
@@ -38,7 +41,10 @@ export function ListsPanel({ selected, onSelect }: Props) {
       setName("");
       return refresh();
     },
-    onError,
+    onError: (err, listName) => {
+      onError(err);
+      saveFailed("create the list", () => create.mutate(listName));
+    },
   });
   const rename = useMutation({
     mutationFn: (v: { id: string; name: string }) => api.renameList(v.id, v.name),
@@ -46,7 +52,10 @@ export function ListsPanel({ selected, onSelect }: Props) {
       setRenaming(null);
       return refresh();
     },
-    onError,
+    onError: (err, v) => {
+      onError(err);
+      saveFailed("rename the list", () => rename.mutate(v));
+    },
   });
   const undoable = useUndoableDelete({
     label: `List "${deleting?.name ?? ""}"`,
@@ -278,6 +287,8 @@ function ListMenu({
 
 function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
+  const saveFailed = useSaveFailed();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -297,14 +308,21 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
     onSuccess: (res) => {
       setEmail("");
       setNotice(res.message);
+      toast.show({ message: res.message, tone: "success" });
       return refresh();
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error, e) => {
+      setError(err.message);
+      saveFailed("share the list", () => add.mutate(e));
+    },
   });
   const unshare = useMutation({
     mutationFn: (shareId: string) => api.unshareList(list.id, shareId),
     onSuccess: refresh,
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error, shareId) => {
+      setError(err.message);
+      saveFailed("remove the share", () => unshare.mutate(shareId));
+    },
   });
 
   function onSubmit(e: React.FormEvent) {

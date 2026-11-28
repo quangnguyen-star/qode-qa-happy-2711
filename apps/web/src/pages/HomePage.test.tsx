@@ -205,7 +205,8 @@ test("a refused tick shows the server message", async () => {
       : base(path, init),
   );
   await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
-  expect((await screen.findByRole("alert")).textContent).toContain("is not allowed");
+  expect((await screen.findByTestId("toast-message")).textContent).toContain("is not allowed");
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
 });
 
 test("the add form shows every error at once, focuses the first invalid field and clears as fixed", async () => {
