@@ -101,4 +101,40 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+
+  /* Touch-target floor: 24px everywhere, 44px on coarse pointers or narrow
+     viewports. Inline links in running text are exempt. Controls that carry
+     their own larger hit area (a pseudo-element) opt out with data-hit-area. */
+  :where(
+      button,
+      input:not([type="hidden"]),
+      select,
+      textarea,
+      summary,
+      [role="button"],
+      [role="tab"],
+      [role="checkbox"],
+      [role="switch"],
+      a:not(:where(p, dd, figcaption, summary) a)
+    ):not([data-hit-area]) {
+    min-height: 24px;
+    min-width: 24px;
+  }
+  @media (pointer: coarse), (max-width: 767px) {
+    :where(
+        button,
+        input:not([type="hidden"]),
+        select,
+        textarea,
+        summary,
+        [role="button"],
+        [role="tab"],
+        [role="checkbox"],
+        [role="switch"],
+        a:not(:where(p, dd, figcaption, summary) a)
+      ):not([data-hit-area]) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
 }

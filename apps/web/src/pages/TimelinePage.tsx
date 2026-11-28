@@ -379,6 +379,7 @@ export default function TimelinePage() {
                           key={handle}
                           type="button"
                           data-testid={`timeline-handle-${handle}`}
+                          data-hit-area=""
                           aria-label={`${handle === "start" ? "Start" : "End"} date of "${t.title}"`}
                           title={`${formatDate(fromDay(span.start))} to ${formatDate(fromDay(span.end))}`}
                           className={`absolute top-0 h-full w-2 cursor-ew-resize touch-none bg-black/30 after:absolute after:-inset-x-2 after:inset-y-0 after:content-[''] focus-visible:outline focus-visible:outline-2 [@media(pointer:coarse)]:after:-inset-x-5 [@media(pointer:coarse)]:after:-inset-y-2 ${

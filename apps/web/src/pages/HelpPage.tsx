@@ -165,7 +165,7 @@ export default function HelpPage() {
         <ul className="grid gap-1 text-sm sm:grid-cols-2">
           {SECTIONS.map((s) => (
             <li key={s.id}>
-              <a href={`#${s.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-0">
+              <a href={`#${s.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
                 {s.title}
               </a>
             </li>
