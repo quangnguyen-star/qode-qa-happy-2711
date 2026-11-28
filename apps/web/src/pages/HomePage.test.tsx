@@ -215,7 +215,7 @@ test("the add form shows every error at once, focuses the first invalid field an
   await userEvent.type(screen.getByLabelText("Effort (hours)"), "1000");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect(await screen.findByText("Title is required")).toBeTruthy();
-  expect(screen.getByText("Start date must not be after due date")).toBeTruthy();
+  expect(screen.getByText("Start date must not be after Expected end")).toBeTruthy();
   expect(screen.getByText("Effort must be between 0 and 999 hours")).toBeTruthy();
   expect(document.activeElement?.id).toBe("new-todo-title");
   expect(screen.getByTestId("todo-input").getAttribute("aria-invalid")).toBe("true");

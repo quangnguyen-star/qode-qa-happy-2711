@@ -16,7 +16,7 @@ import { useTodoFilters } from "@/lib/useTodoFilters";
 import { NOTE_MAX } from "@/components/NoteEditor";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { SubtaskProgress } from "@/components/Subtasks";
-import { EFFORT_ERROR, parseEffort } from "@/components/PlanningFields";
+import { EFFORT_ERROR, END_BEFORE_START_ERROR, parseEffort } from "@/components/PlanningFields";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { formatDate, FIELD_LABELS } from "@/lib/format";
 import { api, type DueTodo as Todo } from "@/lib/api";
@@ -136,7 +136,7 @@ export default function HomePage() {
   function validate(t: string, start: string, due: string, effortText: string) {
     const next: { title?: string; start?: string; effort?: string } = {};
     if (!t.trim()) next.title = "Title is required";
-    if (start && due && start > due) next.start = "Start date must not be after due date";
+    if (start && due && start > due) next.start = END_BEFORE_START_ERROR;
     if (parseEffort(effortText) === undefined) next.effort = EFFORT_ERROR;
     return next;
   }
@@ -217,7 +217,7 @@ export default function HomePage() {
               />
             </Field>
           </div>
-          <Field id="new-todo-start" label="Start date" error={errors.start}>
+          <Field id="new-todo-start" label={FIELD_LABELS.startDate} error={errors.start}>
             <Input
               type="date"
               className="w-auto max-w-full pointer-coarse:min-h-11"
@@ -230,7 +230,7 @@ export default function HomePage() {
               }}
             />
           </Field>
-          <Field id="new-todo-due" label="Expected end">
+          <Field id="new-todo-due" label={FIELD_LABELS.dueDate}>
             <Input
               type="date"
               className="w-auto max-w-full pointer-coarse:min-h-11"
@@ -243,7 +243,7 @@ export default function HomePage() {
               }}
             />
           </Field>
-          <Field id="new-todo-effort" label="Effort (hours)" error={errors.effort}>
+          <Field id="new-todo-effort" label={FIELD_LABELS.effortHours} error={errors.effort}>
             <Input
               type="number"
               min={0}
