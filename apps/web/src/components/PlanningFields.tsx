@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import type { DueTodo, PlanningPatch } from "@/lib/api";
 
 export const EFFORT_ERROR = "Effort must be between 0 and 999 hours";
-export const END_BEFORE_START_ERROR = "Expected end must not be before start date";
+export const END_BEFORE_START_ERROR = "Start date must not be after Expected end";
 
 // Blank text means no effort; text that is not a valid effort gives undefined.
 export function parseEffort(text: string): number | null | undefined {

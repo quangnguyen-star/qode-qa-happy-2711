@@ -99,7 +99,7 @@ test("overdue label shows for open todos only", async () => {
 });
 
 test("keyboard on the end handle patches dueDate; failure shows an alert", async () => {
-  mocks.setTodoDates.mockRejectedValue(new Error("Start date must not be after due date"));
+  mocks.setTodoDates.mockRejectedValue(new Error("Start date must not be after Expected end"));
   setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
   const handle = await screen.findByTestId("timeline-handle-end");
   fireEvent.keyDown(handle, { key: "ArrowRight" });
@@ -123,7 +123,7 @@ test("clicking a handle focuses it without saving, then a key press patches once
 test("scheduling an undated todo sends its date", async () => {
   mocks.setTodoDates.mockResolvedValue(todo({}));
   setup([todo({ title: "Loose" })]);
-  const input = await screen.findByLabelText('Due date for "Loose"');
+  const input = await screen.findByLabelText('Expected end for "Loose"');
   fireEvent.change(input, { target: { value: "2026-12-05" } });
   await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-05" }));
 });

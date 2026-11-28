@@ -1,9 +1,10 @@
+import { FIELD_LABELS } from "@/lib/format";
 import type { SortDir, SortKey } from "@/lib/api";
 
-export const SORT_LABELS: Record<SortKey, string> = {
+export const SORT_OPTIONS: Record<SortKey, string> = {
   priority: "Priority",
-  dueDate: "Due date",
-  endDate: "End date",
+  dueDate: FIELD_LABELS.dueDate,
+  endDate: FIELD_LABELS.endDate,
   createdAt: "Created",
   title: "Title",
 };
@@ -32,9 +33,9 @@ export function SortMenu({
         onChange={(e) => onChange((e.target.value || null) as SortKey | null, sortDir)}
       >
         <option value="">Manual order</option>
-        {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+        {(Object.keys(SORT_OPTIONS) as SortKey[]).map((k) => (
           <option key={k} value={k}>
-            {SORT_LABELS[k]}
+            {SORT_OPTIONS[k]}
           </option>
         ))}
       </select>

@@ -42,8 +42,8 @@ const view = { type: "string", enum: AnnotationViewSchema.options, description: 
 const stage = { type: "string", description: "Stage name (case-insensitive) or id; see list_stages" };
 const planning = {
   dueDate: { type: ["string", "null"], description: "Expected end, YYYY-MM-DD or null" },
-  startDate: { type: ["string", "null"], description: "Start date, YYYY-MM-DD or null; not after dueDate" },
-  effortHours: { type: ["number", "null"], description: "Planned effort, 0 to 999 hours or null" },
+  startDate: { type: ["string", "null"], description: "Start date, YYYY-MM-DD or null; not after Expected end" },
+  effortHours: { type: ["number", "null"], description: "Effort (hours), 0 to 999 or null" },
 };
 const priority = { type: "string", enum: PrioritySchema.options, description: "urgent, high, medium, low or none" };
 

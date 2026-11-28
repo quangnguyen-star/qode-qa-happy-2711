@@ -106,7 +106,7 @@ const SECTIONS: HelpSection[] = [
     summary: "Planning fields record when work starts and ends and how long it takes.",
     steps: [
       "Set Start date for when work is planned to begin and Expected end for when you aim to finish.",
-      "Record the actual end when the work is really finished.",
+      "Actual end records when the work was really finished.",
       "Enter Effort (hours) to track how much work it takes.",
     ],
   },

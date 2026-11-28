@@ -48,7 +48,7 @@ test("client validation shows the server messages and does not save", async () =
   const onSave = vi.fn();
   render(<PlanningFields todo={planned} onSave={onSave} />);
   fireEvent.change(screen.getByLabelText('Expected end for "Plan"'), { target: { value: "2026-11-01" } });
-  expect((await screen.findByRole("alert")).textContent).toBe("Expected end must not be before start date");
+  expect((await screen.findByRole("alert")).textContent).toBe("Start date must not be after Expected end");
   const effort = screen.getByLabelText('Effort (hours) for "Plan"');
   fireEvent.change(effort, { target: { value: "1000" } });
   fireEvent.blur(effort);

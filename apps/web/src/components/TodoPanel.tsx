@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -214,7 +215,7 @@ function PanelBody({ todo, onClose }: { todo: TodoDetail; onClose: () => void })
       </fieldset>
       <Section label="Progress">
         <p data-testid={`todo-panel-actual-end-${todo.id}`} className="text-sm">
-          Actual end: {todo.endDate ?? "Not finished"}
+          Actual end: {formatDate(todo.endDate) || "Not finished"}
         </p>
         <p data-testid={`todo-panel-annotations-${todo.id}`} className="text-sm">
           Annotations: {todo.annotationCount}

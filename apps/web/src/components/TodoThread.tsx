@@ -1,3 +1,4 @@
+import { FIELD_LABELS, formatDateTime } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,12 @@ const tagList = (v: unknown) => (Array.isArray(v) ? v.join(", ") : show(v));
 const listName = (v: unknown) => (v === null || v === undefined || v === "" ? "No list" : String(v));
 
 const DATE_FIELDS: Record<string, string> = {
-  startDate: "Start date",
-  start: "Start date",
-  dueDate: "Due date",
-  due: "Due date",
-  endDate: "End date",
-  end: "End date",
+  startDate: FIELD_LABELS.startDate,
+  start: FIELD_LABELS.startDate,
+  dueDate: FIELD_LABELS.dueDate,
+  due: FIELD_LABELS.dueDate,
+  endDate: FIELD_LABELS.endDate,
+  end: FIELD_LABELS.endDate,
 };
 
 export function describeActivity(a: Activity): string {
@@ -62,8 +63,7 @@ export function describeActivity(a: Activity): string {
 }
 
 function formatTime(iso: string): string {
-  const t = new Date(iso);
-  return Number.isNaN(t.getTime()) ? iso : t.toLocaleString();
+  return formatDateTime(iso) || iso;
 }
 
 function ViaClaude({ source }: { source: string }) {

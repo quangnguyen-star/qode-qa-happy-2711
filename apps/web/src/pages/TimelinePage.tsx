@@ -1,3 +1,4 @@
+import { FIELD_LABELS } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -254,7 +255,7 @@ export default function TimelinePage() {
         {scheduled.length === 0 && (
           <EmptyState
             title="Nothing scheduled yet"
-            body="Give a todo a start or due date from the Unscheduled list and it shows up here as a bar."
+            body="Give a todo a Start date or Expected end from the Unscheduled list and it shows up here as a bar."
             action={{ label: "Add a todo", href: "/" }}
           />
         )}
@@ -381,10 +382,10 @@ export default function TimelinePage() {
                         onChange={(e) => setDate(t, "startDate", e.target.value)}
                       />
                     </Field>
-                    <Field id={`unscheduled-due-${t.id}`} label="Due date">
+                    <Field id={`unscheduled-due-${t.id}`} label={FIELD_LABELS.dueDate}>
                       <Input
                         type="date"
-                        aria-label={`Due date for "${t.title}"`}
+                        aria-label={`Expected end for "${t.title}"`}
                         onChange={(e) => setDate(t, "dueDate", e.target.value)}
                       />
                     </Field>

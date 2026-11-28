@@ -27,8 +27,8 @@ const TILES = [
   { testId: "progress-tile-in-progress", label: "In progress" },
   { testId: "progress-tile-done", label: "Done" },
   { testId: "progress-tile-overdue", label: "Overdue" },
-  { testId: "progress-tile-effort-planned", label: "Planned effort (h)" },
-  { testId: "progress-tile-effort-done", label: "Effort done (h)" },
+  { testId: "progress-tile-effort-planned", label: "Planned Effort (hours)" },
+  { testId: "progress-tile-effort-done", label: "Effort (hours) done" },
   { testId: "progress-tile-late", label: "Finished late" },
 ] as const;
 

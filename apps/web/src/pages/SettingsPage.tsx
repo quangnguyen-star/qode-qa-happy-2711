@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -17,7 +18,7 @@ const NAME_MAX = 60;
 const NAME_ERROR = `Enter a key name of 1–${NAME_MAX} characters`;
 
 function lastUsed(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : "Never";
+  return value ? formatDateTime(value) || value : "Never";
 }
 
 function toolParams(tool: McpTool): { name: string; type: string; required: boolean }[] {
