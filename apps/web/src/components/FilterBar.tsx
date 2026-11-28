@@ -47,7 +47,7 @@ export function FilterBar({
   const active =
     selected.length > 0 || search.trim() !== "" || priority.length > 0 || stageCategory.length > 0;
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-tour="filters">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="todo-search" className="text-sm font-medium">
           Search todos

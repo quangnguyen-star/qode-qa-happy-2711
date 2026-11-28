@@ -26,6 +26,7 @@ import { api, type DueTodo as Todo } from "@/lib/api";
 import { isDoneTodo } from "@/lib/stage";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
+import { Tour } from "@/components/Tour";
 
 const TODOS_KEY = ["todos"] as const;
 const TAGS_KEY = ["tags"] as const;
@@ -214,7 +215,7 @@ export default function HomePage() {
           </nav>
         </div>
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
-        <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-3">
+        <form onSubmit={onSubmit} noValidate data-tour="add-todo" className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 basis-60">
             <Field id="new-todo-title" label="New todo" error={titleError ?? undefined}>
               <Input
@@ -346,11 +347,11 @@ export default function HomePage() {
           )
         ) : (
           <ul className="space-y-2">
-            {items.map((item) => {
+            {items.map((item, index) => {
               const t = item;
               const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
               return (
-              <li key={t.id} data-testid="todo-item" className="flex flex-wrap items-center gap-3" {...panel.rowProps(t.id)}>
+              <li key={t.id} data-testid="todo-item" data-tour={index === 0 ? "todo-item" : undefined} className="flex flex-wrap items-center gap-3" {...panel.rowProps(t.id)}>
                 <input
                   type="checkbox"
                   className="size-5 pointer-coarse:size-6"
@@ -473,6 +474,7 @@ export default function HomePage() {
           </ul>
         )}
         <TodoPanel />
+        <Tour />
       </CardContent>
     </Card>
   );

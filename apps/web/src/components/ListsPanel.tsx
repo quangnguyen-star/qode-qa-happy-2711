@@ -89,7 +89,7 @@ export function ListsPanel({ selected, onSelect }: Props) {
   }
 
   return (
-    <nav aria-label="Lists" className="space-y-3">
+    <nav aria-label="Lists" data-tour="lists-panel" className="space-y-3">
       <ul className="space-y-1">
         <li>
           <Button
