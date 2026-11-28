@@ -102,8 +102,23 @@ test("undo restores the image without a request", async () => {
   expect(screen.getByTestId("attachment-delete")).toBeTruthy();
 });
 
-test("shows an empty state with one primary action when there are no images", () => {
+test("shows an empty state without a second add control", () => {
   setup([]);
   expect(screen.getByText("No images yet")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Choose an image" })).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Add image" })).toHaveLength(1);
+});
+
+test("the Add image button opens the hidden file picker", async () => {
+  setup([]);
+  const input = screen.getByTestId("attachment-add") as HTMLInputElement;
+  const click = vi.spyOn(input, "click");
+  await userEvent.click(screen.getByTestId("image-picker-button"));
+  expect(click).toHaveBeenCalled();
+});
+
+test("no native file input is visible", () => {
+  setup([]);
+  const input = screen.getByTestId("attachment-add") as HTMLInputElement;
+  expect(input.type).toBe("file");
+  expect(input.hidden).toBe(true);
 });

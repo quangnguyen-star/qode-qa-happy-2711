@@ -144,25 +144,34 @@ export function Attachments({
           />
         ))}
         {visibleCount < MAX_IMAGES && (
-          <label className="flex min-h-8 items-center text-sm font-medium pointer-coarse:min-h-11">
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="image-picker-button"
+            disabled={busy}
+            onClick={() => fileInput.current?.click()}
+          >
             Add image
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/png,image/jpeg"
-              data-testid="attachment-add"
-              className="ml-2 min-w-0 text-sm"
-              disabled={busy}
-              onChange={onPick}
-            />
-          </label>
+          </Button>
         )}
       </div>
+      {visibleCount < MAX_IMAGES && (
+        <input
+          ref={fileInput}
+          type="file"
+          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          accept="image/png,image/jpeg"
+          data-testid="attachment-add"
+          disabled={busy}
+          onChange={onPick}
+        />
+      )}
       {visibleCount === 0 && (
         <EmptyState
           title="No images yet"
           body="Attach a PNG or JPEG up to 2 MB."
-          action={{ label: "Choose an image", onClick: () => fileInput.current?.click() }}
         />
       )}
       {error && (
