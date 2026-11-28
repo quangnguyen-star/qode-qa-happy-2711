@@ -85,6 +85,7 @@ export function Tour() {
   }, [steps, close]);
 
   if (!steps || !step) return null;
+  const placeTop = rect ? rect.top + rect.height / 2 > window.innerHeight / 2 : false;
   const last = index === steps.length - 1;
 
   return (
@@ -102,7 +103,8 @@ export function Tour() {
         role="dialog"
         aria-label="Product tour"
         tabIndex={-1}
-        className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border border-[var(--color-input)] bg-[var(--color-background)] p-4 shadow-lg"
+        data-placement={placeTop ? "top" : "bottom"}
+        className={`fixed right-4 ${placeTop ? "top-4" : "bottom-4"} z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border border-[var(--color-input)] bg-[var(--color-background)] p-4 shadow-lg`}
       >
         <p className="text-xs text-[var(--color-muted-foreground)]">
           {index + 1} of {steps.length}

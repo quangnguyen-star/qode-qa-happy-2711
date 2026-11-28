@@ -35,7 +35,15 @@ export function findAnchor(anchor: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-tour="${anchor}"]`);
 }
 
-// Steps whose anchor is present in the page right now.
+// Steps whose anchor is present in the page right now, in document order (top to bottom).
 export function availableSteps(): TourStep[] {
-  return TOUR_STEPS.filter((s) => findAnchor(s.anchor));
+  return TOUR_STEPS.flatMap((step) => {
+    const el = findAnchor(step.anchor);
+    return el ? [{ step, el }] : [];
+  })
+    .sort((a, b) => {
+      if (a.el === b.el) return 0;
+      return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    })
+    .map((x) => x.step);
 }

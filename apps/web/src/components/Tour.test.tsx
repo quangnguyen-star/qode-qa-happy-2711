@@ -72,3 +72,42 @@ test("renders nothing when no anchor exists", async () => {
   await act(() => wait(900));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+const rectOf = (top: number, height: number) =>
+  ({ top, bottom: top + height, left: 100, right: 300, width: 200, height, x: 100, y: top, toJSON: () => ({}) }) as DOMRect;
+
+test("visits anchors in page order and the card never overlaps the anchor", async () => {
+  vi.stubGlobal("innerHeight", 800);
+  const tops: Record<string, number> = { "lists-panel": 700, "add-todo": 100, filters: 500 };
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const tour = this.getAttribute("data-tour");
+    if (tour) return rectOf(tops[tour], 40);
+    if (this.getAttribute("role") === "dialog") {
+      return this.getAttribute("data-placement") === "top" ? rectOf(16, 200) : rectOf(584, 200);
+    }
+    return rectOf(0, 0);
+  });
+  setup(["lists-panel", "add-todo", "filters"]);
+  const dialog = await screen.findByRole("dialog", { name: "Product tour" });
+  const seen: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    seen.push(screen.getByRole("heading", { level: 2 }).textContent ?? "");
+    const anchor = document.querySelector<HTMLElement>(
+      `[data-tour="${["lists-panel", "add-todo", "filters"][i]}"]`,
+    )!;
+    const a = anchor.getBoundingClientRect();
+    const c = dialog.getBoundingClientRect();
+    expect(c.bottom <= a.top || c.top >= a.bottom).toBe(true);
+    if (i < 2) await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  }
+  expect(seen).toEqual(["Organise with lists", "Add a todo", "Find things fast"]);
+  vi.restoreAllMocks();
+});
+
+test("Skip closes the tour and records skipped", async () => {
+  setup();
+  await screen.findByRole("dialog");
+  await userEvent.click(screen.getByRole("button", { name: "Skip" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.localStorage.getItem(KEY)).toBe("skipped");
+});
