@@ -1,0 +1,814 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-170-plan-caelestia-style-shell-themeable-appearance",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-170-plan-caelestia-style-shell-themeable-appearance",
+    "email": "qa+qh2-170-plan-caelestia-style-shell-themeable-appearance@gomu.ai",
+    "tag": "QA RUN qh2-170-plan-caelestia-style-shell-themeable-appearance"
+  },
+  "scenarios": [
+    {
+      "name": "Shell: rail, Today dashboard and all views inside the frame",
+      "tags": [
+        "happy-path",
+        "shell",
+        "dashboard"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the app inside the shell",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rail's view switcher is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "view-switcher"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign out sits in the rail",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "logout"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a todo title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} shell"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} shell"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} shell\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "get yesterday's date",
+          "script": "yesterday.sh",
+          "capture": {
+            "yday": "$.date"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set Expected end to yesterday",
+          "target": {
+            "by": "testid",
+            "name": "planning-end-details"
+          },
+          "value": "{{yday}}"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the details with Esc",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list row shows the overdue chip",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Overdue \u00b7 1d",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Today dashboard shows its Overdue figure",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Overdue",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the dashboard shows Due today",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Due today",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the dashboard shows Effort left",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Effort left",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "collapse the dashboard",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Collapse",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the dashboard offers Expand once collapsed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Expand",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the dashboard again",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Expand",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Board in the rail",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Board",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on the board",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/board"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is on the board",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} shell"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Timeline in the rail",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Timeline",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on the timeline",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/timeline"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Progress in the rail",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Progress",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on progress",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/progress"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "back to the list in the rail",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "List",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the todo to leave the list clean",
+          "target": {
+            "by": "testid",
+            "name": "todo-delete",
+            "nth": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Right drawer and command palette open and close",
+      "tags": [
+        "happy-path",
+        "drawer",
+        "palette"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the drawer with the bell",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the right drawer is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "dialog",
+              "name": "Settings"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer lists notifications",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "region",
+              "name": "Notifications"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer has the Blur toggle",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "switch",
+              "name": "Blur"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer has the appearance settings",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "group",
+              "name": "Appearance"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "close the drawer with the bell",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drawer is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "dialog",
+              "name": "Settings"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "open the palette with Ctrl+K",
+          "key": "Control+k"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the command palette is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "dialog",
+              "name": "Command palette"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "type > to list commands",
+          "key": ">"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "New todo is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "option",
+              "name": "New todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Go to Board is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "option",
+              "name": "Go to Board"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Switch style is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "option",
+              "name": "Switch style"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Change wallpaper is listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "option",
+              "name": "Change wallpaper"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the palette with Esc",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the palette is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "dialog",
+              "name": "Command palette"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Appearance: switch style and wallpaper, persists after reload",
+      "tags": [
+        "happy-path",
+        "appearance"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open sign up",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-ap@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the drawer",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Glass style",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Glass"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Glass is selected at once, without reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Glass",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Terminal style",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Terminal"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Terminal is selected at once",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Terminal",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Material style",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Material"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Solid style",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Solid"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Glass style again",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Glass"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the second preset wallpaper",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Wallpaper 2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn Blur off",
+          "target": {
+            "by": "role",
+            "role": "switch",
+            "name": "Blur"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved appearance",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-ap@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "style": "$.style",
+            "wallpaper": "$.wallpaper",
+            "blur": "$.blur"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server saved Glass",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "style",
+            "value": "glass"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server saved the second preset",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "wallpaper",
+            "value": "preset-2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server saved blur off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "blur",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the drawer after reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Glass is still selected after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Glass",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Wallpaper 2 is still selected after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Wallpaper 2",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign out from the rail",
+      "tags": [
+        "happy-path",
+        "shell",
+        "auth"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the app",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign out sits in the rail",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "logout"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out from the rail",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sent to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "try the app signed out",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "still on login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        }
+      ]
+    }
+  ]
+}
