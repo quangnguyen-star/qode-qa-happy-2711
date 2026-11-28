@@ -1,11 +1,17 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { type NextFunction, type Request, type RequestHandler, type Response, Router } from "express";
 import { CredentialsSchema, UpdateProfileSchema, type User } from "@scaffold/shared";
+import { isPasswordBreached, type BreachCheck } from "./breach";
+import { sendResetMail, type SendResetMail } from "./mailer";
+import { LoginThrottle } from "./rateLimit";
 import type { Store } from "./store";
 
 const COOKIE_NAME = "sid";
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const KEY_LENGTH = 64;
+const RESET_TOKEN_MS = 30 * 60 * 1000;
+const MIN_PASSWORD_LENGTH = 8;
+const BREACHED_MESSAGE = "That password has appeared in a data breach. Choose a different one";
 
 function scryptAsync(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -114,8 +120,17 @@ export function requireApiKey(store: Store): RequestHandler {
 // Verified against when the email is unknown, so response time does not reveal which accounts exist.
 const DUMMY_HASH = `${"00".repeat(16)}:${"00".repeat(KEY_LENGTH)}`;
 
-export function authRouter(store: Store): Router {
+export interface AuthDeps {
+  sendResetMail?: SendResetMail;
+  isPasswordBreached?: BreachCheck;
+  loginThrottle?: LoginThrottle;
+}
+
+export function authRouter(store: Store, deps: AuthDeps = {}): Router {
   const router = Router();
+  const sendMail = deps.sendResetMail ?? sendResetMail;
+  const breached = deps.isPasswordBreached ?? isPasswordBreached;
+  const throttle = deps.loginThrottle ?? new LoginThrottle();
 
   router.post("/signup", async (req, res) => {
     const parsed = CredentialsSchema.safeParse({ ...req.body, email: normalizeEmail(req.body?.email) });
@@ -135,14 +150,88 @@ export function authRouter(store: Store): Router {
   router.post("/login", async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const password = typeof req.body?.password === "string" ? req.body.password : "";
+    const throttleKey = typeof email === "string" && email ? email : null;
+    const retryAfterSec = throttleKey ? throttle.retryAfterSec(throttleKey) : 0;
+    if (retryAfterSec > 0) {
+      res
+        .status(429)
+        .set("Retry-After", String(retryAfterSec))
+        .json({ error: `Too many failed sign-in attempts. Try again in ${retryAfterSec} seconds.`, retryAfterSec });
+      return;
+    }
     const record = typeof email === "string" && email ? await store.findUserByEmail(email) : null;
     const ok = await verifyPassword(password, record?.passwordHash ?? DUMMY_HASH);
     if (!record || !ok) {
+      if (throttleKey) throttle.recordFailure(throttleKey);
       res.status(401).json({ error: "Invalid email or password" });
       return;
     }
+    if (throttleKey) throttle.clear(throttleKey);
     await startSession(store, res, record.id);
     res.status(200).json({ id: record.id, email: record.email, displayName: record.displayName, timezone: record.timezone });
+  });
+
+  // Always 202 with the same body, so the response never says whether an account exists.
+  router.post("/forgot", async (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    if (typeof email === "string" && email) {
+      try {
+        const record = await store.findUserByEmail(email);
+        if (record) {
+          const token = randomBytes(32).toString("base64url");
+          await store.createResetToken(hashToken(token), record.id, new Date(Date.now() + RESET_TOKEN_MS));
+          const base = (process.env.APP_URL ?? "http://localhost:5000").replace(/\/+$/, "");
+          await sendMail({ to: record.email, link: `${base}/reset-password?token=${token}` });
+        }
+      } catch (err) {
+        req.log.error({ err }, "password reset request failed");
+      }
+    }
+    res.status(202).json({ ok: true });
+  });
+
+  router.post("/reset", async (req, res) => {
+    const token = typeof req.body?.token === "string" ? req.body.token : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ error: "Enter a password of at least 8 characters" });
+      return;
+    }
+    if (await breached(password)) {
+      res.status(400).json({ error: BREACHED_MESSAGE });
+      return;
+    }
+    const userId = token ? await store.consumeResetToken(hashToken(token)) : null;
+    if (!userId) {
+      res.status(400).json({ error: "This reset link is invalid or has expired" });
+      return;
+    }
+    await store.setPassword(userId, await hashPassword(password));
+    await store.deleteSessionsExcept(userId);
+    res.status(204).end();
+  });
+
+  router.post("/password", requireUser(store), async (req, res) => {
+    const user = res.locals.user as User;
+    const current = typeof req.body?.current === "string" ? req.body.current : "";
+    const next = typeof req.body?.next === "string" ? req.body.next : "";
+    if (next.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ error: "Enter a password of at least 8 characters" });
+      return;
+    }
+    const record = await store.findUserByEmail(user.email);
+    if (!record || !(await verifyPassword(current, record.passwordHash))) {
+      res.status(400).json({ error: "Your current password is incorrect" });
+      return;
+    }
+    if (await breached(next)) {
+      res.status(400).json({ error: BREACHED_MESSAGE });
+      return;
+    }
+    await store.setPassword(user.id, await hashPassword(next));
+    const token = sessionToken(req);
+    await store.deleteSessionsExcept(user.id, token ? hashToken(token) : undefined);
+    res.status(204).end();
   });
 
   router.post("/logout", async (req, res) => {

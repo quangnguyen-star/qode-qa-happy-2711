@@ -6,7 +6,8 @@ import express from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { annotationsRouter } from "./annotations";
-import { authRouter, requireUser } from "./auth";
+import { accountRouter } from "./account";
+import { authRouter, requireUser, type AuthDeps } from "./auth";
 import { commentsRouter } from "./comments";
 import { keysRouter } from "./keys";
 import { mcpRouter } from "./mcp";
@@ -41,7 +42,7 @@ export function requestLogger(stream?: NodeJS.WritableStream) {
   );
 }
 
-export function createApp(store: Store = createDbStore()) {
+export function createApp(store: Store = createDbStore(), authDeps: AuthDeps = {}) {
   const app = express();
 
   // Behind the ingress the client IP arrives in X-Forwarded-For; without this the rate limiter
@@ -73,8 +74,9 @@ export function createApp(store: Store = createDbStore()) {
   app.use(
     "/api/auth",
     authLimiter(),
-    authRouter(store),
+    authRouter(store, authDeps),
   );
+  app.use("/api/account", accountRouter(store));
   // Public on purpose: the unguessable, short-lived token is the credential, and a miss never says whose it was.
   app.get("/api/attachments/dl/:token", async (req, res) => {
     const att = await store.resolveAttachmentLink(req.params.token);

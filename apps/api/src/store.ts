@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pino from "pino";
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, attachmentLinks, db, listInvites, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
+import { apiKeys, attachmentLinks, db, listInvites, listShares, lists, passwordResetTokens, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type ActivityKind, type Annotation, type AnnotationView, type Comment, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type ThreadItem, type TodoDetail, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
@@ -55,6 +55,14 @@ export interface Store {
   createSession(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
   findSessionUser(tokenHash: string): Promise<{ user: User; expiresAt: Date } | null>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Deletes every session of the user except `keepTokenHash` (all of them when omitted). */
+  deleteSessionsExcept(userId: string, keepTokenHash?: string): Promise<void>;
+  setPassword(userId: string, passwordHash: string): Promise<void>;
+  createResetToken(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
+  /** Marks an unused, unexpired token used and returns its user id; null for an unknown, used or expired token. */
+  consumeResetToken(tokenHash: string): Promise<string | null>;
+  /** Removes the user and, through the foreign keys, everything they own (todos, lists, shares, API keys, sessions). */
+  deleteUser(userId: string): Promise<void>;
   /** Saves whichever of `displayName` / `timezone` (IANA name, null = UTC) is present and returns the user. */
   updateProfile(userId: string, patch: { displayName?: string; timezone?: string | null }): Promise<User>;
   /**
@@ -506,6 +514,26 @@ export function createDbStore(): Store {
     },
     async deleteSession(tokenHash) {
       await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+    },
+    async deleteSessionsExcept(userId, keepTokenHash) {
+      await db.delete(sessions).where(keepTokenHash ? and(eq(sessions.userId, userId), ne(sessions.tokenHash, keepTokenHash)) : eq(sessions.userId, userId));
+    },
+    async setPassword(userId, passwordHash) {
+      await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+    },
+    async createResetToken(tokenHash, userId, expiresAt) {
+      await db.insert(passwordResetTokens).values({ tokenHash, userId, expiresAt });
+    },
+    async consumeResetToken(tokenHash) {
+      const [row] = await db
+        .update(passwordResetTokens)
+        .set({ usedAt: new Date() })
+        .where(and(eq(passwordResetTokens.tokenHash, tokenHash), isNull(passwordResetTokens.usedAt), sql`${passwordResetTokens.expiresAt} > now()`))
+        .returning({ userId: passwordResetTokens.userId });
+      return row?.userId ?? null;
+    },
+    async deleteUser(userId) {
+      await db.delete(users).where(eq(users.id, userId));
     },
     async updateProfile(userId, patch) {
       const [row] = await db.update(users).set(patch).where(eq(users.id, userId)).returning();

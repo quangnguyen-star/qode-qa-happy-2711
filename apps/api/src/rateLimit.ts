@@ -74,3 +74,38 @@ export function mcpLimiter(opts: Options = {}): RequestHandler {
     MCP_LIMIT,
   );
 }
+
+export const LOGIN_FAILURE_LIMIT = 5;
+
+/** Failed logins per email inside a sliding window; the sixth attempt in the window is refused. */
+export class LoginThrottle {
+  private failures = new Map<string, number[]>();
+
+  constructor(
+    private readonly limit = LOGIN_FAILURE_LIMIT,
+    private readonly windowMs = WINDOW_MS,
+  ) {}
+
+  private recent(email: string): number[] {
+    const cutoff = Date.now() - this.windowMs;
+    const kept = (this.failures.get(email) ?? []).filter((t) => t > cutoff);
+    if (kept.length > 0) this.failures.set(email, kept);
+    else this.failures.delete(email);
+    return kept;
+  }
+
+  /** Seconds until another attempt is allowed, or 0 when the email is not locked. */
+  retryAfterSec(email: string): number {
+    const kept = this.recent(email);
+    if (kept.length < this.limit) return 0;
+    return Math.max(1, Math.ceil((kept[0] + this.windowMs - Date.now()) / 1000));
+  }
+
+  recordFailure(email: string): void {
+    this.failures.set(email, [...this.recent(email), Date.now()]);
+  }
+
+  clear(email: string): void {
+    this.failures.delete(email);
+  }
+}

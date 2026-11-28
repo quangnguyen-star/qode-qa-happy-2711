@@ -140,6 +140,22 @@ let invites: { id: string; listId: string; email: string }[] = [];
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
     },
+    async deleteSessionsExcept(userId, keep) {
+      for (const [hash, s] of sessions) if (s.userId === userId && hash !== keep) sessions.delete(hash);
+    },
+    async setPassword(userId, passwordHash) {
+      const u = users.find((x) => x.id === userId);
+      if (u) u.passwordHash = passwordHash;
+    },
+    async createResetToken() {},
+    async consumeResetToken() {
+      return null;
+    },
+    async deleteUser(userId) {
+      const at = users.findIndex((x) => x.id === userId);
+      if (at >= 0) users.splice(at, 1);
+      for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
+    },
     async updateProfile(userId, patch) {
       const u = users.find((x) => x.id === userId);
       if (!u) throw new Error("no such user");
