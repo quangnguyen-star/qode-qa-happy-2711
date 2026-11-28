@@ -121,6 +121,7 @@ export default function SettingsPage() {
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
       setNameError(NAME_ERROR);
+      document.getElementById("api-key-name")?.focus();
       return;
     }
     create.mutate(trimmed);
@@ -221,7 +222,11 @@ export default function SettingsPage() {
                 <Input
                   data-testid="api-key-name"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    const len = e.target.value.trim().length;
+                    if (nameError && len >= 1 && len <= NAME_MAX) setNameError(null);
+                  }}
                 />
               </Field>
             </div>
