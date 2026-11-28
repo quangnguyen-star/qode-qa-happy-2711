@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useAutoCommit } from "@/lib/useTodoPanel";
 
 export const TAG_MAX_LENGTH = 30;
 export const TAG_MAX_COUNT = 10;
@@ -26,7 +27,8 @@ export function TagEditor({
   const input = useRef<HTMLInputElement>(null);
   const fieldId = `tag-input-${title.replace(/\W+/g, "-")}${scope ? `-${scope.replace(/\W+/g, "-")}` : ""}`;
 
-  function add() {
+  // Handled means the draft was added or was a duplicate or was empty.
+  function add(focusOnError = true): boolean {
     const tag = normalizeTag(draft);
     const problem = !tag
       ? "Enter a tag"
@@ -35,23 +37,27 @@ export function TagEditor({
         : null;
     if (problem) {
       setError(problem);
-      input.current?.focus();
-      return;
+      if (focusOnError) input.current?.focus();
+      return false;
     }
     if (tags.includes(tag)) {
       setDraft("");
       setError(null);
-      return;
+      return true;
     }
     if (tags.length >= TAG_MAX_COUNT) {
       setError(`A todo can have at most ${TAG_MAX_COUNT} tags`);
-      input.current?.focus();
-      return;
+      if (focusOnError) input.current?.focus();
+      return false;
     }
     setError(null);
     setDraft("");
     onChange([...tags, tag]);
+    return true;
   }
+
+  // Typed-but-unsubmitted text is committed on blur and on panel close, never on idle (a half-typed tag is not a tag).
+  const { flush } = useAutoCommit(() => (draft.trim() === "" ? true : add(false)), { idle: false });
 
   return (
     <div className="space-y-1">
@@ -82,6 +88,7 @@ export function TagEditor({
             aria-label={`Add tag to "${title}"${sfx}`}
             placeholder="Add tag"
             value={draft}
+            onBlur={() => void flush()}
             onChange={(e) => {
               setDraft(e.target.value);
               if (e.target.value.trim().length <= TAG_MAX_LENGTH && error === "Enter a tag") setError(null);

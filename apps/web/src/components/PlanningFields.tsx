@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { DueTodo, PlanningPatch } from "@/lib/api";
+import { useAutoCommit } from "@/lib/useTodoPanel";
 
 export const EFFORT_ERROR = "Effort must be between 0 and 999 hours";
 export const END_BEFORE_START_ERROR = "Start date must not be after Expected end";
@@ -17,14 +18,17 @@ export function parseEffort(text: string): number | null | undefined {
 
 type Save = (patch: PlanningPatch) => Promise<unknown> | void;
 
-function useSave(onSave: Save) {
+// `quiet` leaves a failed save to the caller (the todo panel shows it with Retry) instead of an inline line.
+function useSave(onSave: Save, quiet = false) {
   const [error, setError] = useState<string | null>(null);
-  async function run(patch: PlanningPatch) {
+  async function run(patch: PlanningPatch): Promise<boolean> {
     setError(null);
     try {
       await onSave(patch);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      if (!quiet) setError(err instanceof Error ? err.message : "Request failed");
+      return false;
     }
   }
   return { error, setError, run };
@@ -50,7 +54,7 @@ function EffortInput({
 }: {
   todo: Pick<DueTodo, "title" | "effortHours">;
   setError: (e: string | null) => void;
-  run: (patch: PlanningPatch) => Promise<void>;
+  run: (patch: PlanningPatch) => Promise<boolean>;
   testId: string;
   sfx: string;
   id?: string;
@@ -58,20 +62,29 @@ function EffortInput({
 }) {
   const current = todo.effortHours ?? null;
   const [draft, setDraft] = useState(current === null ? "" : String(current));
-  useEffect(() => setDraft(current === null ? "" : String(current)), [current]);
+  const sent = useRef<number | null | undefined>(undefined);
+  useEffect(() => {
+    sent.current = undefined;
+    setDraft(current === null ? "" : String(current));
+  }, [current]);
 
-  function commit() {
+  async function commitDraft(): Promise<boolean> {
     const parsed = parseEffort(draft);
     if (parsed === undefined) {
       setError(EFFORT_ERROR);
-      return;
+      return false;
     }
     if (parsed === current) {
       setError(null);
-      return;
+      return true;
     }
-    void run({ effortHours: parsed });
+    if (sent.current === parsed) return true;
+    sent.current = parsed;
+    const ok = await run({ effortHours: parsed });
+    if (!ok) sent.current = undefined;
+    return ok;
   }
+  const { touch, flush } = useAutoCommit(commitDraft);
 
   return (
     <Input
@@ -86,12 +99,15 @@ function EffortInput({
       aria-label={`Effort (hours) for "${todo.title}"${sfx}`}
       className="h-8 w-24 pointer-coarse:h-11"
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        touch();
+      }}
+      onBlur={() => void flush()}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          commit();
+          void flush();
         }
       }}
     />
@@ -125,14 +141,16 @@ export function PlanningFields({
   todo,
   onSave,
   scope,
+  quietSaveErrors,
 }: {
   todo: DueTodo;
   onSave: Save;
   scope?: string;
+  quietSaveErrors?: boolean;
 }) {
   const sfx = scope ? ` in ${scope}` : "";
   const tid = scope ? `-${scope}` : "";
-  const { error, setError, run } = useSave(onSave);
+  const { error, setError, run } = useSave(onSave, quietSaveErrors);
 
   function setDate(key: "startDate" | "dueDate", value: string) {
     const start = key === "startDate" ? value : todo.startDate;

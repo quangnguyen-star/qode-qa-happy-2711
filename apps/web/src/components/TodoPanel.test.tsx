@@ -124,10 +124,88 @@ test("a title saves on blur and a failed save shows the error and keeps the draf
   await userEvent.clear(input);
   await userEvent.type(input, "Renamed");
   await userEvent.tab();
-  expect(await screen.findByText("Title too long")).toBeTruthy();
+  expect(await screen.findByTestId("todo-panel-save-error")).toHaveProperty("textContent", expect.stringContaining("Title too long"));
+  expect(screen.getByTestId("todo-panel-save-retry")).toBeTruthy();
   expect((screen.getByLabelText("Title in details") as HTMLInputElement).value).toBe("Renamed");
   const patch = fetchFn.mock.calls.find(([, init]) => init?.method === "PATCH");
   expect(JSON.parse(patch?.[1].body)).toEqual({ title: "Renamed" });
+});
+
+test("a title edit auto-saves after 800ms idle, showing Saving then Saved", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const fetchFn = stubFetch(async (p, init) => {
+    if (init?.method === "PATCH") {
+      await gate;
+      return ok(detail({ title: "Idle saved" }));
+    }
+    return ok(detail());
+  });
+  renderApp();
+  const input = await screen.findByLabelText("Title in details");
+  fireEvent.change(input, { target: { value: "Idle saved" } });
+  expect(fetchFn.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+  await waitFor(() => expect(screen.getByTestId("todo-panel-save-status").textContent).toBe("Saving…"), { timeout: 2000 });
+  release();
+  await waitFor(() => expect(screen.getByTestId("todo-panel-save-status").textContent).toBe("Saved"));
+});
+
+test("Escape flushes a pending title edit before the panel closes", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  const fetchFn = stubFetch((p, init) => ok(detail(init?.method === "PATCH" ? { title: "Flushed" } : {})));
+  renderApp();
+  const input = await screen.findByLabelText("Title in details");
+  fireEvent.change(input, { target: { value: "Flushed" } });
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByTestId("todo-panel")).toBeNull());
+  const patch = fetchFn.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(JSON.parse(patch?.[1].body)).toEqual({ title: "Flushed" });
+});
+
+test("a failed save keeps the panel open on Escape, offers Retry and keeps the edit", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  let fail = true;
+  const fetchFn = stubFetch((p, init) => {
+    if (init?.method === "PATCH") {
+      return fail ? new Response(JSON.stringify({ error: "Server down" }), { status: 500 }) : ok(detail({ title: "Kept" }));
+    }
+    return ok(detail());
+  });
+  renderApp();
+  const input = await screen.findByLabelText("Title in details");
+  fireEvent.change(input, { target: { value: "Kept" } });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(await screen.findByTestId("todo-panel-save-error")).toBeTruthy();
+  expect(screen.getByTestId("todo-panel")).toBeTruthy();
+  expect((screen.getByLabelText("Title in details") as HTMLInputElement).value).toBe("Kept");
+  fail = false;
+  await userEvent.click(screen.getByTestId("todo-panel-save-retry"));
+  await waitFor(() => expect(screen.queryByTestId("todo-panel-save-error")).toBeNull());
+  expect(fetchFn.mock.calls.filter(([, init]) => init?.method === "PATCH").length).toBe(2);
+});
+
+test("beforeunload warns only while a save is in flight", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  stubFetch(async (p, init) => {
+    if (init?.method === "PATCH") await gate;
+    return ok(detail());
+  });
+  renderApp();
+  const input = await screen.findByLabelText("Title in details");
+  const fire = () => {
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  expect(fire()).toBe(false);
+  fireEvent.change(input, { target: { value: "Slow" } });
+  fireEvent.blur(input);
+  await waitFor(() => expect(fire()).toBe(true));
+  release();
+  await waitFor(() => expect(fire()).toBe(false));
 });
 
 test("a description saves on blur and the detail refreshes", async () => {

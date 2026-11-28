@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
@@ -14,7 +14,7 @@ import { Subtasks } from "@/components/Subtasks";
 import { TagEditor } from "@/components/TagEditor";
 import { TodoThread } from "@/components/TodoThread";
 import { ApiError, api, type PlanningPatch, type TodoDetail } from "@/lib/api";
-import { useTodoPanel } from "@/lib/useTodoPanel";
+import { PanelSaveProvider, useAutoCommit, useSaveTracker, useTodoPanel, type SaveStatus } from "@/lib/useTodoPanel";
 import { useConfirmDone } from "@/lib/confirm-done";
 
 export const THREAD_MOUNT_TESTID = "todo-thread-mount";
@@ -38,43 +38,55 @@ function ErrorLine({ error }: { error: string | null }) {
 function TitleField({ todo, onSave }: { todo: TodoDetail; onSave: (title: string) => Promise<unknown> }) {
   const [draft, setDraft] = useState(todo.title);
   const [error, setError] = useState<string | null>(null);
+  const sent = useRef<string | null>(null);
   const fieldId = useId();
-  useEffect(() => setDraft(todo.title), [todo.title]);
+  useEffect(() => {
+    sent.current = null;
+    setDraft(todo.title);
+  }, [todo.title]);
 
-  async function commit() {
+  // A failed save is reported by the panel (message and Retry); the draft stays as typed.
+  async function commitDraft(): Promise<boolean> {
     const trimmed = draft.trim();
     if (trimmed === todo.title) {
       setError(null);
-      return;
+      return true;
     }
     if (!trimmed) {
       setError(TITLE_REQUIRED);
-      return;
+      return false;
     }
     setError(null);
+    if (sent.current === trimmed) return true;
+    sent.current = trimmed;
     try {
       await onSave(trimmed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      return true;
+    } catch {
+      sent.current = null;
+      return false;
     }
   }
+  const { touch, flush } = useAutoCommit(commitDraft);
 
   return (
     <div className="space-y-1">
-      <Field id={`${fieldId}-title`} label="Title" error={error === TITLE_REQUIRED ? error : undefined}>
+      <Field id={`${fieldId}-title`} label="Title" error={error ?? undefined}>
         <Input
           data-testid={`todo-panel-title-${todo.id}`}
           aria-label="Title in details"
           className="pointer-coarse:h-11"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => void commit()}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            touch();
+          }}
+          onBlur={() => void flush()}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
         />
       </Field>
-      {error !== TITLE_REQUIRED && <ErrorLine error={error} />}
     </div>
   );
 }
@@ -133,10 +145,27 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-function PanelBody({ todo, onClose }: { todo: TodoDetail; onClose: () => void }) {
+const STATUS_TEXT: Record<SaveStatus, string> = { idle: "", saving: "Saving…", saved: "Saved", error: "" };
+
+function PanelBody({
+  todo,
+  onClose,
+  flushRef,
+}: {
+  todo: TodoDetail;
+  onClose: () => void;
+  flushRef: MutableRefObject<() => Promise<boolean>>;
+}) {
   const queryClient = useQueryClient();
   const readOnly = todo.access === "shared";
-  const [tagError, setTagError] = useState<string | null>(null);
+  const { status, message, track, retry, register, flushAll } = useSaveTracker();
+
+  useEffect(() => {
+    flushRef.current = flushAll;
+    return () => {
+      flushRef.current = async () => true;
+    };
+  }, [flushRef, flushAll]);
 
   const refresh = () =>
     Promise.all([
@@ -144,56 +173,74 @@ function PanelBody({ todo, onClose }: { todo: TodoDetail; onClose: () => void })
       queryClient.invalidateQueries({ queryKey: ["tags"] }),
       queryClient.invalidateQueries({ queryKey: todoDetailKey(todo.id) }),
     ]);
-  const saving = <T,>(call: () => Promise<T>) => async () => {
-    const result = await call();
-    await refresh();
-    return result;
-  };
+  const saving = <T,>(key: string, call: () => Promise<T>) => () =>
+    track(key, async () => {
+      const result = await call();
+      await refresh();
+      return result;
+    });
 
   async function saveTags(tags: string[]) {
-    setTagError(null);
     try {
-      await saving(() => api.setTodoTags(todo.id, tags))();
-    } catch (err) {
-      setTagError(err instanceof Error ? err.message : "Request failed");
+      await saving("tags", () => api.setTodoTags(todo.id, tags))();
+    } catch {
+      // reported by the panel's save status and Retry
     }
   }
 
   return (
-    <>
+    <PanelSaveProvider value={register}>
       <header className="flex items-center justify-between gap-2">
-        <h2 id="todo-panel-heading" className="text-lg font-semibold">Todo details</h2>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 id="todo-panel-heading" className="text-lg font-semibold">Todo details</h2>
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="todo-panel-save-status"
+            className="text-xs text-[var(--color-muted-foreground)]"
+          >
+            {STATUS_TEXT[status]}
+          </span>
+        </div>
         <Button type="button" variant="ghost" size="sm" data-testid="todo-panel-close" aria-label="Close details" onClick={onClose}>
           Close
         </Button>
       </header>
+      {status === "error" && (
+        <div role="alert" data-testid="todo-panel-save-error" className="flex items-center justify-between gap-2 text-sm text-[var(--color-destructive)]">
+          <span>Could not save{message ? `: ${message}` : ""}. Your edit is kept.</span>
+          <Button type="button" variant="secondary" size="sm" data-testid="todo-panel-save-retry" onClick={() => void retry()}>
+            Retry
+          </Button>
+        </div>
+      )}
       {readOnly && (
         <p data-testid="todo-panel-readonly" className="text-sm text-[var(--color-muted-foreground)]">
           Shared with you. Read-only.
         </p>
       )}
       <fieldset disabled={readOnly} className="min-w-0 space-y-4 border-0 p-0">
-        <TitleField todo={todo} onSave={(title) => saving(() => api.setTodoTitle(todo.id, title))()} />
+        <TitleField todo={todo} onSave={(title) => saving("title", () => api.setTodoTitle(todo.id, title))()} />
         <NoteEditor
           key={`${todo.id}:${todo.note ?? ""}`}
           todo={todo}
           inline
           scope={SCOPE}
-          onSave={(note) => saving(() => api.setTodoNote(todo.id, note))()}
+          onSave={(note) => saving("note", () => api.setTodoNote(todo.id, note))()}
         />
-        <StageField todo={todo} onSave={(stageId) => saving(() => api.setTodoStage(todo.id, stageId))()} />
+        <StageField todo={todo} onSave={(stageId) => saving("stage", () => api.setTodoStage(todo.id, stageId))()} />
         <Section label="Priority">
           <PriorityIcon todoId={todo.id} title={todo.title} priority={todo.priority} scope={SCOPE} showLabel />
         </Section>
         <Section label="Tags">
           <TagEditor title={todo.title} tags={todo.tags ?? []} scope={SCOPE} onChange={(tags) => void saveTags(tags)} />
-          <ErrorLine error={tagError} />
         </Section>
         <Section label="Schedule and effort">
           <PlanningFields
             todo={todo}
             scope={SCOPE}
-            onSave={(patch: PlanningPatch) => saving(() => api.setTodoDates(todo.id, patch))()}
+            quietSaveErrors
+            onSave={(patch: PlanningPatch) => saving("planning", () => api.setTodoDates(todo.id, patch))()}
           />
         </Section>
         <Section label="Subtasks">
@@ -228,7 +275,7 @@ function PanelBody({ todo, onClose }: { todo: TodoDetail; onClose: () => void })
       >
         <TodoThread todoId={todo.id} access={todo.access} />
       </section>
-    </>
+    </PanelSaveProvider>
   );
 }
 
@@ -269,17 +316,23 @@ export function TodoPanel() {
   });
 
   const panelRef = useRef<HTMLElement>(null);
+  const flushRef = useRef<() => Promise<boolean>>(async () => true);
+
+  // Close only once pending edits are saved; a failed save keeps the panel open with its error and Retry.
+  const requestClose = useCallback(async () => {
+    if (await flushRef.current()) close();
+  }, [close]);
 
   useEffect(() => {
     if (!openId) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('[role="dialog"][aria-label^="Full-size image"]')) return;
-      close();
+      void requestClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [openId, close]);
+  }, [openId, requestClose]);
 
   useEffect(() => {
     if (openId) panelRef.current?.focus();
@@ -347,7 +400,7 @@ export function TodoPanel() {
           </Button>
         </div>
       ) : (
-        <PanelBody todo={detail.data} onClose={close} />
+        <PanelBody todo={detail.data} onClose={() => void requestClose()} flushRef={flushRef} />
       )}
     </aside>
   );
