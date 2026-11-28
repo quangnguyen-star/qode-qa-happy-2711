@@ -20,6 +20,7 @@ export const NAV_ITEMS = [
   { href: "/shared", label: "Shared with me" },
   { href: "/profile", label: "Profile" },
   { href: "/settings", label: "Settings" },
+  { href: "/help", label: "Help" },
 ] as const;
 
 const EXTRA_TITLES: Record<string, string> = {
@@ -106,6 +107,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
           <nav
             id="primary-nav"
             aria-label="Primary"
+            data-tour="view-switcher"
             className={`${menuOpen ? "flex" : "hidden"} flex-col gap-1 text-sm md:flex md:flex-row md:flex-wrap md:items-center md:gap-4`}
           >
             {NAV_ITEMS.map((item) => {

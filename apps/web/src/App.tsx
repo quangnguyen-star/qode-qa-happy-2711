@@ -14,6 +14,7 @@ import SettingsPage from "./pages/SettingsPage";
 import ProgressPage from "./pages/ProgressPage";
 import TimelinePage from "./pages/TimelinePage";
 import WorkflowPage from "./pages/WorkflowPage";
+import HelpPage from "./pages/HelpPage";
 import SharedWithMePage from "./pages/SharedWithMePage";
 
 export default function App() {
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/settings">{user ? <SettingsPage /> : <Redirect to="/login" />}</Route>
           <Route path="/workflow">{user ? <WorkflowPage /> : <Redirect to="/login" />}</Route>
           <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
+          <Route path="/help">{user ? <HelpPage /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
           <Route>

@@ -43,6 +43,16 @@ describe("AppShell", () => {
     expect(onSignOut).toHaveBeenCalledOnce();
   });
 
+  it("lists Help last in the primary nav and tags it for the tour", () => {
+    renderShell("/help");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(nav).toHaveAttribute("data-tour", "view-switcher");
+    const links = screen.getAllByRole("link").filter((l) => nav.contains(l));
+    expect(links.at(-1)).toHaveTextContent("Help");
+    expect(links.at(-1)).toHaveAttribute("href", "/help");
+    expect(links.at(-1)).toHaveAttribute("aria-current", "page");
+  });
+
   it("toggles the mobile menu with aria-expanded and sets the title", async () => {
     renderShell("/profile");
     const toggle = screen.getByTestId("menu-toggle");
