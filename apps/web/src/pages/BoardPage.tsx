@@ -70,7 +70,77 @@ export function planMove(
   };
 }
 
+export function MoveMenu({
+  title,
+  current,
+  stages,
+  onMove,
+}: {
+  title: string;
+  current: string;
+  stages: Stage[];
+  onMove: (stageId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const targets = stages.filter((c) => c.id !== current);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      setOpen(false);
+      wrapRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = Array.from(wrapRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.key === "ArrowDown" ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
+
+  return (
+    <div ref={wrapRef} className="relative" onKeyDown={onKeyDown}>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Move "${title}" to`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        Move
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={`Move "${title}" to`}
+          className="absolute left-0 z-30 mt-1 min-w-36 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
+        >
+          {targets.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              role="menuitem"
+              autoFocus={i === 0}
+              className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[var(--color-muted)] pointer-coarse:min-h-11"
+              onClick={() => {
+                setOpen(false);
+                onMove(c.id);
+              }}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Column({
+  hiddenOnMobile,
   stage,
   stages,
   cards,
@@ -78,6 +148,7 @@ function Column({
   onDragId,
   onDrop,
 }: {
+  hiddenOnMobile: boolean;
   stage: Stage;
   stages: Stage[];
   cards: DueTodo[];
@@ -91,11 +162,13 @@ function Column({
   const toast = useToast();
   const [newTitle, setNewTitle] = useDraft(`add-todo:board:${stage.id}`);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const add = useMutation({
     mutationFn: (t: string) => api.addTodo(t, undefined, undefined, undefined, stage.id),
     onSuccess: () => {
       setNewTitle("");
+      setAdding(false);
       return queryClient.invalidateQueries({ queryKey: ["todos"] });
     },
     onError: (err: Error) => {
@@ -123,7 +196,8 @@ function Column({
     <section
       data-testid={`board-column-${stage.id}`}
       aria-label={title}
-      className="min-w-0 space-y-3 rounded-md border border-[var(--color-input)] border-t-4 p-3"
+      id={`board-panel-${stage.id}`}
+      className={`${hiddenOnMobile ? "hidden md:block" : ""} min-w-0 space-y-3 rounded-md border border-[var(--color-input)] border-t-4 p-3`}
       style={{ borderTopColor: stage.color }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -133,33 +207,53 @@ function Column({
         if (id) void onDrop(id, stage.id, null);
       }}
     >
-      <h2 className="font-medium">{title}</h2>
-      <form onSubmit={submit} noValidate className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <Field id={`new-todo-${stage.id}`} label={`New todo title in ${title}`} error={error ?? undefined}>
-            <Input
-              ref={titleRef}
-              placeholder="Title"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-            />
-          </Field>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-medium">
+          {title} <span className="text-sm font-normal text-[var(--color-muted-foreground)]">{cards.length}</span>
+        </h2>
         <Button
-          type="submit"
-          variant="secondary"
+          type="button"
+          size="sm"
+          variant="ghost"
           aria-label={`Add to ${title}`}
-          disabled={add.isPending}
-          className="mt-6"
+          aria-expanded={adding}
+          onClick={() => (adding ? titleRef.current?.focus() : setAdding(true))}
         >
-          Add
+          + Add
         </Button>
-      </form>
+      </div>
+      {adding ? (
+        <form onSubmit={submit} noValidate className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <Field id={`new-todo-${stage.id}`} label={`New todo title in ${title}`} error={error ?? undefined}>
+              <Input
+                ref={titleRef}
+                autoFocus
+                placeholder="Title"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setAdding(false);
+                }}
+              />
+            </Field>
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            aria-label={`Create in ${title}`}
+            disabled={add.isPending}
+            className="mt-6"
+          >
+            Create
+          </Button>
+        </form>
+      ) : null}
       {cards.length === 0 ? (
         <EmptyState
           title="No todos"
           body={`Nothing in ${title} yet.`}
-          action={{ label: "Add a todo", onClick: () => titleRef.current?.focus() }}
+          action={{ label: "Add a todo", onClick: () => setAdding(true) }}
         />
       ) : (
         <ul className="space-y-2">
@@ -168,7 +262,7 @@ function Column({
               key={t.id}
               data-testid="board-card"
               draggable
-              className={`space-y-2 rounded-md border border-[var(--color-input)] p-2 ${dueState(t).kind === "overdue" ? "border-l-[3px] border-l-[var(--color-destructive)]" : ""}`}
+              className={`space-y-1 rounded-md border border-[var(--color-input)] p-2 ${dueState(t).kind === "overdue" ? "border-l-[3px] border-l-[var(--color-destructive)]" : ""}`}
               {...panel.rowProps(t.id)}
               onDragStart={(e) => {
                 markDragged();
@@ -198,18 +292,16 @@ function Column({
                 <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
               </div>
               <DueChip todo={t} />
-              <select
-                aria-label={`Move "${t.title}" to`}
-                className="block h-8 max-w-full rounded-md border pointer-coarse:h-11 border-[var(--color-input)] bg-transparent px-2 text-sm"
-                value={stage.id}
-                onChange={(e) => void onDrop(t.id, e.target.value, null)}
-              >
-                {stages.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <MoveMenu
+                  title={t.title}
+                  current={stage.id}
+                  stages={stages}
+                  onMove={(stageId) => void onDrop(t.id, stageId, null)}
+                />
+                <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
+                <SubtasksToggle todoId={t.id} todoTitle={t.title} />
+              </div>
               <PlanningFields
                 todo={t}
                 onSave={async (patch) => {
@@ -217,8 +309,6 @@ function Column({
                   await queryClient.invalidateQueries({ queryKey: ["todos"] });
                 }}
               />
-              <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
-              <SubtasksToggle todoId={t.id} todoTitle={t.title} />
             </li>
           ))}
         </ul>
@@ -231,6 +321,7 @@ export default function BoardPage() {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [tab, setTab] = useState<string | null>(null);
   const f = useTodoFilters();
   const boardKey = [...BOARD_KEY, f.filters];
   const todos = useQuery({ queryKey: boardKey, queryFn: () => api.listTodos(f.filters) });
@@ -239,6 +330,7 @@ export default function BoardPage() {
   const stagesQuery = useQuery({ queryKey: STAGES_KEY, queryFn: () => api.listStages() });
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const items = todos.data ?? [];
+  const activeTab = stages.some((c) => c.id === tab) ? tab : (stages[0]?.id ?? null);
 
   const toast = useToast();
   const move = useMutation({
@@ -285,6 +377,7 @@ export default function BoardPage() {
           </span>
         </nav>
       </div>
+      <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-2">
       <FilterBar
         tags={allTags}
         selected={f.selectedTags}
@@ -310,6 +403,7 @@ export default function BoardPage() {
         }}
         onApply={f.apply}
       />
+      </div>
       {confirmDialog}
       {error && (
         <p role="alert" className="text-sm text-[var(--color-destructive)]">
@@ -335,10 +429,33 @@ export default function BoardPage() {
           ))}
         </div>
       ) : (
+        <>
+        <div role="tablist" aria-label="Columns" className="flex gap-1 overflow-x-auto md:hidden">
+          {stages.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              id={`board-tab-${c.id}`}
+              aria-selected={c.id === activeTab}
+              aria-controls={`board-panel-${c.id}`}
+              data-testid={`board-tab-${c.id}`}
+              onClick={() => setTab(c.id)}
+              className={`min-h-11 shrink-0 rounded-md border px-3 text-sm ${
+                c.id === activeTab
+                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]"
+                  : "border-[var(--color-input)]"
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
         <div className="grid gap-4 md:grid-cols-3">
           {stages.map((c) => (
             <Column
               key={c.id}
+              hiddenOnMobile={c.id !== activeTab}
               stage={c}
               stages={stages}
               cards={columnCards(items, c.id, f.sortBy !== null)}
@@ -348,6 +465,7 @@ export default function BoardPage() {
             />
           ))}
         </div>
+        </>
       )}
       <TodoPanel />
     </div>

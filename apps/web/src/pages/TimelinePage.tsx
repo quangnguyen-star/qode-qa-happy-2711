@@ -1,7 +1,7 @@
 import { DueChip } from "@/components/DueChip";
 import { FIELD_LABELS, browserTimeZone, formatDate, safeDateFormat } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -168,6 +168,43 @@ function barClass(overdue: boolean, done: boolean): string {
   return "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]";
 }
 
+// Phone layout: the chart is too wide to read, so scheduled todos list by start date instead.
+export function agendaOrder(todos: DueTodo[]): DueTodo[] {
+  return todos
+    .filter((t) => spanOf(t))
+    .sort((a, b) => (spanOf(a) as Span).start - (spanOf(b) as Span).start || a.title.localeCompare(b.title));
+}
+
+function Agenda({ todos }: { todos: DueTodo[] }) {
+  const panel = useTodoPanel();
+  return (
+    <ul data-testid="timeline-agenda" aria-label="Agenda" className="space-y-2 md:hidden">
+      {agendaOrder(todos).map((t) => {
+        const s = spanOf(t) as Span;
+        return (
+          <li
+            key={t.id}
+            data-testid={`timeline-agenda-${t.id}`}
+            className="flex items-center justify-between gap-2 rounded-md border border-[var(--color-input)] p-2 text-sm"
+            {...panel.rowProps(t.id)}
+          >
+            <OpenTodoButton
+              todoId={t.id}
+              title={t.title}
+              className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}
+            />
+            <span className="shrink-0 text-xs text-[var(--color-muted-foreground)]">
+              {s.start === s.end
+                ? formatDate(fromDay(s.start))
+                : `${formatDate(fromDay(s.start))} to ${formatDate(fromDay(s.end))}`}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function TimelinePage() {
   const queryClient = useQueryClient();
   const panel = useTodoPanel();
@@ -222,6 +259,17 @@ export default function TimelinePage() {
     if (el.scrollTo) el.scrollTo({ left, behavior: "smooth" });
     else el.scrollLeft = left;
   }
+
+  const savedScroll = useRef(0);
+  useEffect(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      const el = chartRef.current;
+      if (el) el.scrollLeft = savedScroll.current;
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
 
   useLayoutEffect(() => {
     if (opened.current || !todos.data) return;
@@ -334,7 +382,7 @@ export default function TimelinePage() {
           />
         )}
         <div className="flex flex-col gap-4 md:flex-row">
-          <div className="flex min-w-0 flex-1 rounded-md border border-[var(--color-input)]">
+          <div className="hidden min-w-0 flex-1 rounded-md border border-[var(--color-input)] md:flex">
           <div data-testid="timeline-names" className="w-44 shrink-0 border-r border-[var(--color-input)]">
             <div style={{ height: HEADER_ROW_HEIGHT * 2 }} className="border-b border-[var(--color-input)]" />
             {scheduled.map((t) => (
@@ -348,7 +396,13 @@ export default function TimelinePage() {
               </div>
             ))}
           </div>
-          <div ref={chartRef} data-testid="timeline-chart" className="min-w-0 flex-1 overflow-x-auto">
+          <div
+            ref={chartRef}
+            data-testid="timeline-chart"
+            onScroll={(e) => {
+              savedScroll.current = e.currentTarget.scrollLeft;
+            }}
+            className="min-w-0 flex-1 overflow-x-auto">
             <div className="relative" style={{ width: chartWidth }}>
               <Header range={range} dayWidth={dayWidth} zoom={zoom} />
               <div
@@ -389,7 +443,10 @@ export default function TimelinePage() {
                         width: (span.end - span.start + 1) * dayWidth,
                       }}
                     >
-                      <DueChip todo={t} />
+                      <span data-testid="timeline-bar-label" className="ml-3 mr-3 min-w-0 truncate text-xs font-medium">
+                        {t.title}
+                      </span>
+                                      <DueChip todo={t} />
                       {(["start", "end"] as const).map((handle) => (
                         <button
                           key={handle}
@@ -425,22 +482,6 @@ export default function TimelinePage() {
                       className="absolute top-1 z-10 flex h-7 items-center gap-2"
                       style={{ left: (Math.max(span.end, actualEnd ?? span.end) - range.start + 1) * dayWidth + 4 }}
                     >
-                      <Input
-                        type="date"
-                        className="h-8 w-auto"
-                        data-testid="timeline-start-date"
-                        aria-label={`Start date for "${t.title}"`}
-                        value={t.startDate ?? ""}
-                        onChange={(e) => setDate(t, "startDate", e.target.value)}
-                      />
-                      <Input
-                        type="date"
-                        className="h-8 w-auto"
-                        data-testid="timeline-expected-end"
-                        aria-label={`Expected end for "${t.title}"`}
-                        value={t.dueDate ?? ""}
-                        onChange={(e) => setDate(t, "dueDate", e.target.value)}
-                      />
                       <EffortField
                         todo={t}
                         testId="timeline-effort"
@@ -454,6 +495,8 @@ export default function TimelinePage() {
             </div>
           </div>
           </div>
+
+          <Agenda todos={scheduled} />
 
           <aside
             data-testid="timeline-unscheduled"

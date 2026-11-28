@@ -112,7 +112,8 @@ test("moving a card calls moveBoard, and rolls back with an error on failure", a
   const refusal = 'Moving from "To do" to "Done" is not allowed. Allowed moves from "To do": In progress.';
   mocks.moveBoard.mockRejectedValue(new Error(refusal));
   renderBoard();
-  await userEvent.selectOptions(await screen.findByLabelText('Move "T-a" to'), "s-done");
+  await userEvent.click(await screen.findByRole("button", { name: 'Move "T-a" to' }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Done" }));
   expect((await screen.findByRole("alert")).textContent).toBe(refusal);
   expect(mocks.moveBoard).toHaveBeenCalledWith("s-done", ["a"]);
   await waitFor(() => expect(screen.getByTestId("board-column-s-todo").textContent).toContain("T-a"));
@@ -122,10 +123,12 @@ test("add input requires a title, then creates in that column", async () => {
   mocks.addTodo.mockResolvedValue(todo("d", "s-prog", 1));
   renderBoard();
   await screen.findByTestId("board-column-s-todo");
+  expect(screen.queryByLabelText("New todo title in In progress")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Add to In progress" }));
+  await userEvent.click(screen.getByRole("button", { name: "Create in In progress" }));
   expect(screen.getByText("Title is required")).toBeTruthy();
   await userEvent.type(screen.getByLabelText("New todo title in In progress"), "New");
-  await userEvent.click(screen.getByRole("button", { name: "Add to In progress" }));
+  await userEvent.click(screen.getByRole("button", { name: "Create in In progress" }));
   await waitFor(() =>
     expect(mocks.addTodo).toHaveBeenCalledWith("New", undefined, undefined, undefined, "s-prog"),
   );
@@ -183,4 +186,31 @@ test("saving the current filters posts them under the typed name", async () => {
     ),
   );
   expect((await screen.findByTestId("saved-filter-option-sf1")).textContent).toBe("Mine");
+});
+
+test("the move menu lists every other stage and closes on Escape", async () => {
+  renderBoard();
+  await userEvent.click(await screen.findByRole("button", { name: 'Move "T-a" to' }));
+  const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
+  expect(items).toEqual(["In progress", "Done"]);
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("mobile tabs show one column at a time, one tab per stage", async () => {
+  renderBoard();
+  await screen.findByTestId("board-column-s-todo");
+  expect(screen.getAllByRole("tab")).toHaveLength(3);
+  expect(screen.getByTestId("board-tab-s-todo").getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByTestId("board-column-s-prog").className).toContain("hidden");
+  await userEvent.click(screen.getByTestId("board-tab-s-prog"));
+  expect(screen.getByTestId("board-column-s-prog").className).not.toContain("hidden");
+  expect(screen.getByTestId("board-column-s-todo").className).toContain("hidden");
+});
+
+test("the toolbar sits in one wrapping row", async () => {
+  renderBoard();
+  const bar = await screen.findByTestId("board-toolbar");
+  expect(bar.className).toContain("flex-wrap");
+  expect(bar.contains(screen.getByTestId("sort-key"))).toBe(true);
 });

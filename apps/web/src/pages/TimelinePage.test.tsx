@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo } from "@/lib/api";
-import TimelinePage, { focusDay, fromDay, moveHandle, spanOf, toDay, todayIn, windowOf } from "./TimelinePage";
+import TimelinePage, { agendaOrder, focusDay, fromDay, moveHandle, spanOf, toDay, todayIn, windowOf } from "./TimelinePage";
 
 const todo = (over: Partial<DueTodo>): DueTodo => {
   const category = over.done ? "done" : "not_started";
@@ -195,4 +195,22 @@ test("renders with an invalid navigator.language", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("bars carry their title and the dates are edited in the drawer, not inline", async () => {
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  expect((await screen.findByTestId("timeline-bar-label")).textContent).toBe("Plan");
+  expect(screen.queryByTestId("timeline-start-date")).toBeNull();
+  expect(screen.queryByTestId("timeline-expected-end")).toBeNull();
+});
+
+test("agendaOrder lists scheduled todos by start date and the agenda renders them", async () => {
+  const a = todo({ id: "a", title: "Later", startDate: "2026-12-10", dueDate: "2026-12-12" });
+  const b = todo({ id: "b", title: "Sooner", dueDate: "2026-11-02" });
+  const c = todo({ id: "c", title: "Loose" });
+  expect(agendaOrder([a, b, c]).map((t) => t.id)).toEqual(["b", "a"]);
+  setup([a, b, c]);
+  await screen.findByTestId("timeline-agenda");
+  expect(screen.getByTestId("timeline-agenda-a")).toBeTruthy();
+  expect(screen.queryByTestId("timeline-agenda-c")).toBeNull();
 });
