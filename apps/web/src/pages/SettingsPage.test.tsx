@@ -114,3 +114,17 @@ test("Tools section shows empty and error states", async () => {
   setup();
   await waitFor(() => expect(screen.getByTestId("mcp-tools-error").textContent).toContain("Could not load tools"));
 });
+
+test("shows the Connect Claude guide without a key and copies the exact URL", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([]);
+  setup();
+  const guide = await screen.findByTestId("connect-claude");
+  expect(guide.querySelectorAll("ol > li")).toHaveLength(3);
+  expect(screen.getByTestId("mcp-auth-hint").textContent).toBe("Authorization: Bearer <key>");
+  expect(screen.getByTestId("connect-claude-help").getAttribute("href")).toBe("/help#help-api-keys");
+  await userEvent.click(screen.getByTestId("copy-mcp-url"));
+  expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/mcp`);
+  expect(screen.getByTestId("copy-mcp-url-status").textContent).toBe("Copied");
+});

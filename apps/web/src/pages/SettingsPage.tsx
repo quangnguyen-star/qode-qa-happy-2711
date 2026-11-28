@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
+import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
@@ -86,7 +87,6 @@ export default function SettingsPage() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -146,14 +146,30 @@ export default function SettingsPage() {
           <h2 id="api-keys-heading" className="text-lg font-semibold">
             API keys
           </h2>
-          <div className="space-y-1 text-sm">
+          <section aria-labelledby="connect-claude-heading" data-testid="connect-claude" className="space-y-2 text-sm">
+            <h3 id="connect-claude-heading" className="text-sm font-semibold">
+              Connect Claude
+            </h3>
+            <ol className="list-decimal space-y-3 pl-5">
+              <li>Create a key below. It is shown once, so copy it when it appears.</li>
+              <li className="space-y-1">
+                <p>Add a custom connector (MCP server) in Claude with this URL and header.</p>
+                <p>
+                  MCP URL: <code data-testid="mcp-url">{`${window.location.origin}/mcp`}</code>{" "}
+                  <CopyButton text={`${window.location.origin}/mcp`} label="Copy URL" testId="copy-mcp-url" />
+                </p>
+                <p data-testid="mcp-auth-hint" className="text-[var(--color-muted-foreground)]">
+                  <code>Authorization: Bearer &lt;key&gt;</code>
+                </p>
+              </li>
+              <li>The tools Claude can use are listed below.</li>
+            </ol>
             <p>
-              MCP URL: <code data-testid="mcp-url">{`${window.location.origin}/mcp`}</code>
+              <a href="/help#help-api-keys" data-testid="connect-claude-help" className="underline">
+                More about API keys in Help
+              </a>
             </p>
-            <p data-testid="mcp-auth-hint" className="text-[var(--color-muted-foreground)]">
-              <code>Authorization: Bearer &lt;key&gt;</code>
-            </p>
-          </div>
+          </section>
           <div className="space-y-2" data-testid="mcp-tools">
             <h3 className="text-sm font-semibold">Tools</h3>
             {tools.isLoading ? (
@@ -203,7 +219,6 @@ export default function SettingsPage() {
             <div className="min-w-0 flex-1 basis-48">
               <Field id="api-key-name" label="Key name" error={nameError ?? undefined}>
                 <Input
-                  ref={nameInput}
                   data-testid="api-key-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -258,7 +273,7 @@ export default function SettingsPage() {
               <EmptyState
                 title="No API keys yet"
                 body="Create a key to connect an MCP client to your todos."
-                action={{ label: "Create a key", onClick: () => nameInput.current?.focus() }}
+                action={{ label: "Create a key", onClick: () => document.getElementById("api-key-name")?.focus() }}
               />
             </div>
           ) : (
