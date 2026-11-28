@@ -1,3 +1,4 @@
+import { DueChip } from "@/components/DueChip";
 import { FIELD_LABELS, browserTimeZone, formatDate, safeDateFormat } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -365,6 +366,20 @@ export default function TimelinePage() {
                 const late = actualEnd !== null && !!t.dueDate && t.endDate! > t.dueDate;
                 return (
                   <div key={t.id} className="relative" style={{ height: ROW_HEIGHT }}>
+                    {overdue && todayDay > span.end && (
+                      <div
+                        data-testid="timeline-overdue-extension"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1 h-7 rounded-r-md border border-l-0 border-[var(--color-destructive)]"
+                        style={{
+                          left: (span.end + 1 - range.start) * dayWidth,
+                          width: (todayDay - span.end) * dayWidth,
+                          backgroundImage:
+                            "repeating-linear-gradient(45deg, var(--color-destructive) 0 2px, transparent 2px 6px)",
+                          opacity: 0.45,
+                        }}
+                      />
+                    )}
                     <div
                       data-testid="timeline-bar"
                       {...panel.rowProps(t.id)}
@@ -374,7 +389,7 @@ export default function TimelinePage() {
                         width: (span.end - span.start + 1) * dayWidth,
                       }}
                     >
-                      {overdue && <span className="ml-3 shrink-0 text-xs font-semibold">Overdue</span>}
+                      <DueChip todo={t} />
                       {(["start", "end"] as const).map((handle) => (
                         <button
                           key={handle}

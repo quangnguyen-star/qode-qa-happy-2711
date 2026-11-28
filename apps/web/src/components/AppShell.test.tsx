@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
@@ -8,14 +9,17 @@ import { AppShell } from "./AppShell";
 
 const user = { id: "u1", email: "a@example.com", displayName: "Ada" } as ProfileUser;
 
-function renderShell(path: string, onSignOut = vi.fn()) {
+function renderShell(path: string, onSignOut = vi.fn(), todos: unknown[] = []) {
   const { hook } = memoryLocation({ path });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(todos), { status: 200 })));
   render(
-    <Router hook={hook}>
-      <AppShell user={user} onSignOut={onSignOut}>
-        <h1>Content</h1>
-      </AppShell>
-    </Router>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Router hook={hook}>
+        <AppShell user={user} onSignOut={onSignOut}>
+          <h1>Content</h1>
+        </AppShell>
+      </Router>
+    </QueryClientProvider>,
   );
   return onSignOut;
 }
@@ -38,14 +42,8 @@ describe("AppShell", () => {
   });
 
   it("uses one page width on every route", () => {
-    const { container } = render(
-      <Router hook={memoryLocation({ path: "/board" }).hook}>
-        <AppShell user={user} onSignOut={vi.fn()}>
-          <h1>Content</h1>
-        </AppShell>
-      </Router>,
-    );
-    expect(container.firstElementChild).toHaveClass("max-w-5xl");
+    renderShell("/board");
+    expect(screen.getByRole("main").parentElement).toHaveClass("max-w-5xl");
   });
 
   it("offers a skip link to the main landmark", () => {
@@ -77,5 +75,13 @@ describe("AppShell", () => {
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(document.title).toBe("Profile - qa-happy-2711");
+  });
+
+  it("badges List with the overdue count and names it for screen readers", async () => {
+    renderShell("/", vi.fn(), [
+      { id: "a", title: "A", done: false, dueDate: "2000-01-01", position: 1 },
+      { id: "b", title: "B", done: false, dueDate: "2999-01-01", position: 2 },
+    ]);
+    expect(await screen.findByRole("link", { name: "List, 1 overdue" })).toBeInTheDocument();
   });
 });

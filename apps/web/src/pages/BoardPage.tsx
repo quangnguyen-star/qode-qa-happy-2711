@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
+import { DueChip } from "@/components/DueChip";
+import { dueState } from "@/lib/due";
 import { FilterBar } from "@/components/FilterBar";
 import { SortMenu } from "@/components/SortMenu";
 import { SavedFilters } from "@/components/SavedFilters";
@@ -159,7 +161,7 @@ function Column({
               key={t.id}
               data-testid="board-card"
               draggable
-              className="space-y-2 rounded-md border border-[var(--color-input)] p-2"
+              className={`space-y-2 rounded-md border border-[var(--color-input)] p-2 ${dueState(t).kind === "overdue" ? "border-l-[3px] border-l-[var(--color-destructive)]" : ""}`}
               {...panel.rowProps(t.id)}
               onDragStart={(e) => {
                 markDragged();
@@ -188,6 +190,7 @@ function Column({
                 />
                 <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
               </div>
+              <DueChip todo={t} />
               <select
                 aria-label={`Move "${t.title}" to`}
                 className="block h-8 max-w-full rounded-md border pointer-coarse:h-11 border-[var(--color-input)] bg-transparent px-2 text-sm"

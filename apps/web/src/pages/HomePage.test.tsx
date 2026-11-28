@@ -68,7 +68,7 @@ test("choosing a priority from the menu sends a PATCH with priority", async () =
 
 test("an undone todo with a past date is marked overdue", async () => {
   setup([todo({ dueDate: "2000-01-01" })]);
-  expect(await screen.findByTestId("todo-overdue")).toBeTruthy();
+  expect(await screen.findByTestId("due-chip")).toBeTruthy();
   expect(screen.getByTestId("todo-row-end-chip").textContent).toContain("Expected end");
 });
 
@@ -79,7 +79,11 @@ test("future, undated and done todos are not overdue", async () => {
     todo({ id: "c", dueDate: "2000-01-01", done: true }),
   ]);
   expect(await screen.findAllByTestId("todo-item")).toHaveLength(3);
-  expect(screen.queryByTestId("todo-overdue")).toBeNull();
+  const chips = screen.getAllByTestId("due-chip");
+  expect(chips).toHaveLength(1);
+  expect(chips[0].getAttribute("data-due-kind")).toBe("upcoming");
+  expect(screen.queryByText(/^Overdue ·/)).toBeNull();
+  expect(screen.getByTestId("quick-overdue").textContent).toBe("Overdue (0)");
 });
 
 test("the add form sends the date, and works without one", async () => {

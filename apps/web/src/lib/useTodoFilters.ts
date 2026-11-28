@@ -18,7 +18,9 @@ export function useTodoFilters() {
   const [priority, setPriority] = useState<Priority[]>([]);
   const [stageCategory, setStageCategory] = useState<StageCategory[]>([]);
   const [stageIds, setStageIds] = useState<string[]>([]);
-  const [due, setDue] = useState<DueFilter | null>(null);
+  const [due, setDue] = useState<DueFilter | null>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("due") === "overdue" ? "overdue" : null,
+  );
   const [sortBy, setSortBy] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 

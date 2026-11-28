@@ -26,6 +26,8 @@ import { useConfirmDone } from "@/lib/confirm-done";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
+import { dueState } from "@/lib/due";
+import { DueChip } from "@/components/DueChip";
 import { Tour } from "@/components/Tour";
 
 const TODOS_KEY = ["todos"] as const;
@@ -309,6 +311,7 @@ export default function HomePage() {
           stageIds={f.stageIds}
           onStageId={f.toggleStageId}
           due={f.due}
+          overdueCount={items.filter((t) => dueState(t).kind === "overdue").length}
           onDue={f.toggleDue}
         >
           <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
@@ -395,11 +398,7 @@ export default function HomePage() {
                         {FIELD_LABELS.dueDate}: {formatDate(t.dueDate)}
                       </span>
                     )}
-                    {overdue && (
-                      <span data-testid="todo-overdue" className="text-xs font-medium text-[var(--color-destructive)]">
-                        Overdue
-                      </span>
-                    )}
+                    <DueChip todo={t} />
                     {(t.tags ?? []).map((tag) => (
                       <span
                         key={tag}

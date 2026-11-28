@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Attachments } from "@/components/Attachments";
+import { DueChip } from "@/components/DueChip";
 import { NoteEditor } from "@/components/NoteEditor";
 import { PlanningFields } from "@/components/PlanningFields";
 import { PriorityIcon } from "@/components/PriorityIcon";
@@ -261,6 +262,7 @@ function PanelBody({
         </Section>
       </fieldset>
       <Section label="Progress">
+        <DueChip todo={todo} />
         <p data-testid={`todo-panel-actual-end-${todo.id}`} className="text-sm">
           Actual end: {formatDate(todo.endDate) || "Not finished"}
         </p>

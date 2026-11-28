@@ -67,6 +67,7 @@ export function FilterBar({
   onStageId,
   due = null,
   onDue,
+  overdueCount,
   children,
 }: {
   tags: string[];
@@ -84,6 +85,7 @@ export function FilterBar({
   onStageId?: (id: string) => void;
   due?: DueFilter | null;
   onDue?: (due: DueFilter) => void;
+  overdueCount?: number;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -113,6 +115,17 @@ export function FilterBar({
   return (
     <div className="space-y-2" data-tour="filters">
       <div className="flex flex-wrap items-center gap-2">
+        {onDue && (
+          <button
+            type="button"
+            data-testid="quick-overdue"
+            aria-pressed={due === "overdue"}
+            className={chipClass(due === "overdue")}
+            onClick={() => onDue("overdue")}
+          >
+            Overdue{overdueCount === undefined ? "" : ` (${overdueCount})`}
+          </button>
+        )}
         <label htmlFor="todo-search" className="sr-only">
           Search todos
         </label>

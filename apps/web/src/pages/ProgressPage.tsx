@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Link } from "wouter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
@@ -93,7 +94,15 @@ export default function ProgressPage() {
             {TILES.map((tile, i) => (
               <div key={tile.testId} data-testid={tile.testId} className="min-w-0 rounded-md border border-[var(--color-input)] p-3">
                 <div className="text-xs text-[var(--color-muted-foreground)]">{tile.label}</div>
-                <div className="text-2xl font-semibold">{values[i]}</div>
+                <div className="text-2xl font-semibold">
+                  {tile.testId === "progress-tile-overdue" ? (
+                    <Link href="/?due=overdue" className="underline-offset-4 hover:underline">
+                      {values[i]}
+                    </Link>
+                  ) : (
+                    values[i]
+                  )}
+                </div>
               </div>
             ))}
           </div>

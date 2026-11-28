@@ -95,7 +95,7 @@ test("overdue label shows for open todos only", async () => {
     todo({ id: "b", title: "Done one", dueDate: "2000-01-01", done: true }),
   ]);
   await screen.findAllByTestId("timeline-bar");
-  expect(screen.getAllByText("Overdue")).toHaveLength(1);
+  expect(screen.getAllByText(/^Overdue · /)).toHaveLength(1);
 });
 
 test("keyboard on the end handle patches dueDate; failure shows an alert", async () => {

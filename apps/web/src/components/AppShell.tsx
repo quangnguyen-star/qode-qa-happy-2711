@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import type { ProfileUser } from "@/lib/api";
+import { useOverdueCount } from "@/lib/due";
 
 export interface AppShellProps {
   user: ProfileUser | null;
@@ -44,6 +45,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const title = pageTitle(location);
+  const overdueCount = useOverdueCount();
 
   useEffect(() => {
     setMenuOpen(false);
@@ -119,9 +121,11 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
+                  aria-label={item.href === "/" && overdueCount > 0 ? `List, ${overdueCount} overdue` : undefined}
                   className={`inline-flex min-h-11 items-center underline-offset-4 md:min-h-0 ${active ? "font-semibold underline" : "hover:underline"}`}
                 >
                   {item.label}
+                  {item.href === "/" && overdueCount > 0 && <span aria-hidden="true">&nbsp;&bull; {overdueCount}</span>}
                 </Link>
               );
             })}
