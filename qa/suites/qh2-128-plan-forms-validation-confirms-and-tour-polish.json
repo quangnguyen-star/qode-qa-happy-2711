@@ -1,0 +1,594 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-128-forms-validation-confirms-tour",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-128-forms-validation-confirms-tour",
+    "email": "qa+qh2-128-forms-validation-confirms-tour@gomu.ai",
+    "tag": "QA RUN qh2-128-forms-validation-confirms-tour"
+  },
+  "scenarios": [
+    {
+      "name": "Login: empty submit shows field errors, typing clears one, switching to Sign up clears them and shows the hint",
+      "tags": [
+        "happy-path",
+        "validation"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Login",
+          "url": "/login"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Login shows a visible Email label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Email",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit with empty fields",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Email error is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Email is required",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Password error is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Password is required",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type an email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-a@gomu.ai"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the email error goes away as soon as it is valid",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "text",
+              "name": "Email is required",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch to Sign up",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Sign up",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "switching clears the password error",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "text",
+              "name": "Password is required",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Sign up shows the password hint before submit",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "At least 8 characters",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Todo: done asks once about open subtasks, ticking all does not finish it, delete shows only Undo and Undo restores",
+      "tags": [
+        "happy-path",
+        "confirms"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-b@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pwb"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} form todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} form todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open its subtasks",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Show subtasks of \"QA RUN {{run_id}} form todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a subtask",
+          "target": {
+            "by": "label",
+            "name": "New subtask for \"QA RUN {{run_id}} form todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} step 1"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the subtask",
+          "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name a subtask",
+          "target": {
+            "by": "label",
+            "name": "New subtask for \"QA RUN {{run_id}} form todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} step 2"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the subtask",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "second subtask listed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} step 2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "mark the todo done with open subtasks",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} form todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "asked once with the open count",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "2 subtasks are still open. Mark done anyway?",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "cancel",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Cancel",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} form todo"
+          ],
+          "capture": {
+            "done": "$.done",
+            "subtasks": "$.subtasks"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "cancelling left it not done",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick subtask one",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark subtask \"QA RUN {{run_id}} step 1\" of \"QA RUN {{run_id}} form todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick subtask two",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark subtask \"QA RUN {{run_id}} step 2\" of \"QA RUN {{run_id}} form todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo again",
+          "script": "plan_probe.sh",
+          "args": [
+            "qa+{{run_id}}-b@gomu.ai",
+            "Qa-{{run_id}}-pwb",
+            "QA RUN {{run_id}} form todo"
+          ],
+          "capture": {
+            "done": "$.done",
+            "subtasks": "$.subtasks"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "all subtasks are ticked",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "subtasks",
+            "value": "2/2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "ticking every subtask did not finish the todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "delete the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete \"QA RUN {{run_id}} form todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an Undo toast is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Undo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no confirmation step was asked",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Cancel",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press Undo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Undo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is back",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} form todo"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tour: closes with Esc and with Skip",
+      "tags": [
+        "happy-path",
+        "tour"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Help",
+          "url": "/help"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "restart the tour",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Take the tour again",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour shows Next",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "step forward",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Next",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tour counter shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "2 of"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close with Esc",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Esc closed the tour",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Help again",
+          "url": "/help"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "restart the tour",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Take the tour again",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour shows Skip",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Skip",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press Skip",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Skip",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Skip closed the tour",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
