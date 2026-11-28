@@ -213,6 +213,7 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const sharesKey = ["list-shares", list.id] as const;
 
   const shares = useQuery({ queryKey: sharesKey, queryFn: () => api.listShares(list.id) });
@@ -224,14 +225,15 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
 
   const add = useMutation({
     mutationFn: (e: string) => api.shareList(list.id, e),
-    onSuccess: () => {
+    onSuccess: (res) => {
       setEmail("");
+      setNotice(res.message);
       return refresh();
     },
     onError: (err: Error) => setError(err.message),
   });
   const unshare = useMutation({
-    mutationFn: (userId: string) => api.unshareList(list.id, userId),
+    mutationFn: (shareId: string) => api.unshareList(list.id, shareId),
     onSuccess: refresh,
     onError: (err: Error) => setError(err.message),
   });
@@ -239,6 +241,7 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     const trimmed = email.trim();
     if (!trimmed) {
       setError("Email is required");
@@ -276,12 +279,17 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
           {error}
         </p>
       )}
+      {notice && (
+        <p role="status" data-testid="share-notice" className="text-sm text-[var(--color-muted-foreground)]">
+          {notice}
+        </p>
+      )}
       {recipients.length === 0 ? (
         <p className="text-sm text-[var(--color-muted-foreground)]">Not shared with anyone</p>
       ) : (
         <ul className="space-y-1">
           {recipients.map((r) => (
-            <li key={r.userId} className="flex items-center gap-2 text-sm">
+            <li key={r.id} className="flex items-center gap-2 text-sm">
               <span className="flex-1">{r.email}</span>
               <Button
                 type="button"
@@ -289,7 +297,7 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
                 size="sm"
                 data-testid="share-remove"
                 aria-label={`Stop sharing with ${r.email}`}
-                onClick={() => unshare.mutate(r.userId)}
+                onClick={() => unshare.mutate(r.id)}
               >
                 Stop sharing
               </Button>

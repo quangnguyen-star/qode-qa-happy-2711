@@ -3,6 +3,7 @@ import { CreateListSchema, ShareListSchema, type User } from "@scaffold/shared";
 import { requireUser } from "./auth";
 import type { Store } from "./store";
 
+const SHARE_MESSAGE = "If this person has an account, they'll see the list";
 const LIST_NOT_FOUND = { error: "List not found" };
 
 export function listsRouter(store: Store): Router {
@@ -68,20 +69,18 @@ export function listsRouter(store: Store): Router {
       return;
     }
     const recipient = await store.findUserByEmail(parsed.data.email);
-    if (!recipient) {
-      res.status(404).json({ error: "No registered user with that email" });
-      return;
-    }
-    if (recipient.id === owner.id) {
+    if (recipient?.id === owner.id) {
       res.status(400).json({ error: "You cannot share a list with yourself" });
       return;
     }
-    const existed = shares.some((s) => s.userId === recipient.id);
-    if (!existed && !(await store.addShare(owner.id, req.params.id, recipient.id))) {
+    const stored = recipient
+      ? await store.addShare(owner.id, req.params.id, recipient.id)
+      : await store.addInvite(owner.id, req.params.id, parsed.data.email);
+    if (!stored) {
       res.status(404).json(LIST_NOT_FOUND);
       return;
     }
-    res.status(existed ? 200 : 201).json({ userId: recipient.id, email: recipient.email });
+    res.json({ message: SHARE_MESSAGE });
   });
 
   router.delete("/:id/shares/:userId", async (req, res) => {

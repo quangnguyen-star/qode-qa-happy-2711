@@ -25,6 +25,7 @@ function memoryStore() {
   const findAnnotation = (userId: string, todoId: string, view: string) =>
     annotations.findIndex((a) => annotationOwners.get(a.id) === userId && a.todoId === todoId && a.view === view);
   let shares: { listId: string; userId: string }[] = [];
+let invites: { id: string; listId: string; email: string }[] = [];
   const comments: (Comment & { todoId: string; userId: string })[] = [];
   const events: (Activity & { todoId: string })[] = [];
   const logEvents = (todoId: string, source: Activity["source"], drafts: Pick<Activity, "kind" | "data">[]) => {
@@ -573,14 +574,25 @@ function memoryStore() {
       if (i < 0) return false;
       lists.splice(i, 1);
       shares = shares.filter((x) => x.listId !== id);
+      invites = invites.filter((x) => x.listId !== id);
       for (const t of todos) if (t.listId === id) t.listId = null;
       return true;
     },
     async listShares(userId, listId) {
       if (!owns(userId, listId)) return null;
-      return shares
-        .filter((x) => x.listId === listId)
-        .map((x) => ({ userId: x.userId, email: users.find((u) => u.id === x.userId)?.email ?? "" }));
+      return [
+        ...shares
+          .filter((x) => x.listId === listId)
+          .map((x) => ({ id: x.userId, email: users.find((u) => u.id === x.userId)?.email ?? "" })),
+        ...invites.filter((x) => x.listId === listId).map((x) => ({ id: x.id, email: x.email })),
+      ];
+    },
+    async addInvite(userId, listId, email) {
+      if (!owns(userId, listId)) return false;
+      if (!invites.some((x) => x.listId === listId && x.email === email)) {
+        invites.push({ id: `inv-${invites.length + 1}`, listId, email });
+      }
+      return true;
     },
     async addShare(userId, listId, recipientId) {
       if (!owns(userId, listId)) return false;
@@ -591,9 +603,10 @@ function memoryStore() {
     },
     async removeShare(userId, listId, recipientId) {
       if (!owns(userId, listId)) return false;
-      const before = shares.length;
+      const before = shares.length + invites.length;
       shares = shares.filter((x) => !(x.listId === listId && x.userId === recipientId));
-      return shares.length < before;
+      invites = invites.filter((x) => !(x.listId === listId && x.id === recipientId));
+      return shares.length + invites.length < before;
     },
     async listSharedLists(userId) {
       return shares
@@ -902,7 +915,7 @@ describe("lists and sharing", () => {
     const todo = (
       await request(app).post("/api/todos").set("Cookie", owner.cookie).send({ title: "milk", listId: list.id })
     ).body;
-    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(201);
+    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(200);
 
     const shared = await request(app).get("/api/shared-lists").set("Cookie", rec.cookie);
     expect(shared.body).toEqual([{ id: list.id, name: "Groceries", ownerEmail: "owner@example.com" }]);
@@ -926,7 +939,7 @@ describe("lists and sharing", () => {
     const { app, owner, rec, list } = await setup();
     await share(app, owner.cookie, list.id, "rec@example.com");
     const shares = await request(app).get(`/api/lists/${list.id}/shares`).set("Cookie", owner.cookie);
-    expect(shares.body).toEqual([{ userId: rec.res.body.id, email: "rec@example.com" }]);
+    expect(shares.body).toEqual([{ id: rec.res.body.id, email: "rec@example.com" }]);
     const del = await request(app).delete(`/api/lists/${list.id}/shares/${rec.res.body.id}`).set("Cookie", owner.cookie);
     expect(del.status).toBe(204);
     expect((await request(app).get(`/api/shared-lists/${list.id}/todos`).set("Cookie", rec.cookie)).status).toBe(404);
@@ -945,16 +958,41 @@ describe("lists and sharing", () => {
     expect((await request(app).get("/api/lists").set(c)).body).toEqual([]);
   });
 
-  it("handles unknown email, self and duplicate shares", async () => {
+  it("answers identically for registered and unregistered emails", async () => {
     const { app, owner, list } = await setup();
+    const known = await share(app, owner.cookie, list.id, "rec@example.com");
     const unknown = await share(app, owner.cookie, list.id, "nobody@example.com");
-    expect(unknown.status).toBe(404);
-    expect(unknown.body).toEqual({ error: "No registered user with that email" });
+    expect(known.status).toBe(200);
+    expect(unknown.status).toBe(known.status);
+    expect(unknown.body).toEqual({ message: "If this person has an account, they'll see the list" });
+    expect(known.body).toEqual(unknown.body);
+    expect((await share(app, owner.cookie, list.id, "rec@example.com")).body).toEqual(known.body);
+  });
+
+  it("stores unknown emails as inert invites: listed, removable, no access, no auto-grant", async () => {
+    const { app, owner, list } = await setup();
+    await share(app, owner.cookie, list.id, "later@example.com");
+    const listed = (await request(app).get(`/api/lists/${list.id}/shares`).set("Cookie", owner.cookie)).body;
+    expect(listed).toEqual([{ id: expect.any(String), email: "later@example.com" }]);
+    expect((await request(app).get("/api/lists").set("Cookie", owner.cookie)).body[0].shareCount).toBe(0);
+
+    const later = await signup(app, "later@example.com");
+    expect((await request(app).get("/api/shared-lists").set("Cookie", later.cookie)).body).toEqual([]);
+    expect((await request(app).get(`/api/shared-lists/${list.id}/todos`).set("Cookie", later.cookie)).status).toBe(404);
+
+    const del = await request(app).delete(`/api/lists/${list.id}/shares/${listed[0].id}`).set("Cookie", owner.cookie);
+    expect(del.status).toBe(204);
+    expect((await request(app).get(`/api/lists/${list.id}/shares`).set("Cookie", owner.cookie)).body).toEqual([]);
+  });
+
+  it("keeps malformed, self and unknown-list errors independent of accounts", async () => {
+    const { app, owner, list } = await setup();
+    expect((await share(app, owner.cookie, list.id, "not-an-email")).status).toBe(400);
     expect((await share(app, owner.cookie, list.id, "owner@example.com")).status).toBe(400);
-    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(201);
-    expect((await share(app, owner.cookie, list.id, "rec@example.com")).status).toBe(200);
+    expect((await share(app, owner.cookie, "missing", "nobody@example.com")).status).toBe(404);
+    expect((await share(app, owner.cookie, "missing", "rec@example.com")).status).toBe(404);
     const lists = await request(app).get("/api/lists").set("Cookie", owner.cookie);
-    expect(lists.body[0].shareCount).toBe(1);
+    expect(lists.body[0].shareCount).toBe(0);
   });
 
   it("deleting a list keeps its todos with listId null and drops its shares", async () => {

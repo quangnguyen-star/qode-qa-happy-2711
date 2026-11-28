@@ -194,7 +194,7 @@ export type Attachment = {
 // Local copies of the frozen lists contract until the shared types land on main.
 export type List = { id: string; name: string; createdAt: string; shareCount: number };
 export type SharedList = { id: string; name: string; ownerEmail: string };
-export type ListShare = { userId: string; email: string };
+export type ListShare = { id: string; email: string };
 
 // Local copy of the frozen annotations contract until the shared type lands on main.
 export type AnnotationView = "list" | "board" | "timeline" | "progress";
@@ -257,9 +257,9 @@ export const api = {
   deleteList: (id: string) => request<void>(`/api/lists/${id}`, json("DELETE")),
   listShares: (id: string) => request<ListShare[]>(`/api/lists/${id}/shares`),
   shareList: (id: string, email: string) =>
-    request<ListShare>(`/api/lists/${id}/shares`, json("POST", { email })),
-  unshareList: (id: string, userId: string) =>
-    request<void>(`/api/lists/${id}/shares/${userId}`, json("DELETE")),
+    request<{ message: string }>(`/api/lists/${id}/shares`, json("POST", { email })),
+  unshareList: (id: string, shareId: string) =>
+    request<void>(`/api/lists/${id}/shares/${shareId}`, json("DELETE")),
   sharedLists: () => request<SharedList[]>("/api/shared-lists"),
   sharedListTodos: (id: string) => request<DueTodo[]>(`/api/shared-lists/${id}/todos`),
   addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], stageId?: string,

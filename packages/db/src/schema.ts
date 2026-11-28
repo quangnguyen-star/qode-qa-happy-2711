@@ -52,6 +52,20 @@ export const listShares = pgTable(
   (t) => [primaryKey({ columns: [t.listId, t.userId] }), index("list_shares_user_id_idx").on(t.userId)],
 );
 
+/** An inert invite for an email with no account at share time: no access, never converted on sign-up. */
+export const listInvites = pgTable(
+  "list_invites",
+  {
+    id: text("id").primaryKey(),
+    listId: text("list_id")
+      .notNull()
+      .references(() => lists.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  },
+  (t) => [unique("list_invites_list_email_unq").on(t.listId, t.email)],
+);
+
 /** A column of a user's own workflow; `category` is fixed at creation and drives done/completed_at. */
 export const stages = pgTable(
   "stages",

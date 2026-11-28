@@ -38,22 +38,22 @@ test("each list is shown as a list-item", async () => {
   expect(await screen.findAllByTestId("list-item")).toHaveLength(1);
 });
 
-test("sharing with an unknown email shows the server error", async () => {
+test("a successful share shows the single generic message", async () => {
   setup((p, i) => {
     if (p === "/api/lists/l1/shares" && i?.method === "POST") {
-      return new Response(JSON.stringify({ error: "No registered user with that email" }), { status: 404 });
+      return ok({ message: "If this person has an account, they'll see the list" });
     }
     return ok(p === "/api/lists" ? [list] : []);
   });
   await userEvent.click(await screen.findByRole("button", { name: 'Share list "Work"' }));
   await userEvent.type(screen.getByTestId("share-email"), "nobody@test.dev");
   await userEvent.click(screen.getByTestId("share-submit"));
-  expect((await screen.findByRole("alert")).textContent).toBe("No registered user with that email");
+  expect((await screen.findByTestId("share-notice")).textContent).toBe("If this person has an account, they'll see the list");
 });
 
 test("Stop sharing sends DELETE for the recipient", async () => {
   const fetchMock = setup((p) =>
-    ok(p === "/api/lists" ? [list] : p === "/api/lists/l1/shares" ? [{ userId: "u2", email: "b@test.dev" }] : null),
+    ok(p === "/api/lists" ? [list] : p === "/api/lists/l1/shares" ? [{ id: "u2", email: "b@test.dev" }] : null),
   );
   await userEvent.click(await screen.findByRole("button", { name: 'Share list "Work"' }));
   await userEvent.click(await screen.findByTestId("share-remove"));

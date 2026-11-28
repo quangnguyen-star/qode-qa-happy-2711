@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pino from "pino";
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, attachmentLinks, db, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
+import { apiKeys, attachmentLinks, db, listInvites, listShares, lists, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type ActivityKind, type Annotation, type AnnotationView, type Comment, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type ThreadItem, type TodoDetail, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
@@ -182,6 +182,9 @@ export interface Store {
   listShares(userId: string, listId: string): Promise<ListShare[] | null>;
   /** False unless `userId` owns the list. Re-adding an existing recipient succeeds. */
   addShare(userId: string, listId: string, recipientId: string): Promise<boolean>;
+  /** Stores an inert invite (email only, no access) for an email without an account. */
+  addInvite(userId: string, listId: string, email: string): Promise<boolean>;
+  /** `recipientId` is a share's user id or an invite's id. */
   removeShare(userId: string, listId: string, recipientId: string): Promise<boolean>;
   listSharedLists(userId: string): Promise<SharedList[]>;
   /** Null unless `userId` is a recipient of the list. */
@@ -1059,11 +1062,18 @@ export function createDbStore(): Store {
     },
     async listShares(userId, listId) {
       if (!(await ownsList(userId, listId))) return null;
-      return db
-        .select({ userId: users.id, email: users.email })
+      const real = await db
+        .select({ id: users.id, email: users.email })
         .from(listShares)
         .innerJoin(users, eq(users.id, listShares.userId))
         .where(eq(listShares.listId, listId));
+      const invites = await db.select({ id: listInvites.id, email: listInvites.email }).from(listInvites).where(eq(listInvites.listId, listId));
+      return [...real, ...invites];
+    },
+    async addInvite(userId, listId, email) {
+      if (!(await ownsList(userId, listId))) return false;
+      await db.insert(listInvites).values({ id: randomUUID(), listId, email }).onConflictDoNothing();
+      return true;
     },
     async addShare(userId, listId, recipientId) {
       if (!(await ownsList(userId, listId))) return false;
@@ -1076,7 +1086,12 @@ export function createDbStore(): Store {
         .delete(listShares)
         .where(and(eq(listShares.listId, listId), eq(listShares.userId, recipientId)))
         .returning({ id: listShares.listId });
-      return rows.length > 0;
+      if (rows.length > 0) return true;
+      const invites = await db
+        .delete(listInvites)
+        .where(and(eq(listInvites.listId, listId), eq(listInvites.id, recipientId)))
+        .returning({ id: listInvites.id });
+      return invites.length > 0;
     },
     async listSharedLists(userId) {
       return db

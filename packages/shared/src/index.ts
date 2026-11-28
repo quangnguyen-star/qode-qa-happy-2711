@@ -322,7 +322,7 @@ export type CreateList = z.infer<typeof CreateListSchema>;
 export const ShareListSchema = z.object({ email: z.string().trim().toLowerCase().email() });
 export type ShareList = z.infer<typeof ShareListSchema>;
 
-export const ListShareSchema = z.object({ userId: z.string(), email: z.string() });
+export const ListShareSchema = z.object({ id: z.string(), email: z.string() });
 export type ListShare = z.infer<typeof ListShareSchema>;
 
 export const AnnotationViewSchema = z.enum(["list", "board", "timeline", "progress"]);
