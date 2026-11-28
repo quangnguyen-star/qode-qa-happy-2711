@@ -23,9 +23,6 @@ export function recentlyCompleted(todos: DueTodo[]): DueTodo[] {
 const formatHours = (h: number) => String(Math.round(h * 10) / 10);
 
 const TILES = [
-  { testId: "progress-tile-todo", label: "To do" },
-  { testId: "progress-tile-in-progress", label: "In progress" },
-  { testId: "progress-tile-done", label: "Done" },
   { testId: "progress-tile-overdue", label: "Overdue" },
   { testId: "progress-tile-effort-planned", label: "Planned Effort (hours)" },
   { testId: "progress-tile-effort-done", label: "Effort (hours) done" },
@@ -49,7 +46,7 @@ export default function ProgressPage() {
     return (
       <section className="space-y-6">
         <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
           {TILES.map((tile) => (
             <Skeleton key={tile.testId} className="h-16 w-full" />
           ))}
@@ -72,9 +69,6 @@ export default function ProgressPage() {
 
   const { counts, completionPercent, overdue, completedPerDay, effort, lateCount, byStage } = stats.data;
   const values = [
-    counts.byCategory.backlog + counts.byCategory.notStarted,
-    counts.byCategory.inProgress,
-    counts.byCategory.done,
     overdue,
     formatHours(effort?.planned ?? 0),
     formatHours(effort?.done ?? 0),
@@ -95,7 +89,7 @@ export default function ProgressPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
             {TILES.map((tile, i) => (
               <div key={tile.testId} data-testid={tile.testId} className="min-w-0 rounded-md border border-[var(--color-input)] p-3">
                 <div className="text-xs text-[var(--color-muted-foreground)]">{tile.label}</div>
@@ -148,7 +142,7 @@ export default function ProgressPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={completedPerDay}>
                   <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(5)} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
-                  <YAxis allowDecimals={false} width={28} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
+                  <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(1, max)]} width={28} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
                   <Tooltip
                     contentStyle={{
                       background: "var(--color-card)",

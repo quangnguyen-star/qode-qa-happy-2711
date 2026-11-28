@@ -21,6 +21,11 @@ function lastUsed(value: string | null): string {
   return value ? formatDateTime(value) || value : "Never";
 }
 
+function firstSentence(text: string): string {
+  const match = text.trim().match(/^.*?[.!?](?=\s|$)/s);
+  return match ? match[0] : text.trim();
+}
+
 function toolParams(tool: McpTool): { name: string; type: string; required: boolean }[] {
   const props = tool.parameters?.properties ?? {};
   const required = tool.parameters?.required ?? [];
@@ -172,51 +177,6 @@ export default function SettingsPage() {
               </a>
             </p>
           </section>
-          <div className="space-y-2" data-testid="mcp-tools">
-            <h3 className="text-sm font-semibold">Tools</h3>
-            {tools.isLoading ? (
-              <div data-testid="mcp-tools-loading">
-                <ListSkeleton rows={3} label="Loading tools" />
-              </div>
-            ) : tools.isError ? (
-              <div data-testid="mcp-tools-error">
-                <ErrorNotice
-                  title="Could not load tools"
-                  message="The tool list did not load. Check your connection and try again."
-                  retry={() => void tools.refetch()}
-                />
-              </div>
-            ) : tools.data && tools.data.length > 0 ? (
-              <ul className="space-y-2">
-                {tools.data.map((t) => {
-                  const params = toolParams(t);
-                  return (
-                    <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded-md border border-[var(--color-border)] p-2 text-sm">
-                      <code data-testid={`mcp-tool-name-${t.name}`} className="break-all font-medium">{t.name}</code>
-                      <p data-testid={`mcp-tool-description-${t.name}`} className="text-[var(--color-muted-foreground)]">
-                        {t.description}
-                      </p>
-                      <ul data-testid={`mcp-tool-params-${t.name}`} className="text-xs">
-                        {params.length === 0 ? (
-                          <li>No parameters</li>
-                        ) : (
-                          params.map((p) => (
-                            <li key={p.name} data-testid={`mcp-tool-param-${t.name}-${p.name}`}>
-                              <code>{p.name}</code>: {p.type} ({p.required ? "required" : "optional"})
-                            </li>
-                          ))
-                        )}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p data-testid="mcp-tools-empty" className="text-sm text-[var(--color-muted-foreground)]">
-                No tools available.
-              </p>
-            )}
-          </div>
           <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-2">
             <div className="min-w-0 flex-1 basis-48">
               <Field id="api-key-name" label="Key name" error={nameError ?? undefined}>
@@ -289,6 +249,54 @@ export default function SettingsPage() {
               ))}
             </ul>
           )}
+          <details className="space-y-2" data-testid="mcp-tools">
+            <summary className="cursor-pointer text-sm font-semibold">Tools Claude can use</summary>
+            {tools.isLoading ? (
+              <div data-testid="mcp-tools-loading">
+                <ListSkeleton rows={3} label="Loading tools" />
+              </div>
+            ) : tools.isError ? (
+              <div data-testid="mcp-tools-error">
+                <ErrorNotice
+                  title="Could not load tools"
+                  message="The tool list did not load. Check your connection and try again."
+                  retry={() => void tools.refetch()}
+                />
+              </div>
+            ) : tools.data && tools.data.length > 0 ? (
+              <ul className="space-y-2">
+                {tools.data.map((t) => {
+                  const params = toolParams(t);
+                  return (
+                    <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded-md border border-[var(--color-border)] p-2 text-sm">
+                      <code data-testid={`mcp-tool-name-${t.name}`} className="break-all font-medium">{t.name}</code>
+                      <p data-testid={`mcp-tool-description-${t.name}`} className="text-[var(--color-muted-foreground)]">
+                        {firstSentence(t.description)}
+                      </p>
+                      <details>
+                        <summary className="cursor-pointer text-xs">Parameters</summary>
+                      <ul data-testid={`mcp-tool-params-${t.name}`} className="text-xs">
+                        {params.length === 0 ? (
+                          <li>No parameters</li>
+                        ) : (
+                          params.map((p) => (
+                            <li key={p.name} data-testid={`mcp-tool-param-${t.name}-${p.name}`}>
+                              <code>{p.name}</code>: {p.type} ({p.required ? "required" : "optional"})
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p data-testid="mcp-tools-empty" className="text-sm text-[var(--color-muted-foreground)]">
+                No tools available.
+              </p>
+            )}
+          </details>
         </section>
         <section aria-labelledby="workflow-heading" className="space-y-2">
           <h2 id="workflow-heading" className="text-lg font-semibold">

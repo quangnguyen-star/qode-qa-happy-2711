@@ -87,10 +87,10 @@ test("lists the 5 newest completed todos with an Annotate control each", async (
 test("renders tiles, percent and a readable per-day list", async () => {
   mocks.getTodoStats.mockResolvedValue(stats());
   setup();
-  expect((await screen.findByTestId("progress-tile-todo")).textContent).toContain("3");
-  expect(screen.getByTestId("progress-tile-in-progress").textContent).toContain("2");
-  expect(screen.getByTestId("progress-tile-done").textContent).toContain("5");
-  expect(screen.getByTestId("progress-tile-overdue").textContent).toContain("1");
+  expect((await screen.findByTestId("progress-tile-overdue")).textContent).toContain("1");
+  expect(screen.queryByTestId("progress-tile-todo")).toBeNull();
+  expect(screen.queryByTestId("progress-tile-in-progress")).toBeNull();
+  expect(screen.queryByTestId("progress-tile-done")).toBeNull();
   expect(screen.getByTestId("progress-tile-effort-planned").textContent).toContain("12.3");
   expect(screen.getByTestId("progress-tile-effort-done").textContent).toContain("4");
   expect(screen.getByTestId("progress-tile-late").textContent).toContain("2");
@@ -134,7 +134,6 @@ test("shows per-stage counts keyed to stage ids, and cancelled todos stay out of
   setup();
   expect((await screen.findByTestId("progress-stage-s1")).textContent).toContain("1");
   expect(screen.getByTestId("progress-stage-s2").textContent).toContain("4");
-  expect(screen.getByTestId("progress-tile-todo").textContent).toContain("3");
   const list = await screen.findByTestId("progress-recent");
   expect(within(list).getAllByRole("listitem")).toHaveLength(1);
   expect(within(list).getByText("Done keep")).toBeTruthy();
