@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { deleted, deleteFailed, TOAST_UNDO } from "@/lib/messages";
 import { TOAST_DEFAULT_MS, useToast } from "./toast";
 
 export interface UndoableDeleteOptions {
@@ -38,7 +39,7 @@ export function useUndoableDelete(options: UndoableDeleteOptions): { remove: () 
       toast.dismiss(toastId);
       commit().catch(() => {
         onRestore();
-        toast.show({ message: `Could not delete ${label}. It has been restored - try again.`, tone: "error" });
+        toast.show({ message: deleteFailed(label), tone: "error" });
       });
     };
     const undo = () => {
@@ -47,10 +48,10 @@ export function useUndoableDelete(options: UndoableDeleteOptions): { remove: () 
 
     timer = setTimeout(settle, TOAST_DEFAULT_MS);
     toastId = toast.show({
-      message: `${label} deleted`,
+      message: deleted(label),
       tone: "success",
       durationMs: TOAST_DEFAULT_MS,
-      action: { label: "Undo", onClick: undo },
+      action: { label: TOAST_UNDO, onClick: undo },
     });
     pending.current.add(settle);
   }, [toast]);
