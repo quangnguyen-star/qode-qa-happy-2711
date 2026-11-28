@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
-import { DEFAULT_APPEARANCE, type Appearance } from "@/lib/appearance";
+import { DEFAULT_APPEARANCE, PRESET_SEEDS, type Appearance } from "@/lib/appearance";
 import { AppearancePanel } from "./AppearancePanel";
 
 const controls = {
@@ -61,5 +61,5 @@ test("light/dark toggle shows only in Solid", () => {
 
 test("the seed swatch shows the hex", () => {
   render(<AppearancePanel />);
-  expect(screen.getByTestId("appearance-seed-hex").textContent).toBe("#6f9a5c");
+  expect(screen.getByTestId("appearance-seed-hex").textContent).toBe(PRESET_SEEDS.dusk);
 });

@@ -4,19 +4,35 @@
   --blur: 0px;
   --panel: var(--card);
   --wallpaper: none;
+  --scrim: rgb(6 6 10 / 0.3);
+}
+:root:not(.dark) {
+  --scrim: rgb(255 255 255 / 0.22);
 }
 
-.wp-dusk {
-  --wallpaper: linear-gradient(135deg, #2b1a2e 0%, #7a3b3a 45%, #e0784a 100%);
-}
 .wp-larch {
-  --wallpaper: linear-gradient(135deg, #1f1a10 0%, #6b4f1e 50%, #c9933a 100%);
+  --wallpaper: url("/wallpapers/larch.webp"), linear-gradient(135deg, #101010 0%, #654e22 100%);
+}
+.wp-dusk {
+  --wallpaper: url("/wallpapers/dusk.webp"), linear-gradient(135deg, #101010 0%, #c37b53 100%);
+}
+.wp-blush {
+  --wallpaper: url("/wallpapers/blush.webp"), linear-gradient(135deg, #101010 0%, #eeb4a4 100%);
+}
+.wp-mist {
+  --wallpaper: url("/wallpapers/mist.webp"), linear-gradient(135deg, #101010 0%, #92979a 100%);
 }
 .wp-nebula {
-  --wallpaper: linear-gradient(135deg, #0c1230 0%, #2a3f7a 50%, #4f9fc8 100%);
+  --wallpaper: url("/wallpapers/nebula.webp"), linear-gradient(135deg, #101010 0%, #1882b6 100%);
 }
-.wp-forest {
-  --wallpaper: linear-gradient(135deg, #0f1c14 0%, #2f5233 50%, #6f9a5c 100%);
+.wp-dunes {
+  --wallpaper: url("/wallpapers/dunes.webp"), linear-gradient(135deg, #101010 0%, #ae7555 100%);
+}
+.wp-neon {
+  --wallpaper: url("/wallpapers/neon.webp"), linear-gradient(135deg, #101010 0%, #066d7c 100%);
+}
+.wp-alpine {
+  --wallpaper: url("/wallpapers/alpine.webp"), linear-gradient(135deg, #101010 0%, #7a8ea5 100%);
 }
 .wp-custom {
   --wallpaper: var(--wallpaper-url, none);
@@ -52,14 +68,14 @@
   color: var(--primary);
 }
 
-/* Wallpaper and scrim: glass only. Panels carry the backdrop blur; nothing small does. */
-:root[data-style="glass"] body::before {
+/* Wallpaper and scrim behind every style. Panels carry the backdrop blur; nothing small does. */
+:root[data-style] body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)),
+    linear-gradient(var(--scrim), var(--scrim)),
     var(--wallpaper);
   background-size: cover;
   background-position: center;

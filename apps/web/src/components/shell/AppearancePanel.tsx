@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAppearance } from "@/hooks/useAppearance";
 import { ACCEPTED_TYPES, PRESET_SEEDS, PRESETS, resolveSeed, STYLES, type Style } from "@/lib/appearance";
+import { WALLPAPERS } from "@/lib/wallpapers";
 
 const STYLE_LABELS: Record<Style, string> = {
   solid: "Solid",
@@ -11,12 +12,7 @@ const STYLE_LABELS: Record<Style, string> = {
   terminal: "Terminal",
 };
 
-const PRESET_LABELS: Record<(typeof PRESETS)[number], string> = {
-  dusk: "Dusk",
-  larch: "Larch",
-  nebula: "Nebula",
-  forest: "Forest",
-};
+const PRESET_LABELS = Object.fromEntries(WALLPAPERS.map((w) => [w.key, w.label])) as Record<(typeof PRESETS)[number], string>;
 
 export function AppearancePanel() {
   const { appearance, setStyle, setWallpaper, setBlur, upload } = useAppearance();

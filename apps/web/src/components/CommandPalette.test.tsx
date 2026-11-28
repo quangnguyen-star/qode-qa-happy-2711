@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { CommandPalette } from "./CommandPalette";
+import { PRESETS } from "@/lib/appearance";
 import { api } from "@/lib/api";
 import { openCommandPalette, useShortcuts } from "@/lib/useShortcuts";
 
@@ -97,7 +98,7 @@ test("toggle blur and change wallpaper use the appearance hook", async () => {
   expect(setBlur).toHaveBeenCalledWith(true);
   act(() => openCommandPalette());
   await userEvent.type(input(), ">wallpaper{Enter}");
-  expect(setWallpaper).toHaveBeenCalledWith("larch");
+  expect(setWallpaper).toHaveBeenCalledWith(PRESETS[(PRESETS.indexOf(appearance.wallpaper as (typeof PRESETS)[number]) + 1) % PRESETS.length]);
 });
 
 test("searches todos without a prefix", async () => {

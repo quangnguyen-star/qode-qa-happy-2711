@@ -5,27 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (function () {
+        var root = document.documentElement;
         var dark;
         try {
-          var t = localStorage.getItem("theme");
-          if (t === "dark" || t === "light") dark = t === "dark";
-        } catch (e) {}
-        if (dark === undefined) {
-          try {
-            dark = matchMedia("(prefers-color-scheme: dark)").matches;
-          } catch (e) {
-            dark = false;
-          }
+          dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        } catch (e) {
+          dark = false;
         }
-        var root = document.documentElement;
         var c = null;
         try {
-          c = JSON.parse(localStorage.getItem("appearance:v1"));
+          c = JSON.parse(localStorage.getItem("appearance:v2"));
         } catch (e) {}
         var styles = ["solid", "glass", "material", "terminal"];
-        var walls = ["dusk", "larch", "nebula", "forest", "custom"];
+        var walls = ["larch", "dusk", "blush", "mist", "nebula", "dunes", "neon", "alpine", "custom"];
+        if (c && c.wallpaper === "forest") c.wallpaper = "mist";
         if (c && styles.indexOf(c.style) >= 0 && walls.indexOf(c.wallpaper) >= 0) {
-          if (c.style !== "solid") dark = true;
+          if (c.style === "terminal" || c.mode === "dark") dark = true;
+          else if (c.mode === "light") dark = false;
           root.setAttribute("data-style", c.style);
           if (c.blur === false) root.setAttribute("data-noblur", "");
           root.classList.add("wp-" + c.wallpaper);

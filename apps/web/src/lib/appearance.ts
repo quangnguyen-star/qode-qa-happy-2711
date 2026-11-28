@@ -1,6 +1,9 @@
+import { THEMES, WALLPAPERS, type WallpaperKey } from "./wallpapers";
+
 export type Style = "solid" | "glass" | "material" | "terminal";
-export type Wallpaper = "dusk" | "larch" | "nebula" | "forest" | "custom";
+export type Wallpaper = WallpaperKey | "custom";
 export type Mode = "dark" | "light";
+export type ModePref = Mode | "auto";
 export type Vars = Record<string, string>;
 
 export interface Appearance {
@@ -9,6 +12,8 @@ export interface Appearance {
   blur: boolean;
   seed: string | null;
   customVersion: number | null;
+  mode: ModePref;
+  theme: string | null;
 }
 
 export interface AppearanceCache extends Appearance {
@@ -16,32 +21,47 @@ export interface AppearanceCache extends Appearance {
 }
 
 export const STYLES: readonly Style[] = ["solid", "glass", "material", "terminal"];
-export const PRESETS = ["dusk", "larch", "nebula", "forest"] as const;
-export type Preset = (typeof PRESETS)[number];
+export const MODES: readonly ModePref[] = ["dark", "light", "auto"];
+export const PRESETS: readonly WallpaperKey[] = WALLPAPERS.map((w) => w.key);
+export type Preset = WallpaperKey;
 
-export const PRESET_SEEDS: Record<Preset, string> = {
-  dusk: "#e0784a",
-  larch: "#c9933a",
-  nebula: "#4f9fc8",
-  forest: "#6f9a5c",
-};
+export const PRESET_SEEDS = Object.fromEntries(WALLPAPERS.map((w) => [w.key, w.seed])) as Record<Preset, string>;
+
+const FALLBACK_SEED = PRESET_SEEDS.dusk;
 
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "solid",
-  wallpaper: "forest",
+  wallpaper: "dusk",
   blur: true,
-  seed: PRESET_SEEDS.forest,
+  seed: PRESET_SEEDS.dusk,
   customVersion: null,
+  mode: "auto",
+  theme: null,
 };
 
-export const CACHE_KEY = "appearance:v1";
+/** The appearance a named theme stands for, or null for an unknown key. */
+export function themeAppearance(key: string): Appearance | null {
+  const t = THEMES.find((x) => x.key === key);
+  if (!t) return null;
+  return { ...DEFAULT_APPEARANCE, style: t.style, wallpaper: t.wall, seed: PRESET_SEEDS[t.wall], mode: t.mode, theme: t.key };
+}
+
+/** Legacy wallpaper keys from earlier caches and server rows. */
+export function normalizeWallpaper(value: unknown): Wallpaper | null {
+  if (value === "forest") return "mist";
+  if (value === "custom") return "custom";
+  return PRESETS.includes(value as Preset) ? (value as Preset) : null;
+}
+
+export const CACHE_KEY = "appearance:v2";
 export const THEME_STORAGE_KEY = "theme";
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const MAX_LONG_EDGE = 1920;
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** Darkening layer over the wallpaper; contrast is computed against the brightest backdrop it leaves. */
-export const SCRIM = 0.45;
+/** Scrim over the wallpaper: dark mode is rgba(6,6,10,.30), light mode is rgba(255,255,255,.22). */
+export const SCRIM_DARK = 0.3;
+export const SCRIM_LIGHT = 0.22;
 /** Opacity of glass panels over the wallpaper. */
 export const GLASS_ALPHA = 0.78;
 
@@ -123,8 +143,15 @@ export function over(fg: string, alpha: number, bg: string): string {
   return rgbToHex(fr * alpha + br * (1 - alpha), fgc * alpha + bgc * (1 - alpha), fb * alpha + bb * (1 - alpha));
 }
 
-/** The brightest backdrop a wallpaper can leave under glass: a white image under the scrim. */
-export const WORST_BACKDROP = rgbToHex(255 * (1 - SCRIM), 255 * (1 - SCRIM), 255 * (1 - SCRIM));
+/**
+ * The worst backdrop the wallpaper can leave under a panel. Dark mode: a white image under the dark scrim.
+ * Light mode: a black image under the white scrim.
+ */
+export const WORST_BACKDROPS: Record<Mode, string> = {
+  dark: rgbToHex(6 * SCRIM_DARK + 255 * (1 - SCRIM_DARK), 6 * SCRIM_DARK + 255 * (1 - SCRIM_DARK), 10 * SCRIM_DARK + 255 * (1 - SCRIM_DARK)),
+  light: rgbToHex(255 * SCRIM_LIGHT, 255 * SCRIM_LIGHT, 255 * SCRIM_LIGHT),
+};
+export const WORST_BACKDROP = WORST_BACKDROPS.dark;
 
 /** Moves lightness in `dir` until the colour reaches `min` contrast against every backdrop. */
 function ensure(h: number, s: number, l: number, bgs: string[], min: number, dir: 1 | -1): string {
@@ -154,13 +181,24 @@ const DARK_PALETTES: Record<Style, Palette> = {
   material: { frame: 0.11, surface: 0.17, surface2: 0.23, line: 0.3, satK: 0.3, satMax: 0.28 },
   terminal: { frame: 0.05, surface: 0.08, surface2: 0.12, line: 0.22, satK: 0.5, satMax: 0.35 },
 };
-const LIGHT_PALETTE: Palette = { frame: 0.96, surface: 0.995, surface2: 0.93, line: 0.85, satK: 0.3, satMax: 0.28 };
+const LIGHT_PALETTES: Record<Exclude<Style, "terminal">, Palette> = {
+  solid: { frame: 0.96, surface: 0.995, surface2: 0.93, line: 0.85, satK: 0.3, satMax: 0.28 },
+  glass: { frame: 0.97, surface: 0.99, surface2: 0.94, line: 0.8, satK: 0.3, satMax: 0.28 },
+  material: { frame: 0.94, surface: 0.985, surface2: 0.91, line: 0.82, satK: 0.35, satMax: 0.3 },
+};
 
-/** Derives the full token set from one seed colour. Only solid has a light variant; the rest are dark-only. */
+/** Terminal is dark-only: whatever the preference, it resolves to dark. */
+export function effectiveMode(style: Style, mode: ModePref, systemIsDark: boolean = systemDark()): Mode {
+  if (style === "terminal") return "dark";
+  if (mode === "auto") return systemIsDark ? "dark" : "light";
+  return mode;
+}
+
+/** Derives the full token set from one seed colour. Terminal is dark-only; the other styles have light variants. */
 export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
-  const base = hexToHsl(isHex(seed) ? seed : PRESET_SEEDS.forest);
-  const light = style === "solid" && mode === "light";
-  const p = light ? LIGHT_PALETTE : DARK_PALETTES[style];
+  const base = hexToHsl(isHex(seed) ? seed : FALLBACK_SEED);
+  const light = style !== "terminal" && mode === "light";
+  const p = light ? LIGHT_PALETTES[style as Exclude<Style, "terminal">] : DARK_PALETTES[style];
   const sat = Math.min(base.s * p.satK, p.satMax);
   const h = base.h;
 
@@ -169,10 +207,9 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   const surface2 = hslToHex(h, sat, p.surface2);
   const line = hslToHex(h, sat, p.line);
 
+  const worst = WORST_BACKDROPS[light ? "light" : "dark"];
   const backs = [frame, surface, surface2];
-  if (style === "glass") {
-    backs.push(over(surface, GLASS_ALPHA, WORST_BACKDROP), over(surface2, GLASS_ALPHA, WORST_BACKDROP));
-  }
+  for (const layer of [frame, surface, surface2]) backs.push(over(layer, GLASS_ALPHA, worst));
   const dir = light ? -1 : 1;
 
   const text = ensure(h, Math.min(base.s, 0.2), light ? 0.1 : 0.94, backs, 7, dir);
@@ -187,6 +224,9 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
     ? hslToHex(h, Math.min(base.s, 0.5), 0.9)
     : hslToHex(h, Math.min(base.s * 0.5, 0.4), p.surface2 + 0.06);
   const chipForeground = ensure(h, Math.min(base.s, 0.3), light ? 0.15 : 0.92, [chip], 7, dir);
+
+  const due = (hue: number, sOk: number) =>
+    light ? ensure(hue, sOk, 0.34, backs, 4.6, -1) : ensure(hue, sOk, 0.7, backs, 4.6, 1);
 
   return {
     "--background": frame,
@@ -204,6 +244,9 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
     "--ring": accent,
     "--chip": chip,
     "--chip-foreground": chipForeground,
+    "--due-over": due(0, 0.8),
+    "--due-today": due(38, 0.9),
+    "--due-soon": due(200, 0.75),
     "--scheme": light ? "light" : "dark",
   };
 }
@@ -233,7 +276,7 @@ export function extractSeed(rgba: ArrayLike<number>): string {
     bucket.g += g * weight;
     bucket.b += b * weight;
   }
-  if (n === 0) return PRESET_SEEDS.forest;
+  if (n === 0) return FALLBACK_SEED;
   const best = buckets.reduce((a, b) => (b.weight > a.weight ? b : a));
   if (best.weight < 0.5) return rgbToHex(sr / n, sg / n, sb / n);
   return rgbToHex(best.r / best.weight, best.g / best.weight, best.b / best.weight);
@@ -244,8 +287,8 @@ export function wallpaperUrl(customVersion: number | null): string {
 }
 
 export function resolveSeed(a: Pick<Appearance, "wallpaper" | "seed">): string {
-  if (a.wallpaper !== "custom") return PRESET_SEEDS[a.wallpaper];
-  return isHex(a.seed) ? a.seed : PRESET_SEEDS.forest;
+  if (a.wallpaper !== "custom") return PRESET_SEEDS[a.wallpaper] ?? FALLBACK_SEED;
+  return isHex(a.seed) ? a.seed : FALLBACK_SEED;
 }
 
 function systemDark(): boolean {
@@ -256,44 +299,35 @@ function systemDark(): boolean {
   }
 }
 
-/** Whether the user's own light/dark choice is dark; used when a dark-only style hands control back. */
-export function preferredDark(): boolean {
-  try {
-    const t = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (t === "dark" || t === "light") return t === "dark";
-  } catch {
-    // Blocked storage: fall through to the system preference.
-  }
-  return systemDark();
-}
-
 export interface ApplyInput {
   style: Style;
   wallpaper: Wallpaper;
   blur: boolean;
   seed: string | null;
   customVersion?: number | null;
-  /** Overrides the stored light/dark choice (solid only). */
-  mode?: Mode;
+  mode?: ModePref;
+  theme?: string | null;
 }
 
 /** Applies the appearance to the document and returns the derived vars for caching. */
 export function applyAppearance(input: ApplyInput): Vars {
   const root = document.documentElement;
-  const dark = input.style === "solid" ? (input.mode ? input.mode === "dark" : preferredDark()) : true;
+  const mode = effectiveMode(input.style, input.mode ?? "auto");
+  const dark = mode === "dark";
   root.classList.toggle("dark", dark);
-  root.style.colorScheme = dark ? "dark" : "light";
+  root.style.colorScheme = mode;
   root.dataset.style = input.style;
   if (input.blur) delete root.dataset.noblur;
   else root.dataset.noblur = "";
   for (const name of [...PRESETS, "custom"]) root.classList.remove(`wp-${name}`);
+  root.classList.remove("wp-forest");
   root.classList.add(`wp-${input.wallpaper}`);
   if (input.wallpaper === "custom") {
     root.style.setProperty("--wallpaper-url", `url("${wallpaperUrl(input.customVersion ?? null)}")`);
   } else {
     root.style.removeProperty("--wallpaper-url");
   }
-  const vars = derive(resolveSeed(input), input.style, dark ? "dark" : "light");
+  const vars = derive(resolveSeed(input), input.style, mode);
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   return vars;
 }
@@ -304,13 +338,16 @@ export function readCache(): AppearanceCache | null {
     if (!raw) return null;
     const c = JSON.parse(raw) as Partial<AppearanceCache> | null;
     if (!c || !STYLES.includes(c.style as Style)) return null;
-    if (c.wallpaper !== "custom" && !PRESETS.includes(c.wallpaper as Preset)) return null;
+    const wallpaper = normalizeWallpaper(c.wallpaper);
+    if (!wallpaper) return null;
     return {
       style: c.style as Style,
-      wallpaper: c.wallpaper as Wallpaper,
+      wallpaper,
       blur: c.blur !== false,
       seed: isHex(c.seed) ? c.seed : null,
       customVersion: typeof c.customVersion === "number" ? c.customVersion : null,
+      mode: MODES.includes(c.mode as ModePref) ? (c.mode as ModePref) : "auto",
+      theme: typeof c.theme === "string" ? c.theme : null,
       vars: c.vars && typeof c.vars === "object" ? c.vars : {},
     };
   } catch {

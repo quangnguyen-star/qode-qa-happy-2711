@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   applyAppearance,
   DEFAULT_APPEARANCE,
+  effectiveMode,
+  MODES,
+  normalizeWallpaper,
   readCache,
   resizeToWebP,
   writeCache,
@@ -18,7 +21,15 @@ const PUT_DEBOUNCE_MS = 400;
 function initial(): Appearance {
   const c = readCache();
   return c
-    ? { style: c.style, wallpaper: c.wallpaper, blur: c.blur, seed: c.seed, customVersion: c.customVersion }
+    ? {
+        style: c.style,
+        wallpaper: c.wallpaper,
+        blur: c.blur,
+        seed: c.seed,
+        customVersion: c.customVersion,
+        mode: c.mode,
+        theme: c.theme,
+      }
     : DEFAULT_APPEARANCE;
 }
 
@@ -28,7 +39,9 @@ function sameAppearance(a: Appearance, b: Appearance): boolean {
     a.wallpaper === b.wallpaper &&
     a.blur === b.blur &&
     a.seed === b.seed &&
-    a.customVersion === b.customVersion
+    a.customVersion === b.customVersion &&
+    a.mode === b.mode &&
+    a.theme === b.theme
   );
 }
 
@@ -83,10 +96,12 @@ export function useAppearance(): AppearanceControls {
         if (cancelled) return;
         const next: Appearance = {
           style: server.style,
-          wallpaper: server.wallpaper,
+          wallpaper: normalizeWallpaper(server.wallpaper) ?? current.current.wallpaper,
           blur: server.blur,
           seed: server.seed,
           customVersion: server.customVersion,
+          mode: MODES.includes(server.mode) ? server.mode : current.current.mode,
+          theme: typeof server.theme === "string" ? server.theme : server.theme === null ? null : current.current.theme,
         };
         if (!sameAppearance(current.current, next)) commit(next);
       })
@@ -101,7 +116,7 @@ export function useAppearance(): AppearanceControls {
   useEffect(() => {
     const observer = new MutationObserver(() => {
       const root = document.documentElement;
-      const want = current.current.style === "solid" ? root.classList.contains("dark") : true;
+      const want = current.current.style === "terminal" ? true : root.classList.contains("dark");
       const have = root.style.getPropertyValue("--scheme") === "dark";
       if (want !== have) {
         const next = current.current;
@@ -114,6 +129,19 @@ export function useAppearance(): AppearanceControls {
       flush();
     };
   }, [flush]);
+
+  useEffect(() => {
+    const query = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!query) return;
+    const onChange = () => {
+      const now = current.current;
+      if (now.mode !== "auto") return;
+      const dark = effectiveMode(now.style, now.mode, query.matches) === "dark";
+      if (document.documentElement.classList.contains("dark") !== dark) writeCache(now, applyAppearance(now));
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   const setStyle = useCallback(
     (style: Style) => {
