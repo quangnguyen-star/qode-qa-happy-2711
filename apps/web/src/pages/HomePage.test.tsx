@@ -178,7 +178,7 @@ test("search is debounced into the request", async () => {
 test("the add form validates effort client-side", async () => {
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByLabelText("New todo"), "X");
-  await userEvent.type(screen.getByLabelText("Effort (hours)"), "1000");
+  await userEvent.type(screen.getByLabelText("Planned effort (h)"), "1000");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect((await screen.findByText("Effort must be between 0 and 999 hours")).id).toBe("new-todo-effort-error");
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
@@ -219,7 +219,7 @@ test("the add form shows every error at once, focuses the first invalid field an
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByLabelText("Start date"), "2026-05-10");
   await userEvent.type(screen.getByLabelText("New todo expected end"), "2026-05-01");
-  await userEvent.type(screen.getByLabelText("Effort (hours)"), "1000");
+  await userEvent.type(screen.getByLabelText("Planned effort (h)"), "1000");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect(await screen.findByText("Title is required")).toBeTruthy();
   expect(screen.getByText("Start date must not be after Expected end")).toBeTruthy();
@@ -277,7 +277,7 @@ test("a row shows checkbox, priority, title, end chip, tag chips and progress, w
   expect(within(row).getByTestId("todo-row-progress").textContent).toBe("2/5");
   expect(screen.queryByTestId("todo-due-date")).toBeNull();
   expect(screen.queryByTestId("todo-start-date")).toBeNull();
-  expect(screen.queryByLabelText('Effort (hours) for "Alpha"')).toBeNull();
+  expect(screen.queryByLabelText('Planned effort (h) for "Alpha"')).toBeNull();
 });
 
 test("an overdue end chip keeps the destructive styling and done rows are dimmed", async () => {

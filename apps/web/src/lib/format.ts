@@ -2,7 +2,7 @@ export const FIELD_LABELS = {
   startDate: "Start date",
   dueDate: "Expected end",
   endDate: "Actual end",
-  effortHours: "Effort (hours)",
+  effortHours: "Planned effort (h)",
 } as const;
 
 // Parses YYYY-MM-DD as a local calendar date so the day never shifts with the timezone.

@@ -95,8 +95,8 @@ function EffortInput({
       max={999}
       step={0.1}
       data-testid={testId}
-      placeholder="Effort (hours)"
-      aria-label={`Effort (hours) for "${todo.title}"${sfx}`}
+      placeholder="Planned effort (h)"
+      aria-label={`Planned effort (h) for "${todo.title}"${sfx}`}
       className="h-8 w-24 pointer-coarse:h-11"
       value={draft}
       onChange={(e) => {
@@ -128,7 +128,7 @@ export function EffortField({
   const fieldId = useId();
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <Field id={`effort-${fieldId}`} label="Effort (hours)">
+      <Field id={`effort-${fieldId}`} label="Planned effort (h)">
         <EffortInput todo={todo} setError={setError} run={run} testId={testId} sfx="" />
       </Field>
       <ErrorLine error={error} />
@@ -192,7 +192,7 @@ export function PlanningFields({
           onChange={(e) => setDate("dueDate", e.target.value)}
         />
       </Field>
-      <Field id={`planning-effort-field-${todo.id}${tid}`} label="Effort (hours)" hint="0 to 999">
+      <Field id={`planning-effort-field-${todo.id}${tid}`} label="Planned effort (h)" hint="0 to 999">
         <EffortInput todo={todo} setError={setError} run={run} testId={`planning-effort${tid}`} sfx={sfx} />
       </Field>
       <ErrorLine error={error} />

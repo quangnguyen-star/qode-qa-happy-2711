@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DONE_CLASS } from "@/lib/done";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -276,7 +277,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
               </form>
             ) : (
               <>
-                <span className={`flex-1 ${s.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
+                <span className={`flex-1 ${s.done ? DONE_CLASS : ""}`}>
                   {s.title}
                 </span>
                 <Button

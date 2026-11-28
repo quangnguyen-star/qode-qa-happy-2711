@@ -1,4 +1,5 @@
 import { DueChip } from "@/components/DueChip";
+import { DONE_CLASS } from "@/lib/done";
 import { FIELD_LABELS, browserTimeZone, formatDate, safeDateFormat } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -164,7 +165,7 @@ function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom
 
 function barClass(overdue: boolean, done: boolean): string {
   if (overdue) return "bg-[var(--color-destructive)] text-[var(--color-destructive-foreground)]";
-  if (done) return "bg-[var(--color-muted)] text-[var(--color-muted-foreground)] line-through";
+  if (done) return "bg-[var(--color-muted)] todo-done";
   return "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]";
 }
 
@@ -191,7 +192,7 @@ function Agenda({ todos }: { todos: DueTodo[] }) {
             <OpenTodoButton
               todoId={t.id}
               title={t.title}
-              className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}
+              className={isDoneTodo(t) ? DONE_CLASS : ""}
             />
             <span className="shrink-0 text-xs text-[var(--color-muted-foreground)]">
               {s.start === s.end
@@ -391,7 +392,7 @@ export default function TimelinePage() {
                 <OpenTodoButton
                   todoId={t.id}
                   title={t.title}
-                  className={`truncate ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                  className={`truncate ${isDoneTodo(t) ? DONE_CLASS : ""}`}
                 />
               </div>
             ))}
@@ -513,7 +514,7 @@ export default function TimelinePage() {
                     <OpenTodoButton
                       todoId={t.id}
                       title={t.title}
-                      className={t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}
+                      className={t.done ? DONE_CLASS : ""}
                     />
                     <Field id={`unscheduled-start-${t.id}`} label="Start date">
                       <Input

@@ -108,7 +108,7 @@ const SECTIONS: HelpSection[] = [
     steps: [
       "Set Start date for when work is planned to begin and Expected end for when you aim to finish.",
       "Actual end records when the work was really finished.",
-      "Enter Effort (hours) to track how much work it takes.",
+      "Enter Planned effort (h) to track how much work it takes.",
     ],
   },
   {

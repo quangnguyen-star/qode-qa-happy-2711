@@ -91,6 +91,8 @@ test("renders tiles, percent and a readable per-day list", async () => {
   expect(screen.queryByTestId("progress-tile-todo")).toBeNull();
   expect(screen.queryByTestId("progress-tile-in-progress")).toBeNull();
   expect(screen.queryByTestId("progress-tile-done")).toBeNull();
+  expect(screen.getByTestId("progress-tile-effort-planned").textContent).toContain("Planned effort (h)");
+  expect(screen.getByTestId("progress-tile-effort-done").textContent).toContain("Done effort (h)");
   expect(screen.getByTestId("progress-tile-effort-planned").textContent).toContain("12.3");
   expect(screen.getByTestId("progress-tile-effort-done").textContent).toContain("4");
   expect(screen.getByTestId("progress-tile-late").textContent).toContain("2");

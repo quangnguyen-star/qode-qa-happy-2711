@@ -46,7 +46,7 @@ describe("HelpPage", () => {
   it("covers the planning fields and links to Settings", () => {
     renderPage();
     const planning = document.getElementById("help-planning")!.parentElement!;
-    for (const word of ["Start date", "Expected end", "Actual end", "Effort"]) {
+    for (const word of ["Start date", "Expected end", "Actual end", "Planned effort (h)"]) {
       expect(planning.textContent).toContain(word);
     }
     expect(screen.getByRole("link", { name: "Go to Settings" })).toHaveAttribute("href", "/settings");

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { DONE_CLASS } from "@/lib/done";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,7 +74,7 @@ export default function SharedWithMePage() {
                       <OpenTodoButton
                         todoId={t.id}
                         title={t.title}
-                        className={`flex-1 ${t.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                        className={`flex-1 ${t.done ? DONE_CLASS : ""}`}
                       />
                       {t.done && <span className="text-sm text-[var(--color-muted-foreground)]">Done</span>}
                     </div>

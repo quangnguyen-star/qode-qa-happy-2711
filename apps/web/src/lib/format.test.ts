@@ -37,3 +37,12 @@ describe("FIELD_LABELS", () => {
     expect(FIELD_LABELS.endDate).toBe("Actual end");
   });
 });
+
+describe("shared field labels", () => {
+  it("uses sentence case and (h) units", () => {
+    expect(FIELD_LABELS.effortHours).toBe("Planned effort (h)");
+    expect(FIELD_LABELS.startDate).toBe("Start date");
+    expect(FIELD_LABELS.dueDate).toBe("Expected end");
+    expect(FIELD_LABELS.endDate).toBe("Actual end");
+  });
+});

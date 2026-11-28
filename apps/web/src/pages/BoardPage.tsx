@@ -1,4 +1,5 @@
 import { useToast } from "@/components/ui/toast";
+import { DONE_CLASS } from "@/lib/done";
 import { useDraft } from "@/lib/drafts";
 import { TODO_ADD_FAILED, TODO_MOVE_FAILED } from "@/lib/messages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -287,7 +288,7 @@ function Column({
                 <OpenTodoButton
                   todoId={t.id}
                   title={t.title}
-                  className={isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}
+                  className={isDoneTodo(t) ? DONE_CLASS : ""}
                 />
                 <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
               </div>

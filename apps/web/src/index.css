@@ -14,6 +14,7 @@
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.45 0 0);
+  --done-foreground: oklch(0.45 0 0);
   --destructive: oklch(0.5 0.22 27);
   --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.45 0.12 150);
@@ -37,6 +38,7 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.75 0 0);
+  --done-foreground: oklch(0.75 0 0);
   --destructive: oklch(0.68 0.2 22);
   --destructive-foreground: oklch(0.145 0 0);
   --success: oklch(0.75 0.15 150);
@@ -148,4 +150,9 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.todo-done {
+  color: var(--done-foreground);
+  text-decoration-line: line-through;
 }

@@ -25,8 +25,8 @@ const formatHours = (h: number) => String(Math.round(h * 10) / 10);
 
 const TILES = [
   { testId: "progress-tile-overdue", label: "Overdue" },
-  { testId: "progress-tile-effort-planned", label: "Planned Effort (hours)" },
-  { testId: "progress-tile-effort-done", label: "Effort (hours) done" },
+  { testId: "progress-tile-effort-planned", label: "Planned effort (h)" },
+  { testId: "progress-tile-effort-done", label: "Done effort (h)" },
   { testId: "progress-tile-late", label: "Finished late" },
 ] as const;
 

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DONE_CLASS } from "@/lib/done";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -282,8 +283,8 @@ export default function HomePage() {
               step={0.1}
               className="w-28 pointer-coarse:min-h-11"
               data-testid="new-todo-effort"
-              aria-label="Effort (hours)"
-              placeholder="Effort (hours)"
+              aria-label="Planned effort (h)"
+              placeholder="Planned effort (h)"
               value={effort}
               onChange={(e) => {
                 setEffort(e.target.value);
@@ -409,7 +410,7 @@ export default function HomePage() {
                     <OpenTodoButton
                       todoId={t.id}
                       title={t.title}
-                      className={`line-clamp-2 w-full min-w-0 break-words sm:w-auto sm:flex-1 sm:basis-48 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                      className={`line-clamp-2 w-full min-w-0 break-words sm:w-auto sm:flex-1 sm:basis-48 ${isDoneTodo(t) ? DONE_CLASS : ""}`}
                     />
                     {t.dueDate && (
                       <span

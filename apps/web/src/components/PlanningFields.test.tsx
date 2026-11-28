@@ -37,7 +37,7 @@ test("fields carry exact accessible names and save changes", async () => {
   render(<PlanningFields todo={planned} onSave={onSave} />);
   fireEvent.change(screen.getByLabelText('Expected end for "Plan"'), { target: { value: "2026-11-25" } });
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ dueDate: "2026-11-25" }));
-  const effort = screen.getByLabelText('Effort (hours) for "Plan"');
+  const effort = screen.getByLabelText('Planned effort (h) for "Plan"');
   fireEvent.change(effort, { target: { value: "3.5" } });
   fireEvent.blur(effort);
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ effortHours: 3.5 }));
@@ -49,7 +49,7 @@ test("client validation shows the server messages and does not save", async () =
   render(<PlanningFields todo={planned} onSave={onSave} />);
   fireEvent.change(screen.getByLabelText('Expected end for "Plan"'), { target: { value: "2026-11-01" } });
   expect((await screen.findByRole("alert")).textContent).toBe("Start date must not be after Expected end");
-  const effort = screen.getByLabelText('Effort (hours) for "Plan"');
+  const effort = screen.getByLabelText('Planned effort (h) for "Plan"');
   fireEvent.change(effort, { target: { value: "1000" } });
   fireEvent.blur(effort);
   await waitFor(() =>

@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/format";
+import { DONE_CLASS } from "@/lib/done";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from "react";
 import { Button } from "@/components/ui/button";
@@ -248,7 +249,7 @@ function PanelBody({
           {readOnly ? (
             <ul data-testid={`todo-panel-subtasks-${todo.id}`} className="space-y-1 break-words text-sm">
               {(todo.subtasks ?? []).map((s) => (
-                <li key={s.id} className={s.done ? "line-through text-[var(--color-muted-foreground)]" : ""}>
+                <li key={s.id} className={s.done ? DONE_CLASS : ""}>
                   {s.title}
                 </li>
               ))}
