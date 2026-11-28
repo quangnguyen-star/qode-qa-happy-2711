@@ -1,6 +1,6 @@
-import { FIELD_LABELS } from "@/lib/format";
+import { FIELD_LABELS, formatDate } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -24,6 +24,8 @@ const MS_PER_DAY = 86_400_000;
 const PAD_DAYS = 3;
 const MIN_SPAN_DAYS = 14;
 const ROW_HEIGHT = 36;
+const HEADER_ROW_HEIGHT = 24;
+const NEAR_TODAY_DAYS = 7;
 
 // Dates are whole UTC days since the epoch, so arithmetic never crosses a DST boundary.
 export function toDay(date: string): number {
@@ -34,10 +36,20 @@ export function fromDay(day: number): string {
   return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-function localToday(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export function browserZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+// Today's calendar date (YYYY-MM-DD) in the given IANA zone.
+export function todayIn(zone: string, now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 export type Span = { start: number; end: number };
@@ -52,6 +64,22 @@ export function spanOf(t: Pick<DueTodo, "startDate" | "dueDate">): Span | null {
 
 export function isUnscheduled(t: Pick<DueTodo, "startDate" | "dueDate">): boolean {
   return !t.startDate && !t.dueDate;
+}
+
+// The day the chart opens on: today, unless no todo is on or near it, then the nearest dated todo.
+export function focusDay(todos: DueTodo[], today: number): number {
+  let best: number | null = null;
+  let bestDistance = Infinity;
+  for (const t of todos) {
+    const s = spanOf(t);
+    if (!s) continue;
+    const distance = today < s.start ? s.start - today : today > s.end ? today - s.end : 0;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = distance === 0 ? today : today < s.start ? s.start : s.end;
+    }
+  }
+  return best === null || bestDistance <= NEAR_TODAY_DAYS ? today : best;
 }
 
 // Earliest start to latest due, padded, never narrower than today +-14 days.
@@ -86,7 +114,16 @@ function weekday(day: number): number {
   return new Date(day * MS_PER_DAY).getUTCDay();
 }
 
-function Header({ range, dayWidth }: { range: Span; dayWidth: number }) {
+// Day zoom has room for the full date; week zoom gets a short month and day.
+function weekLabel(day: number, zoom: Zoom): string {
+  if (zoom === "day") return `Week of ${formatDate(fromDay(day))}`;
+  const [, month, d] = fromDay(day).split("-").map(Number);
+  return new Intl.DateTimeFormat(navigator.language, { month: "short", day: "numeric" }).format(
+    new Date(2000, month - 1, d),
+  );
+}
+
+function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom: Zoom }) {
   const days: number[] = [];
   for (let d = range.start; d <= range.end; d++) days.push(d);
   const weeks: { start: number; length: number }[] = [];
@@ -101,10 +138,10 @@ function Header({ range, dayWidth }: { range: Span; dayWidth: number }) {
         {weeks.map((w) => (
           <div
             key={w.start}
-            style={{ width: w.length * dayWidth }}
-            className="overflow-hidden whitespace-nowrap border-l border-[var(--color-input)] px-1"
+            style={{ width: w.length * dayWidth, height: HEADER_ROW_HEIGHT }}
+            className="overflow-hidden whitespace-nowrap border-l border-[var(--color-input)] px-1 leading-6"
           >
-            Week of {fromDay(w.start).slice(5)}
+            {w.length * dayWidth >= (zoom === "day" ? 120 : 56) ? weekLabel(w.start, zoom) : ""}
           </div>
         ))}
       </div>
@@ -112,8 +149,8 @@ function Header({ range, dayWidth }: { range: Span; dayWidth: number }) {
         {days.map((d) => (
           <div
             key={d}
-            style={{ width: dayWidth }}
-            className="overflow-hidden border-l border-[var(--color-input)] text-center"
+            style={{ width: dayWidth, height: HEADER_ROW_HEIGHT }}
+            className="overflow-hidden border-l border-[var(--color-input)] text-center leading-6"
           >
             {fromDay(d).slice(8)}
           </div>
@@ -157,7 +194,7 @@ export default function TimelinePage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
   });
 
-  const today = localToday();
+  const today = todayIn(browserZone());
   const todayDay = toDay(today);
   const all = (todos.data ?? []).filter((t) => !isCancelledTodo(t));
   const scheduled = all.filter((t) => !isUnscheduled(t));
@@ -165,6 +202,30 @@ export default function TimelinePage() {
   const range = windowOf(all, todayDay);
   const dayWidth = DAY_WIDTH[zoom];
   const chartWidth = (range.end - range.start + 1) * dayWidth;
+  const chartRef = useRef<HTMLDivElement | null>(null);
+  const opened = useRef(false);
+
+  function scrollToDay(day: number, smooth: boolean) {
+    const el = chartRef.current;
+    if (!el) return;
+    const left = (day - range.start) * dayWidth + dayWidth / 2 - el.clientWidth / 2;
+    if (smooth && el.scrollTo) el.scrollTo({ left, behavior: "smooth" });
+    else el.scrollLeft = left;
+  }
+
+  function scrollPage(direction: -1 | 1) {
+    const el = chartRef.current;
+    if (!el) return;
+    const left = el.scrollLeft + direction * el.clientWidth;
+    if (el.scrollTo) el.scrollTo({ left, behavior: "smooth" });
+    else el.scrollLeft = left;
+  }
+
+  useLayoutEffect(() => {
+    if (opened.current || !todos.data) return;
+    opened.current = true;
+    scrollToDay(focusDay(all, todayDay), false);
+  });
 
   function commit(todo: DueTodo, handle: Handle, origin: Span, next: Span) {
     if (next.start === origin.start && next.end === origin.end) return;
@@ -215,6 +276,17 @@ export default function TimelinePage() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Timeline</h1>
         <div className="flex items-center gap-4 text-sm">
+          <div role="group" aria-label="Scroll" className="flex gap-1">
+            <Button type="button" size="sm" variant="secondary" onClick={() => scrollPage(-1)}>
+              Previous
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => scrollToDay(todayDay, true)}>
+              Today
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => scrollPage(1)}>
+              Next
+            </Button>
+          </div>
           <div role="group" aria-label="Zoom" className="flex gap-1">
             {(["day", "week"] as const).map((z) => (
               <Button
@@ -260,18 +332,29 @@ export default function TimelinePage() {
           />
         )}
         <div className="flex flex-col gap-4 md:flex-row">
-          <div
-            data-testid="timeline-chart"
-            className="min-w-0 flex-1 overflow-x-auto rounded-md border border-[var(--color-input)]"
-          >
+          <div className="flex min-w-0 flex-1 rounded-md border border-[var(--color-input)]">
+          <div data-testid="timeline-names" className="w-44 shrink-0 border-r border-[var(--color-input)]">
+            <div style={{ height: HEADER_ROW_HEIGHT * 2 }} className="border-b border-[var(--color-input)]" />
+            {scheduled.map((t) => (
+              <div key={t.id} className="flex items-center gap-1 px-2 text-sm" style={{ height: ROW_HEIGHT }}>
+                <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
+                <OpenTodoButton
+                  todoId={t.id}
+                  title={t.title}
+                  className={`truncate ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                />
+              </div>
+            ))}
+          </div>
+          <div ref={chartRef} data-testid="timeline-chart" className="min-w-0 flex-1 overflow-x-auto">
             <div className="relative" style={{ width: chartWidth }}>
-              <Header range={range} dayWidth={dayWidth} />
+              <Header range={range} dayWidth={dayWidth} zoom={zoom} />
               <div
                 data-testid="timeline-today"
                 role="presentation"
-                title={`Today, ${today}`}
-                className="pointer-events-none absolute bottom-0 top-0 z-20 w-0.5 bg-[var(--color-destructive)]"
-                style={{ left: (todayDay - range.start) * dayWidth + dayWidth / 2 }}
+                title={`Today, ${formatDate(today)}`}
+                className="pointer-events-none absolute bottom-0 z-20 w-0.5 bg-[var(--color-destructive)]"
+                style={{ top: HEADER_ROW_HEIGHT * 2, left: (todayDay - range.start) * dayWidth + dayWidth / 2 }}
               />
               {scheduled.map((t) => {
                 const base = spanOf(t) as Span;
@@ -290,19 +373,15 @@ export default function TimelinePage() {
                         width: (span.end - span.start + 1) * dayWidth,
                       }}
                     >
-                      <span className="relative z-10 ml-2 mr-1">
-                        <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                      </span>
-                      <OpenTodoButton todoId={t.id} title={t.title} className="truncate" />
-                      {overdue && <span className="ml-2 shrink-0 text-xs font-semibold">Overdue</span>}
+                      {overdue && <span className="ml-3 shrink-0 text-xs font-semibold">Overdue</span>}
                       {(["start", "end"] as const).map((handle) => (
                         <button
                           key={handle}
                           type="button"
                           data-testid={`timeline-handle-${handle}`}
                           aria-label={`${handle === "start" ? "Start" : "End"} date of "${t.title}"`}
-                          title={`${fromDay(span.start)} to ${fromDay(span.end)}`}
-                          className={`absolute top-0 h-full w-2 cursor-ew-resize touch-none bg-black/30 focus-visible:outline focus-visible:outline-2 ${
+                          title={`${formatDate(fromDay(span.start))} to ${formatDate(fromDay(span.end))}`}
+                          className={`absolute top-0 h-full w-2 cursor-ew-resize touch-none bg-black/30 after:absolute after:-inset-x-2 after:inset-y-0 after:content-[''] focus-visible:outline focus-visible:outline-2 [@media(pointer:coarse)]:after:-inset-x-5 [@media(pointer:coarse)]:after:-inset-y-2 ${
                             handle === "start" ? "left-0 rounded-l-md" : "right-0 rounded-r-md"
                           }`}
                           onPointerDown={(e) => onPointerDown(e, t, handle, base)}
@@ -318,7 +397,7 @@ export default function TimelinePage() {
                         data-testid="timeline-actual-end"
                         role="img"
                         aria-label={late ? `Finished late: ${t.title}` : `Finished: ${t.title}`}
-                        title={`Finished ${t.endDate}`}
+                        title={`Finished ${formatDate(t.endDate)}`}
                         className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-[var(--color-background)] ${
                           late ? "bg-[var(--color-destructive)]" : "bg-[var(--color-foreground)]"
                         }`}
@@ -356,6 +435,7 @@ export default function TimelinePage() {
                 );
               })}
             </div>
+          </div>
           </div>
 
           <aside

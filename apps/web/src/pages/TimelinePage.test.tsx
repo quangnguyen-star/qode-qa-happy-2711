@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo } from "@/lib/api";
-import TimelinePage, { fromDay, moveHandle, spanOf, toDay, windowOf } from "./TimelinePage";
+import TimelinePage, { focusDay, fromDay, moveHandle, spanOf, toDay, todayIn, windowOf } from "./TimelinePage";
 
 const todo = (over: Partial<DueTodo>): DueTodo => {
   const category = over.done ? "done" : "not_started";
@@ -157,4 +157,32 @@ test("editing effort patches effortHours and rejects out-of-range values", async
   fireEvent.change(effort, { target: { value: "-2" } });
   fireEvent.blur(effort);
   expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
+});
+
+test("todayIn reads the calendar date in the given zone", () => {
+  const now = new Date("2026-11-28T23:30:00Z");
+  expect(todayIn("UTC", now)).toBe("2026-11-28");
+  expect(todayIn("Pacific/Auckland", now)).toBe("2026-11-29");
+  expect(todayIn("America/Los_Angeles", now)).toBe("2026-11-28");
+});
+
+test("focusDay picks today, else the nearest dated todo, else today", () => {
+  const today = toDay("2026-11-28");
+  expect(focusDay([], today)).toBe(today);
+  expect(focusDay([todo({ startDate: "2026-11-25", dueDate: "2026-11-30" })], today)).toBe(today);
+  expect(focusDay([todo({ dueDate: "2026-12-30" }), todo({ id: "b", dueDate: "2026-10-01" })], today)).toBe(toDay("2026-12-30"));
+  expect(focusDay([todo({ startDate: "2026-01-01", dueDate: "2026-01-10" })], today)).toBe(toDay("2026-01-10"));
+});
+
+test("Previous and Next scroll the chart by one visible page; names sit outside the scroller", async () => {
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  const chart = await screen.findByTestId("timeline-chart");
+  Object.defineProperty(chart, "clientWidth", { value: 300, configurable: true });
+  chart.scrollLeft = 500;
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(chart.scrollLeft).toBe(800);
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+  expect(chart.scrollLeft).toBe(500);
+  expect(screen.getByRole("button", { name: "Today" })).toBeTruthy();
+  expect(chart.contains(screen.getByTestId("timeline-names"))).toBe(false);
 });
