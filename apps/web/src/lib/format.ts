@@ -15,11 +15,36 @@ function parseLocalDate(isoDate: string): Date | null {
   return valid ? date : null;
 }
 
+// Builds a formatter that never throws: a locale the runtime rejects (RangeError) falls back to the
+// runtime default and then to en-US, and a rejected option set (such as an unknown zone) to defaults.
+export function safeDateFormat(
+  options: Intl.DateTimeFormatOptions,
+  locale?: string | null,
+): Intl.DateTimeFormat {
+  const requested = locale ?? (typeof navigator === "undefined" ? undefined : navigator.language);
+  for (const candidate of [requested || undefined, undefined, "en-US"]) {
+    try {
+      return new Intl.DateTimeFormat(candidate, options);
+    } catch {
+      continue;
+    }
+  }
+  return new Intl.DateTimeFormat("en-US");
+}
+
+export function browserTimeZone(): string | undefined {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function formatDate(isoDate: string | null, locale?: string): string {
   if (!isoDate) return "";
   const date = parseLocalDate(isoDate);
   if (!date) return "";
-  return new Intl.DateTimeFormat(locale ?? navigator.language, { dateStyle: "medium" }).format(date);
+  return safeDateFormat({ dateStyle: "medium" }, locale).format(date);
 }
 
 // Date and time for timestamps such as comments and key usage; same locale rule as formatDate.
@@ -27,5 +52,5 @@ export function formatDateTime(iso: string | null, locale?: string): string {
   if (!iso) return "";
   const t = new Date(iso);
   if (Number.isNaN(t.getTime())) return "";
-  return new Intl.DateTimeFormat(locale ?? navigator.language, { dateStyle: "medium", timeStyle: "short" }).format(t);
+  return safeDateFormat({ dateStyle: "medium", timeStyle: "short" }, locale).format(t);
 }

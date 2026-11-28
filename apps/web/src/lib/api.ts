@@ -33,7 +33,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "same-origin",
     ...init,
     headers: {
-      "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+      "X-Timezone": browserTimeZone() ?? "UTC",
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
     },
