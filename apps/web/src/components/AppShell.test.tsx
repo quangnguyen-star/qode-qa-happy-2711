@@ -41,9 +41,36 @@ describe("AppShell", () => {
     expect(screen.queryByText("a@example.com", { selector: ":not(.sr-only)" })).toBeNull();
   });
 
-  it("uses one page width on every route", () => {
+  it("renders the rail, today dashboard and a closed drawer", () => {
     renderShell("/board");
-    expect(screen.getByRole("main").parentElement).toHaveClass("max-w-5xl");
+    expect(screen.getByTestId("rail")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Today" })).toBeInTheDocument();
+    expect(screen.queryByTestId("drawer")).toBeNull();
+    expect(screen.queryByText("This week")).toBeNull();
+  });
+
+  it("opens the drawer from the bell, closes on Escape and restores focus", async () => {
+    renderShell("/");
+    const bell = screen.getByTestId("bell");
+    expect(bell).toHaveAttribute("aria-expanded", "false");
+    bell.focus();
+    await userEvent.click(bell);
+    expect(bell).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("dialog", { name: "Notifications and settings" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByTestId("drawer")).toBeNull();
+    expect(bell).toHaveFocus();
+  });
+
+  it("shows an unread dot for overdue todos and clears it", async () => {
+    localStorage.clear();
+    renderShell("/", vi.fn(), [{ id: "a", title: "Late", done: false, dueDate: "2000-01-01", position: 1 }]);
+    expect(await screen.findByTestId("bell-dot")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("bell"));
+    expect(screen.getByText("Late is overdue")).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("notifications-clear"));
+    expect(screen.queryByText("Late is overdue")).toBeNull();
+    expect(screen.queryByTestId("bell-dot")).toBeNull();
   });
 
   it("offers a skip link to the main landmark", () => {
@@ -63,7 +90,7 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(nav).toHaveAttribute("data-tour", "view-switcher");
     const links = screen.getAllByRole("link").filter((l) => nav.contains(l));
-    expect(links.at(-1)).toHaveTextContent("Help");
+    expect(links.at(-1)).toHaveAccessibleName("Help");
     expect(links.at(-1)).toHaveAttribute("href", "/help");
     expect(links.at(-1)).toHaveAttribute("aria-current", "page");
   });
