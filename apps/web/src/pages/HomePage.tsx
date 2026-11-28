@@ -230,12 +230,12 @@ export default function HomePage() {
               }}
             />
           </Field>
-          <Field id="new-todo-due" label="Due date">
+          <Field id="new-todo-due" label="Expected end">
             <Input
               type="date"
               className="w-auto max-w-full pointer-coarse:min-h-11"
               data-testid="new-todo-due-date"
-              aria-label="New todo due date"
+              aria-label="New todo expected end"
               value={dueDate}
               onChange={(e) => {
                 setDueDate(e.target.value);
