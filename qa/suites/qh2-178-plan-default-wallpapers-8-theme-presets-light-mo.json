@@ -1,0 +1,547 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-178-plan-default-wallpapers-8-theme-presets-light-mo",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-178-plan-default-wallpapers-8-theme-presets-light-mo",
+    "email": "qa+qh2-178-plan-default-wallpapers-8-theme-presets-light-mo@gomu.ai",
+    "tag": "QA RUN qh2-178-plan-default-wallpapers-8-theme-presets-light-mo"
+  },
+  "scenarios": [
+    {
+      "name": "Appearance: 8 default wallpapers with Unsplash credits",
+      "tags": [
+        "happy-path",
+        "appearance",
+        "wallpaper"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Appearance settings",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Larch valley is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Larch valley",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Dusk ridge is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Dusk ridge",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Blush peaks is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Blush peaks",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Misty forest is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Misty forest",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Nebula is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Nebula",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Dunes is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Dunes",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Neon city is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Neon city",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper Alpine snow is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Alpine snow",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick Nebula wallpaper",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Nebula",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the credit names the photographer for the active preset",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Photo by",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the credit links to Unsplash",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Unsplash",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the credits list for all photos is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "list",
+              "name": "Photo credits"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Appearance: pick a theme, set mode, custom combination persists after reload",
+      "tags": [
+        "happy-path",
+        "appearance",
+        "theme"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open sign up",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-th@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Appearance settings",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the default appearance",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-th@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "theme": "$.theme",
+            "mode": "$.mode"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "new users default to Dusk",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "theme",
+            "value": "dusk"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the default mode is dark",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "dark"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Neon city theme",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Neon city",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved appearance",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-th@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "theme": "$.theme"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server saved the theme",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "theme",
+            "value": "neon-city"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "choose Mode Light",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Light",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved appearance after the manual change",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-th@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "theme": "$.theme",
+            "mode": "$.mode"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the mode is saved as light",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "light"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "changing the mode deselects the theme",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "theme",
+            "value": "null"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "choose Mode Auto",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Auto",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Terminal style",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Terminal",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Light is disabled for Terminal",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Light",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Alpine snow wallpaper",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Alpine snow",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "pick the Solid style",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Solid",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "choose Mode Light",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Light",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the custom combination",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-th@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "wallpaper": "$.wallpaper",
+            "style": "$.style",
+            "mode": "$.mode"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "wallpaper saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "wallpaper",
+            "value": "alpine-snow"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "style saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "style",
+            "value": "solid"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "mode saved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "light"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Appearance settings after reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Notifications"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Alpine snow is still selected after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Alpine snow",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Light is still selected after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "radio",
+              "name": "Light",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
