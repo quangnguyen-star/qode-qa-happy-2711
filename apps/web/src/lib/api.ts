@@ -20,7 +20,7 @@ import { browserTimeZone } from "@/lib/format";
 
 export type { Activity, Comment, Priority, SavedFilter, SortDir, SortKey, Subtask, ThreadItem, TodoDetail };
 export type { Appearance as AppearanceState } from "@/lib/appearance";
-export type AppearancePatch = Partial<Pick<AppearanceState, "style" | "wallpaper" | "blur">>;
+export type AppearancePatch = Partial<Pick<AppearanceState, "style" | "wallpaper" | "blur" | "mode" | "theme">>;
 export type TodoAccess = TodoDetail["access"];
 
 export class ApiError extends Error {

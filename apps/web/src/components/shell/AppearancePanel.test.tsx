@@ -8,6 +8,8 @@ const controls = {
   appearance: DEFAULT_APPEARANCE as Appearance,
   setStyle: vi.fn(),
   setWallpaper: vi.fn(),
+  setMode: vi.fn(),
+  setTheme: vi.fn(),
   setBlur: vi.fn(),
   upload: vi.fn(),
   reset: vi.fn(),
@@ -17,7 +19,7 @@ vi.mock("@/hooks/useAppearance", () => ({ useAppearance: () => controls }));
 
 beforeEach(() => {
   controls.appearance = DEFAULT_APPEARANCE;
-  for (const fn of [controls.setStyle, controls.setWallpaper, controls.setBlur, controls.upload]) fn.mockReset();
+  for (const fn of [controls.setStyle, controls.setWallpaper, controls.setMode, controls.setTheme, controls.setBlur, controls.upload]) fn.mockReset();
   window.matchMedia = vi.fn().mockReturnValue({
     matches: false,
     addEventListener: vi.fn(),
@@ -51,12 +53,41 @@ test("a chosen file is handed to upload, which owns validation and the error toa
   expect(controls.setWallpaper).not.toHaveBeenCalled();
 });
 
-test("light/dark toggle shows only in Solid", () => {
-  const { rerender } = render(<AppearancePanel />);
-  expect(screen.getByTestId("theme-toggle")).toBeTruthy();
+test("choosing a theme calls setTheme and marks the active one", async () => {
+  controls.appearance = { ...DEFAULT_APPEARANCE, theme: "dusk-solid" };
+  render(<AppearancePanel />);
+  expect(screen.getByTestId("appearance-theme-dusk-solid").getAttribute("aria-pressed")).toBe("true");
+  await userEvent.click(screen.getByTestId("appearance-theme-neon-glass"));
+  expect(controls.setTheme).toHaveBeenCalledWith("neon-glass");
+});
+
+test("the mode control calls setMode", async () => {
+  render(<AppearancePanel />);
+  await userEvent.click(screen.getByRole("radio", { name: "Light" }));
+  expect(controls.setMode).toHaveBeenCalledWith("light");
+  expect(screen.getAllByRole("radio", { name: /^(Dark|Light|Auto)$/ })).toHaveLength(3);
+});
+
+test("Light is disabled under Terminal with a reason", () => {
   controls.appearance = { ...DEFAULT_APPEARANCE, style: "terminal" };
-  rerender(<AppearancePanel />);
+  render(<AppearancePanel />);
+  const light = screen.getByTestId("appearance-mode-light") as HTMLButtonElement;
+  expect(light.disabled).toBe(true);
+  expect(light.title).toBe("Terminal is dark-only");
+});
+
+test("there are 8 wallpaper thumbs from our own origin and no old toggle", () => {
+  render(<AppearancePanel />);
+  expect(screen.getAllByTestId(/^appearance-wallpaper-/)).toHaveLength(8);
   expect(screen.queryByTestId("theme-toggle")).toBeNull();
+  expect(document.body.innerHTML).not.toContain("images.unsplash.com");
+});
+
+test("credits link to the Unsplash page of the active preset and list all 8", () => {
+  render(<AppearancePanel />);
+  const link = screen.getByTestId("appearance-credit").querySelector("a") as HTMLAnchorElement;
+  expect(link.href).toContain("https://unsplash.com/photos/silhouette-of-trees");
+  expect(screen.getAllByTestId(/^appearance-credit-/)).toHaveLength(8);
 });
 
 test("the seed swatch shows the hex", () => {

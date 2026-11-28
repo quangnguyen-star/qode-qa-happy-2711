@@ -140,11 +140,11 @@ export function TodayDashboard({ todos }: { todos: DueTodo[] }) {
           <Ring done={stats.done} total={stats.total} />
           <dl className="today-stats">
             <div>
-              <dt>Overdue</dt>
+              <dt style={{ color: "var(--due-over, var(--muted-foreground))" }}>Overdue</dt>
               <dd data-testid="stat-overdue">{stats.overdue}</dd>
             </div>
             <div>
-              <dt>Due today</dt>
+              <dt style={{ color: "var(--due-today, var(--muted-foreground))" }}>Due today</dt>
               <dd data-testid="stat-today">{stats.dueToday}</dd>
             </div>
             <div>

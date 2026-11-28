@@ -4,8 +4,11 @@ import { useLocation } from "wouter";
 
 import { useAppearance } from "@/hooks/useAppearance";
 import { api } from "@/lib/api";
-import { PRESETS, STYLES, type Style } from "@/lib/appearance";
+import { MODES, PRESETS, STYLES, type ModePref, type Style } from "@/lib/appearance";
+import { THEMES } from "@/lib/wallpapers";
 import { PALETTE_EVENT, focusField } from "@/lib/useShortcuts";
+
+const MODE_LABELS: Record<ModePref, string> = { dark: "Dark", light: "Light", auto: "Auto" };
 
 interface Item {
   id: string;
@@ -22,7 +25,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [location, navigate] = useLocation();
-  const { appearance, setStyle, setWallpaper, setBlur } = useAppearance();
+  const { appearance, setStyle, setWallpaper, setMode, setTheme, setBlur } = useAppearance();
   const inputRef = useRef<HTMLInputElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const listId = useId();
@@ -80,6 +83,18 @@ export function CommandPalette() {
         hint: appearance.style === s ? "Current" : undefined,
         run: () => setStyle(s),
       })),
+      ...THEMES.map<Item>((t) => ({
+        id: `theme-${t.key}`,
+        label: `Theme: ${t.name}`,
+        hint: appearance.theme === t.key ? "Current" : undefined,
+        run: () => setTheme(t.key),
+      })),
+      ...MODES.map<Item>((m) => ({
+        id: `mode-${m}`,
+        label: `Mode: ${MODE_LABELS[m]}`,
+        hint: appearance.mode === m ? "Current" : undefined,
+        run: () => setMode(m),
+      })),
       {
         id: "wallpaper",
         label: "Change wallpaper",
@@ -95,7 +110,7 @@ export function CommandPalette() {
         run: () => setBlur(!appearance.blur),
       },
     ];
-  }, [navigate, location, appearance, setStyle, setWallpaper, setBlur]);
+  }, [navigate, location, appearance, setStyle, setWallpaper, setMode, setTheme, setBlur]);
 
   const items = useMemo<Item[]>(() => {
     if (isCommand) {

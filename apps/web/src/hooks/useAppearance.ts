@@ -11,8 +11,10 @@ import {
   writeCache,
   type Appearance,
   type Preset,
+  type ModePref,
   type Style,
 } from "@/lib/appearance";
+import { THEMES } from "@/lib/wallpapers";
 import { api, type AppearancePatch } from "@/lib/api";
 import { useSaveFailed } from "@/lib/use-save-failed";
 
@@ -33,6 +35,11 @@ function initial(): Appearance {
     : DEFAULT_APPEARANCE;
 }
 
+/** The key of the theme matching this combination, or null for a custom one. */
+function matchTheme(a: Pick<Appearance, "wallpaper" | "style" | "mode">): string | null {
+  return THEMES.find((t) => t.wall === a.wallpaper && t.style === a.style && t.mode === a.mode)?.key ?? null;
+}
+
 function sameAppearance(a: Appearance, b: Appearance): boolean {
   return (
     a.style === b.style &&
@@ -49,6 +56,8 @@ export interface AppearanceControls {
   appearance: Appearance;
   setStyle(style: Style): void;
   setWallpaper(preset: Preset): void;
+  setMode(mode: ModePref): void;
+  setTheme(key: string): void;
   setBlur(blur: boolean): void;
   upload(file: File): Promise<void>;
   reset(): void;
@@ -145,8 +154,10 @@ export function useAppearance(): AppearanceControls {
 
   const setStyle = useCallback(
     (style: Style) => {
-      commit({ ...current.current, style });
-      queue({ style });
+      const next = { ...current.current, style };
+      const theme = matchTheme(next);
+      commit({ ...next, theme });
+      queue({ style, theme });
     },
     [commit, queue],
   );
@@ -154,8 +165,35 @@ export function useAppearance(): AppearanceControls {
   const setWallpaper = useCallback(
     (preset: Preset) => {
       const hadCustom = current.current.wallpaper === "custom";
-      commit({ ...current.current, wallpaper: preset });
-      queue({ wallpaper: preset });
+      const next = { ...current.current, wallpaper: preset };
+      const theme = matchTheme(next);
+      commit({ ...next, theme });
+      queue({ wallpaper: preset, theme });
+      if (hadCustom) {
+        flush();
+        api.deleteWallpaper().catch((err: Error) => reportFailure("remove your wallpaper", () => void api.deleteWallpaper(), err));
+      }
+    },
+    [commit, queue, flush, reportFailure],
+  );
+
+  const setMode = useCallback(
+    (mode: ModePref) => {
+      const next = { ...current.current, mode };
+      const theme = matchTheme(next);
+      commit({ ...next, theme });
+      queue({ mode, theme });
+    },
+    [commit, queue],
+  );
+
+  const setTheme = useCallback(
+    (key: string) => {
+      const t = THEMES.find((x) => x.key === key);
+      if (!t) return;
+      const hadCustom = current.current.wallpaper === "custom";
+      commit({ ...current.current, wallpaper: t.wall, style: t.style, mode: t.mode, theme: t.key });
+      queue({ wallpaper: t.wall, style: t.style, mode: t.mode, theme: t.key });
       if (hadCustom) {
         flush();
         api.deleteWallpaper().catch((err: Error) => reportFailure("remove your wallpaper", () => void api.deleteWallpaper(), err));
@@ -183,11 +221,11 @@ export function useAppearance(): AppearanceControls {
         return;
       }
       const { blob, seed } = resized;
-      commit({ ...previous, wallpaper: "custom", seed, customVersion: Date.now() });
+      commit({ ...previous, wallpaper: "custom", seed, customVersion: Date.now(), theme: null });
       try {
         const server = await api.putWallpaper(blob, seed);
         const version = server?.customVersion ?? current.current.customVersion;
-        commit({ ...current.current, wallpaper: "custom", seed: server?.seed ?? seed, customVersion: version });
+        commit({ ...current.current, wallpaper: "custom", seed: server?.seed ?? seed, customVersion: version, theme: null });
       } catch (err) {
         reportFailure("upload your wallpaper", () => void upload(file), err as Error);
       }
@@ -197,13 +235,15 @@ export function useAppearance(): AppearanceControls {
 
   const reset = useCallback(() => {
     const hadCustom = current.current.wallpaper === "custom";
-    commit(DEFAULT_APPEARANCE);
+    commit({ ...DEFAULT_APPEARANCE, mode: "dark", theme: "dusk-solid" });
     pending.current = {};
     window.clearTimeout(timer.current);
     const defaults: AppearancePatch = {
       style: DEFAULT_APPEARANCE.style,
       wallpaper: DEFAULT_APPEARANCE.wallpaper,
       blur: DEFAULT_APPEARANCE.blur,
+      mode: "dark",
+      theme: "dusk-solid",
     };
     const run = async () => {
       if (hadCustom) await api.deleteWallpaper();
@@ -212,5 +252,5 @@ export function useAppearance(): AppearanceControls {
     run().catch((err: Error) => reportFailure("reset your appearance", () => void run(), err));
   }, [commit, reportFailure]);
 
-  return { appearance, setStyle, setWallpaper, setBlur, upload, reset };
+  return { appearance, setStyle, setWallpaper, setMode, setTheme, setBlur, upload, reset };
 }

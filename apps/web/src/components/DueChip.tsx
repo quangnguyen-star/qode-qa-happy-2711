@@ -2,9 +2,9 @@ import type { DueTodo } from "@/lib/api";
 import { dueState, useDayTick, type DueKind } from "@/lib/due";
 
 const KIND_CLASS: Record<DueKind, string> = {
-  overdue: "border-[var(--color-destructive)] text-[var(--color-destructive)]",
-  today: "border-[var(--color-primary)] font-medium",
-  soon: "border-[var(--color-input)]",
+  overdue: "border-[var(--due-over,var(--color-destructive))] text-[var(--due-over,var(--color-destructive))]",
+  today: "border-[var(--due-today,var(--color-primary))] text-[var(--due-today,inherit)] font-medium",
+  soon: "border-[var(--color-input)] text-[var(--due-soon,inherit)]",
   upcoming: "border-[var(--color-input)] text-[var(--color-muted-foreground)]",
   doneLate: "border-[var(--color-input)] text-[var(--color-muted-foreground)]",
   none: "",

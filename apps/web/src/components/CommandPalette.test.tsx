@@ -13,7 +13,7 @@ const setStyle = vi.fn();
 const setWallpaper = vi.fn();
 const setBlur = vi.fn();
 vi.mock("@/hooks/useAppearance", () => ({
-  useAppearance: () => ({ appearance, setStyle, setWallpaper, setBlur }),
+  useAppearance: () => ({ appearance, setStyle, setWallpaper, setMode: vi.fn(), setTheme: vi.fn(), setBlur }),
 }));
 
 function Harness() {
