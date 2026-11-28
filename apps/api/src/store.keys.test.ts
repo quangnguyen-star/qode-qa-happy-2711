@@ -49,7 +49,7 @@ describe.skipIf(!schemaReady)("api keys and todo notes against the database", ()
     expect(await store.listApiKeys(a)).toEqual([]);
   });
 
-  it("adds notes only to own todos and returns them on reads", async () => {
+  it("appends notes to the description of own todos only", async () => {
     const a = await newUser();
     const b = await newUser();
     const todo = await store.createTodo(a, "t");
@@ -57,9 +57,9 @@ describe.skipIf(!schemaReady)("api keys and todo notes against the database", ()
     expect(await store.addTodoNote(b, todo.id, "no", "claude")).toBeNull();
     const note = await store.addTodoNote(a, todo.id, "yes", "claude");
     expect(note).toMatchObject({ body: "yes", source: "claude" });
-    expect((await store.listTodos(a))[0].notes).toEqual([note]);
+    expect((await store.listTodos(a))[0]).toMatchObject({ note: "yes", notes: [] });
     const renamed = await store.updateTodo(a, todo.id, { title: "renamed" });
-    expect(renamed).toMatchObject({ title: "renamed", notes: [note] });
+    expect(renamed).toMatchObject({ title: "renamed", note: "yes", notes: [] });
   });
 
   it("stores the annotation source", async () => {
