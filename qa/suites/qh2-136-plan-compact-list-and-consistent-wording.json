@@ -61,8 +61,13 @@
           "op": "assert",
           "intent": "the todo appears",
           "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} compact todo"
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} compact todo",
+              "exact": true,
+              "nth": 0
+            }
           }
         },
         {
@@ -85,7 +90,8 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "todo-row"
+              "name": "todo-row",
+              "nth": 0
             }
           }
         },
@@ -99,7 +105,8 @@
               "by": "role",
               "role": "checkbox",
               "name": "Mark \"QA RUN {{run_id}} compact todo\" as done",
-              "exact": true
+              "exact": true,
+              "nth": 0
             }
           }
         },
@@ -124,7 +131,8 @@
           "target": {
             "by": "text",
             "name": "QA RUN {{run_id}} compact todo",
-            "exact": true
+            "exact": true,
+            "nth": 0
           }
         },
         {
@@ -135,7 +143,7 @@
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Start date",
+              "name": "Start date for \"QA RUN {{run_id}} compact todo\"",
               "exact": false
             }
           }
@@ -148,7 +156,7 @@
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Expected end",
+              "name": "Expected end for \"QA RUN {{run_id}} compact todo\"",
               "exact": false
             }
           }
@@ -161,7 +169,7 @@
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Effort (hours)",
+              "name": "Effort (hours) for \"QA RUN {{run_id}} compact todo\"",
               "exact": false
             }
           }
@@ -174,7 +182,7 @@
             "kind": "hidden",
             "target": {
               "by": "label",
-              "name": "Due date",
+              "name": "Due date for \"QA RUN {{run_id}} compact todo\"",
               "exact": false
             }
           }
@@ -187,7 +195,8 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "image-picker-button"
+              "name": "image-picker-button",
+              "nth": 0
             }
           }
         }
@@ -241,8 +250,13 @@
           "op": "assert",
           "intent": "the todo appears",
           "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} compact todo"
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "QA RUN {{run_id}} compact todo",
+              "exact": true,
+              "nth": 0
+            }
           }
         },
         {
@@ -341,11 +355,81 @@
         },
         {
           "kind": "action",
+          "op": "fill",
+          "intent": "name a new list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-name"
+          },
+          "value": "QA RUN {{run_id}} list"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the list",
+          "target": {
+            "by": "testid",
+            "name": "new-list-submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new list chip appears",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "QA RUN {{run_id}} list",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "select the new list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "QA RUN {{run_id}} list",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new list chip is the selected one",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-chip-selected"
+            }
+          }
+        },
+        {
+          "kind": "action",
           "op": "click",
           "intent": "open the list menu",
           "target": {
-            "by": "testid",
-            "name": "list-menu"
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list menu is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-menu"
+            }
           }
         },
         {
@@ -356,8 +440,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "menuitem",
-              "name": "Rename",
+              "role": "button",
+              "name": "Rename list \"QA RUN {{run_id}} list\"",
               "exact": true
             }
           }
@@ -370,8 +454,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "menuitem",
-              "name": "Share",
+              "role": "button",
+              "name": "Share list \"QA RUN {{run_id}} list\"",
               "exact": true
             }
           }
@@ -384,8 +468,8 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "menuitem",
-              "name": "Delete",
+              "role": "button",
+              "name": "Delete list \"QA RUN {{run_id}} list\"",
               "exact": true
             }
           }
