@@ -1,141 +1,110 @@
-# fullstack-ts-starter
+# Todo app
 
-A minimal, opinionated full-stack TypeScript starter. Same shape as the source
-repos this was distilled from, with the rough edges fixed (npm workspaces, full
-`strict`, real Drizzle migrations, no host lock-in).
+A personal todo app: each person signs up with an email and password and sees only their own data.
 
-## Stack
+**Views** (routes in `apps/web/src/App.tsx`): List (`/`), Board, Timeline, Progress, Shared with me,
+Profile, Settings (API keys) and Workflow (custom stages).
 
-| Layer      | Choice                                                                        |
-| ---------- | ----------------------------------------------------------------------------- |
-| Language   | TypeScript (strict)                                                            |
-| Frontend   | React 19 + Vite, wouter (routing), TanStack Query                             |
-| UI         | Tailwind CSS 4 + shadcn/ui (Radix), lucide-react, recharts, framer-motion      |
-| Forms      | react-hook-form + @hookform/resolvers (Zod)                                    |
-| Backend    | Express 5 (helmet, cors, rate-limit, cookie-parser), esbuild bundle, pino      |
-| Database   | PostgreSQL + Drizzle ORM (drizzle-kit migrations) + drizzle-zod                |
-| Contract   | Zod in `@scaffold/shared`, plus OpenAPI → Orval codegen (Zod + React Query)    |
-| Testing    | Vitest, Testing Library + jsdom (web), supertest (API), Playwright (e2e), axe  |
-| Formatting | Prettier                                                                       |
+**Todo features** (routers in `apps/api/src/app.ts`): tags, priority, subtasks, notes, comments and
+activity, dates, PNG/JPEG attachments, saved filters, per-view annotations, lists and shared lists.
 
-## Layout
+The same data is reachable from an AI assistant through a built-in MCP server (below).
+Design rules for the UI: `docs/design-guidelines.md`.
 
-```
-apps/
-  api/               Express REST API              (@scaffold/api)
-  web/               React SPA                     (@scaffold/web)
-packages/
-  shared/            Hand-written Zod contract     (@scaffold/shared)
-  db/                Drizzle schema + client       (@scaffold/db)
-  api-spec/          openapi.yaml + orval.config   (@scaffold/api-spec)
-  api-zod/           generated Zod schemas         (@scaffold/api-zod)
-  api-client-react/  generated React Query hooks   (@scaffold/api-client-react)
-```
+## Run
 
-The demo app uses the hand-written `@scaffold/shared` + a typed `fetch` client
-(`apps/web/src/lib/api.ts`), which mirrors how the source repos actually work.
-The OpenAPI/Orval pipeline is wired and generates `@scaffold/api-zod` and
-`@scaffold/api-client-react`; use those hooks instead if you prefer spec-first.
-
-## Prerequisites
-
-- Node.js >= 20
-- A PostgreSQL database (local or remote): **only if the app stores data** (see
-  [Using the database](#using-the-database))
-
-## Setup
+Requires Node.js >= 20 and PostgreSQL (`DATABASE_URL` is required). `PORT` defaults to 5000.
 
 ```bash
 npm install
-cp .env.example .env          # set DATABASE_URL if the app uses the database
-npm run db:generate           # only with a database: create the SQL migration from the schema
-npm run db:migrate            # apply it (or: npm run db:push for prototyping)
+cp .env.example .env     # set DATABASE_URL (and PORT if you want another)
+npm run db:push          # create the schema
+npm run dev              # API on :5000, web dev server on :5173 (proxies /api)
 ```
 
-## Develop
+Production-style:
 
 ```bash
-npm run dev        # runs API (:5000) and web (:5173) together
-# or, in two terminals:
-npm run dev:api
-npm run dev:web
+npm run build            # builds web, then the API
+npm run start            # API serves the built web app too
 ```
 
-The web dev server proxies `/api` to the API, so open http://localhost:5173.
-
-## Build & run
-
-```bash
-npm run build      # builds web (dist/) then bundles the API
-npm run start      # serves the API, which also serves web/dist if present
-```
-
-## Run everything with Docker (one command)
-
-Brings up PostgreSQL and the app (API + built web) together. No local Node or
-Postgres needed.
+Docker (adds a local Postgres through the `local` profile; the app is on http://localhost:5000):
 
 ```bash
 docker compose --profile local up --build
-# open http://localhost:5000
 ```
 
-The `app` container applies the schema (`db:push`) on startup, then serves the
-API and the web bundle from a single Express process. Postgres data persists in
-the `pgdata` volume. Stop with `docker compose --profile local down` (add `-v` to wipe the DB).
-
-## On Fleet Control
-
-The fleet runs this app as containers in the coordinator's private docker: `bin/run`
-runs fleet.conf's `DOCKER_BUILD_CMD` / `DOCKER_START_CMD` (`docker compose build`, then
-`docker compose up`), with `$PORT` published and the workspace's own `DATABASE_URL`
-passed through — so the `local` Postgres profile is not started there. Without docker,
-`FLEET_RUNTIME=process bin/run` installs, builds and starts it as a plain Node process
-(with `DATABASE_URL` when the app uses the database).
-
-## Using the database
-
-The database is optional. The starter app stores nothing, so it runs and ships without
-`DATABASE_URL`, and Devfab doesn't ask for one.
-
-When a feature needs to store data:
-
-1. Add `"@scaffold/db": "*"` to `dependencies` in `apps/api/package.json`, then `npm install`.
-2. Define tables in `packages/db/src/schema.ts` and use `import { db } from "@scaffold/db"`
-   in API routes.
-3. That dependency is how Devfab knows the app needs a database: from then on it requires
-   `DATABASE_URL` before the app ships, and the start script syncs the schema (`db:push`).
-
-`apps/api/src/database.test.ts` fails if API code imports `@scaffold/db` without step 1, so
-an app can't ship with a database it doesn't declare.
-
-## Codegen (optional, spec-first)
+Checks:
 
 ```bash
-npm run codegen     # regenerate api-zod + api-client-react from packages/api-spec/openapi.yaml
-```
-
-## Test / typecheck / format
-
-```bash
+npm run test
 npm run typecheck
-npm run test                       # Vitest: API (supertest) + web (Testing Library)
-npm run test:e2e --workspace @scaffold/web   # Playwright (installs a browser on first run)
-npm run format                     # Prettier
 ```
 
-## Claude Code skills
+On Fleet Control the app runs from `compose.yaml` via `fleet.conf`/`bin/run` and uses the workspace's `DATABASE_URL`.
+`GET /api/health` returns `{"status":"ok"}`.
 
-`.claude/skills/` ships project skills that Claude Code loads automatically in this repo
-(and in repos created from it):
+## MCP endpoint
 
-- **replit-to-fleet** — migrate a Replit pnpm-workspace app onto this scaffold, make it
-  boot outside Replit, and add the Fleet Control run contract. Ask Claude to "migrate
-  <path-to-replit-app> onto the scaffold".
+`POST /mcp` is a stateless JSON-RPC 2.0 server (`apps/api/src/mcp/index.ts`) supporting `initialize`,
+`ping`, `tools/list` and `tools/call`. Other HTTP methods get 405. Authenticate with
+`Authorization: Bearer tdk_...`, an API key created under **Settings** (the page shows the MCP URL);
+a missing or bad key gets 401. Rate limit: 1000 requests per 15 minutes. Every tool acts only on the key
+owner's data. Signed-in users can list the same tools at `GET /api/mcp-tools`.
 
-## Adding to the contract
+```bash
+curl -X POST http://localhost:5000/mcp -H "Authorization: Bearer $TODO_API_KEY" \
+  -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
 
-1. Add/extend a schema in `packages/shared/src/index.ts`.
-2. Use it in an API route (`safeParse`) and in the web client (typed `api` calls).
-3. To store it, add a table in `packages/db/src/schema.ts` (and the `@scaffold/db` dependency,
-   see [Using the database](#using-the-database)), then `npm run db:generate && npm run db:migrate`.
+### Tools (33, from `apps/api/src/mcp/registry.ts`)
+
+Todos
+- `list_todos`: list your todos, optionally filtered
+- `get_todo`: one todo with description, subtasks, comments and activity
+- `create_todo`: create a todo
+- `update_todo`: update title, stage, priority or planning fields; stage changes obey the workflow
+- `move_todo`: move a todo to another stage, following the workflow
+- `delete_todo`: delete one of your todos
+
+Subtasks, notes, comments
+- `add_subtask`: add a subtask to a todo
+- `update_subtask`: update a subtask's title, done flag or position
+- `delete_subtask`: delete a subtask
+- `add_note`: append text to a todo's description
+- `add_comment`: post a comment on a todo, shown as via Claude
+
+Lists
+- `list_lists`: lists you own and lists shared with you (read-only)
+- `create_list`: create a list
+- `rename_list`: rename a list you own
+- `delete_list`: delete a list you own; its todos stay with no list
+- `move_todo_to_list`: move a todo into a list, or out with `listId` null
+
+Tags and filters
+- `list_tags`: every tag used on your todos
+- `add_tag`: add a tag to a todo (max 10 per todo)
+- `remove_tag`: remove a tag from a todo
+- `list_saved_filters`: list your saved filters
+
+Stages
+- `list_stages`: workflow stages and the stages each may move to
+- `create_stage`: create a workflow stage
+- `update_stage`: update a stage's name, color or allowed moves
+- `delete_stage`: delete a stage, moving its todos to another stage
+- `set_allowed_moves`: set which stages a stage may move to
+
+Attachments
+- `list_attachments`: a todo's images with a download link valid for 10 minutes
+- `add_attachment`: attach a PNG or JPEG (up to 2 MB, at most 3 per todo)
+- `delete_attachment`: remove an image from a todo
+
+Annotations
+- `annotate`: set the annotation on a todo for one view
+- `list_annotations`: list your annotations on one view
+- `update_annotation`: set the annotation on a todo for one view
+- `delete_annotation`: delete the annotation on a todo for one view
+
+Progress
+- `get_progress`: counts per category, completion percent, completed per day, overdue, effort, late count
