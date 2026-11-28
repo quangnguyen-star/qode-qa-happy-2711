@@ -211,7 +211,7 @@ test("a refused tick shows the server message", async () => {
 test("the add form shows every error at once, focuses the first invalid field and clears as fixed", async () => {
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByLabelText("Start date"), "2026-05-10");
-  await userEvent.type(screen.getByLabelText("Due date"), "2026-05-01");
+  await userEvent.type(screen.getByLabelText("New todo expected end"), "2026-05-01");
   await userEvent.type(screen.getByLabelText("Effort (hours)"), "1000");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect(await screen.findByText("Title is required")).toBeTruthy();
