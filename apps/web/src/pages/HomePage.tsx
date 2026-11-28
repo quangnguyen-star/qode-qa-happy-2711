@@ -155,8 +155,13 @@ export default function HomePage() {
     setDeleting(null);
   }, [deleting]);
 
+  function undoDone(t: Todo) {
+    const previous = t.stageId ?? t.stage?.id;
+    void (previous ? api.setTodoStage(t.id, previous) : api.setTodoDone(t.id, false)).then(refresh);
+  }
+
   async function onToggle(t: Todo) {
-    if (!isDoneTodo(t) && !(await confirmDone(t))) return;
+    if (!isDoneTodo(t) && !(await confirmDone(t, () => undoDone(t)))) return;
     toggle.mutate(t);
   }
 

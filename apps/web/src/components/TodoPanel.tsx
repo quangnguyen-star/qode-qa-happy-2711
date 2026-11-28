@@ -103,7 +103,7 @@ function StageField({ todo, onSave }: { todo: TodoDetail; onSave: (stageId: stri
   async function change(stageId: string) {
     setError(null);
     const target = list.find((s) => s.id === stageId);
-    if (target?.category === "done" && todo.stage?.category !== "done" && !(await confirmDone(todo))) return;
+    if (target?.category === "done" && todo.stage?.category !== "done" && !(await confirmDone(todo, () => void onSave(current).catch(() => undefined)))) return;
     try {
       await onSave(stageId);
     } catch (err) {

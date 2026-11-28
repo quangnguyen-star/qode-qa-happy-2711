@@ -21,7 +21,7 @@ export function SortMenu({
   onChange: (key: SortKey | null, dir: SortDir) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="Sort todos" className="flex flex-wrap items-center gap-2">
       <label htmlFor="sort-key" className="sr-only">
         Sort by
       </label>

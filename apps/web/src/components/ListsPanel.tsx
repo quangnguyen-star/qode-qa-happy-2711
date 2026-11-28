@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useDismiss } from "@/components/FilterBar";
+import { SharePopover } from "@/components/SharePopover";
 import { api, type List } from "@/lib/api";
 import { useSaveFailed } from "@/lib/use-save-failed";
 
@@ -78,6 +79,8 @@ export function ListsPanel({ selected, onSelect }: Props) {
     setDeleting(null);
   }, [deleting]);
 
+  const closeShare = useCallback(() => setSharing(null), []);
+
   function onCreate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -121,7 +124,7 @@ export function ListsPanel({ selected, onSelect }: Props) {
           </Button>
         </li>
         {items.map((l) => (
-          <li key={l.id} data-testid="list-item" className="flex flex-wrap items-center gap-2">
+          <li key={l.id} data-testid="list-item" className="relative flex flex-wrap items-center gap-2">
             {renaming === l.id ? (
               <form onSubmit={(e) => onRename(e, l.id)} noValidate className="flex flex-wrap items-end gap-2">
                 <Field id={`rename-list-${l.id}`} label="List name" error={renameError ?? undefined}>
@@ -170,7 +173,7 @@ export function ListsPanel({ selected, onSelect }: Props) {
                 />
               </>
             )}
-            {sharing === l.id && <ShareDialog list={l} onClose={() => setSharing(null)} />}
+            {sharing === l.id && <SharePopover list={l} onClose={closeShare} />}
           </li>
         ))}
       </ul>
@@ -222,18 +225,49 @@ function ListMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const pick = (fn: () => void) => () => {
     setOpen(false);
     fn();
   };
+
+  useEffect(() => {
+    if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [open]);
+
+  function onMenuKeyDown(e: React.KeyboardEvent) {
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const move = (i: number) => {
+      e.preventDefault();
+      items[(i + items.length) % items.length]?.focus();
+    };
+    if (e.key === "ArrowDown") move(at + 1);
+    else if (e.key === "ArrowUp") move(at - 1);
+    else if (e.key === "Home") move(0);
+    else if (e.key === "End") move(items.length - 1);
+    else if (e.key === "Escape" || e.key === "Tab") {
+      if (e.key === "Escape") e.stopPropagation();
+      setOpen(false);
+      if (e.key === "Escape") toggleRef.current?.focus();
+    }
+  }
   return (
     <div ref={ref} className="relative">
       <Button
+        ref={toggleRef}
         type="button"
         variant="ghost"
         size="sm"
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-haspopup="menu"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
         aria-label={`Actions for list "${list.name}"`}
         data-testid={`list-menu-toggle-${list.id}`}
         onClick={() => setOpen((v) => !v)}
@@ -242,13 +276,17 @@ function ListMenu({
       </Button>
       {open && (
         <div
-          role="group"
+          ref={menuRef}
+          role="menu"
           aria-label={`Actions for list "${list.name}"`}
+          onKeyDown={onMenuKeyDown}
           data-testid="list-menu"
           className="absolute left-0 z-20 mt-1 flex w-36 flex-col gap-1 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
         >
           <Button
             type="button"
+            role="menuitem"
+            tabIndex={-1}
             variant="ghost"
             size="sm"
             className="justify-start"
@@ -259,6 +297,8 @@ function ListMenu({
           </Button>
           <Button
             type="button"
+            role="menuitem"
+            tabIndex={-1}
             variant="ghost"
             size="sm"
             className="justify-start"
@@ -270,6 +310,8 @@ function ListMenu({
           </Button>
           <Button
             type="button"
+            role="menuitem"
+            tabIndex={-1}
             variant="destructive"
             size="sm"
             className="justify-start"
@@ -280,128 +322,6 @@ function ListMenu({
             Delete
           </Button>
         </div>
-      )}
-    </div>
-  );
-}
-
-function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const saveFailed = useSaveFailed();
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
-  const sharesKey = ["list-shares", list.id] as const;
-
-  const shares = useQuery({ queryKey: sharesKey, queryFn: () => api.listShares(list.id) });
-  const recipients = Array.isArray(shares.data) ? shares.data : [];
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: sharesKey });
-    return queryClient.invalidateQueries({ queryKey: LISTS_KEY });
-  };
-
-  const add = useMutation({
-    mutationFn: (e: string) => api.shareList(list.id, e),
-    onSuccess: (res) => {
-      setEmail("");
-      setNotice(res.message);
-      toast.show({ message: res.message, tone: "success" });
-      return refresh();
-    },
-    onError: (err: Error, e) => {
-      setError(err.message);
-      saveFailed("share the list", () => add.mutate(e));
-    },
-  });
-  const unshare = useMutation({
-    mutationFn: (shareId: string) => api.unshareList(list.id, shareId),
-    onSuccess: refresh,
-    onError: (err: Error, shareId) => {
-      setError(err.message);
-      saveFailed("remove the share", () => unshare.mutate(shareId));
-    },
-  });
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-    const trimmed = email.trim();
-    if (!trimmed) {
-      setEmailError("Email is required");
-      emailRef.current?.focus();
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setEmailError("Enter a valid email address");
-      emailRef.current?.focus();
-      return;
-    }
-    setEmailError(null);
-    add.mutate(trimmed);
-  }
-
-  return (
-    <div
-      role="dialog"
-      aria-label={`Share list "${list.name}"`}
-      className="w-full space-y-2 rounded-md border border-[var(--color-input)] p-3"
-    >
-      <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-2">
-        <Field id={`share-email-${list.id}`} label="Email address" error={emailError ?? undefined}>
-          <Input
-            ref={emailRef}
-            type="email"
-            data-testid="share-email"
-            aria-label="Share with email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.target.value.trim())) setEmailError(null);
-            }}
-          />
-        </Field>
-        <Button type="submit" size="sm" data-testid="share-submit" disabled={add.isPending}>
-          Share
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-          Close
-        </Button>
-      </form>
-      {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" data-testid="share-notice" className="text-sm text-[var(--color-muted-foreground)]">
-          {notice}
-        </p>
-      )}
-      {recipients.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">Not shared with anyone</p>
-      ) : (
-        <ul className="space-y-1">
-          {recipients.map((r) => (
-            <li key={r.id} className="flex items-center gap-2 text-sm">
-              <span className="flex-1">{r.email}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid="share-remove"
-                aria-label={`Stop sharing with ${r.email}`}
-                onClick={() => unshare.mutate(r.id)}
-              >
-                Stop sharing
-              </Button>
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );

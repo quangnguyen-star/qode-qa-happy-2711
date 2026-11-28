@@ -52,6 +52,13 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
   }, [location]);
 
   useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  useEffect(() => {
     document.title = title ? `${title} - qa-happy-2711` : "qa-happy-2711";
   }, [title]);
 
@@ -112,7 +119,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children }: AppS
             id="primary-nav"
             aria-label="Primary"
             data-tour="view-switcher"
-            className={`${menuOpen ? "flex" : "hidden"} flex-col gap-1 text-sm md:flex md:flex-row md:flex-wrap md:items-center md:gap-4`}
+            className={`${menuOpen ? "flex max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:rounded-t-lg max-md:border-t max-md:border-[var(--color-input)] max-md:bg-[var(--color-background)] max-md:p-4 max-md:shadow-lg" : "hidden"} flex-col gap-1 text-sm md:flex md:flex-row md:flex-wrap md:items-center md:gap-4`}
           >
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.href, location);
