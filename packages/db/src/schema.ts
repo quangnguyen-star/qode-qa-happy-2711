@@ -290,8 +290,10 @@ export const userAppearance = pgTable("user_appearance", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   style: text("style").notNull().default("solid"),
-  wallpaper: text("wallpaper").notNull().default("forest"),
+  wallpaper: text("wallpaper").notNull().default("dusk"),
   blur: boolean("blur").notNull().default(true),
+  mode: text("mode").notNull().default("dark"),
+  theme: text("theme"),
   seed: text("seed"),
   customWebp: bytea("custom_webp"),
   updatedAt: timestamp("updated_at", { withTimezone: true }),

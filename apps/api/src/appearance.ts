@@ -3,18 +3,19 @@ import express, { Router, type ErrorRequestHandler } from "express";
 import type { User } from "@scaffold/shared";
 import { requireUser } from "./auth";
 import { apiLimiter } from "./rateLimit";
-import { APPEARANCE_STYLES, APPEARANCE_WALLPAPERS, type Store } from "./store";
+import { APPEARANCE_MODES, APPEARANCE_STYLES, APPEARANCE_WALLPAPERS, type Store } from "./store";
 
 export const MAX_WALLPAPER_BYTES = 600 * 1024;
 const WEBP = "image/webp";
+export const THEMES = ["dusk-solid", "autumn-glass", "mist-material", "nebula-terminal", "neon-glass", "blush-light", "dunes-light", "alpine-light"] as const;
 const SEED = /^#[0-9a-fA-F]{6}$/;
 
-type Patch = { style?: (typeof APPEARANCE_STYLES)[number]; wallpaper?: (typeof APPEARANCE_WALLPAPERS)[number]; blur?: boolean };
+type Patch = { style?: (typeof APPEARANCE_STYLES)[number]; wallpaper?: (typeof APPEARANCE_WALLPAPERS)[number]; blur?: boolean; mode?: (typeof APPEARANCE_MODES)[number]; theme?: (typeof THEMES)[number] | null };
 
 /** Null when the body holds anything other than known fields with valid values. */
 function parsePatch(body: unknown): Patch | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
-  const { style, wallpaper, blur, ...rest } = body as Record<string, unknown>;
+  const { style, wallpaper, blur, mode, theme, ...rest } = body as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return null;
   const patch: Patch = {};
   if (style !== undefined) {
@@ -28,6 +29,14 @@ function parsePatch(body: unknown): Patch | null {
   if (blur !== undefined) {
     if (typeof blur !== "boolean") return null;
     patch.blur = blur;
+  }
+  if (mode !== undefined) {
+    if (!(APPEARANCE_MODES as readonly unknown[]).includes(mode)) return null;
+    patch.mode = mode as Patch["mode"];
+  }
+  if (theme !== undefined) {
+    if (theme !== null && !(THEMES as readonly unknown[]).includes(theme)) return null;
+    patch.theme = theme as Patch["theme"];
   }
   return patch;
 }
@@ -96,7 +105,7 @@ export function appearanceRouter(store: Store): Router {
   router.put("/", async (req, res) => {
     const patch = parsePatch(req.body);
     if (!patch) {
-      res.status(400).json({ error: "style, wallpaper and blur must be valid values" });
+      res.status(400).json({ error: "style, wallpaper, blur, mode and theme must be valid values" });
       return;
     }
     if (patch.wallpaper === "custom") {

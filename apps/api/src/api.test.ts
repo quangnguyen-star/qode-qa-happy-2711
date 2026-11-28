@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type Annotation, type ApiKey, type Attachment, type Comment, type List, type SavedFilter, type SortDir, type SortKey, type Stage, type Subtask, type ThreadItem, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import { hashToken } from "./auth";
-import { ATTACHMENT_LINK_TTL_MS, DEFAULT_APPEARANCE, defaultSortDir, type Appearance, NOTE_TOO_LONG, type Store, type UserRecord } from "./store";
+import { ATTACHMENT_LINK_TTL_MS, DEFAULT_APPEARANCE, defaultSortDir, type Appearance, NOTE_TOO_LONG, type Store, toAppearance, type UserRecord } from "./store";
 
 // Generated per run so no credential-shaped literal lives in the file.
 const validPassword = randomUUID();
@@ -93,7 +93,7 @@ let invites: { id: string; listId: string; email: string }[] = [];
     const row = appearanceRows.get(userId);
     if (!row) return { ...DEFAULT_APPEARANCE };
     const custom = row.wallpaper === "custom" && row.webp !== null;
-    return { style: row.style, wallpaper: row.wallpaper, blur: row.blur, seed: custom ? row.seed : null, customVersion: custom ? row.version : null };
+    return { style: row.style, wallpaper: row.wallpaper === ("forest" as string) ? "mist" : row.wallpaper, blur: row.blur, mode: row.mode, theme: row.theme, seed: custom ? row.seed : null, customVersion: custom ? row.version : null };
   };
   const savedFilters: (SavedFilter & { userId: string })[] = [];
   const asFilter = ({ userId: _userId, ...filter }: (typeof savedFilters)[number]): SavedFilter => filter;
@@ -491,7 +491,7 @@ let invites: { id: string; listId: string; email: string }[] = [];
     },
     async setWallpaper(userId, upload) {
       const row = appearanceRows.get(userId) ?? { ...DEFAULT_APPEARANCE, webp: null as Buffer | null, version: 0 };
-      Object.assign(row, upload ? { wallpaper: "custom", seed: upload.seed, webp: upload.webp } : { wallpaper: "forest", seed: null, webp: null });
+      Object.assign(row, upload ? { wallpaper: "custom", seed: upload.seed, webp: upload.webp } : { wallpaper: "dusk", seed: null, webp: null });
       row.version += 1;
       appearanceRows.set(userId, row);
       return appearanceOf(userId);
@@ -1956,17 +1956,31 @@ describe("appearance", () => {
   it("defaults for a new user", async () => {
     const { app, cookie } = await user();
     const res = await request(app).get("/api/appearance").set("Cookie", cookie);
-    expect(res.body).toEqual({ style: "solid", wallpaper: "forest", blur: true, seed: null, customVersion: null });
+    expect(res.body).toEqual({ style: "solid", wallpaper: "dusk", blur: true, mode: "dark", theme: "dusk-solid", seed: null, customVersion: null });
   });
 
   it("updates valid fields and rejects bad values", async () => {
     const { app, cookie } = await user();
     const ok = await request(app).put("/api/appearance").set("Cookie", cookie).send({ style: "glass", blur: false });
-    expect(ok.body).toMatchObject({ style: "glass", wallpaper: "forest", blur: false });
-    for (const body of [{ style: "neon" }, { wallpaper: "mars" }, { blur: "yes" }, { wallpaper: "custom" }, { other: 1 }]) {
+    expect(ok.body).toMatchObject({ style: "glass", wallpaper: "dusk", blur: false });
+    for (const body of [{ style: "neon" }, { wallpaper: "mars" }, { blur: "yes" }, { wallpaper: "custom" }, { mode: "sepia" }, { theme: "nope" }, { theme: 5 }, { other: 1 }]) {
       expect((await request(app).put("/api/appearance").set("Cookie", cookie).send(body)).status).toBe(400);
     }
     expect((await request(app).get("/api/appearance").set("Cookie", cookie)).body.style).toBe("glass");
+  });
+
+  it("persists mode and theme, and accepts a null theme", async () => {
+    const { app, cookie } = await user();
+    const put = (body: object) => request(app).put("/api/appearance").set("Cookie", cookie).send(body);
+    expect((await put({ mode: "light" })).body).toMatchObject({ mode: "light", theme: "dusk-solid" });
+    expect((await put({ theme: "neon-glass", wallpaper: "neon" })).body).toMatchObject({ mode: "light", theme: "neon-glass", wallpaper: "neon" });
+    expect((await request(app).get("/api/appearance").set("Cookie", cookie)).body).toMatchObject({ mode: "light", theme: "neon-glass" });
+    expect((await put({ theme: null })).body.theme).toBeNull();
+  });
+
+  it("maps a stored legacy forest wallpaper to mist", () => {
+    const row = { userId: "u", style: "solid", wallpaper: "forest", blur: true, mode: "dark", theme: null, seed: null, customWebp: null, updatedAt: null };
+    expect(toAppearance(row).wallpaper).toBe("mist");
   });
 
   it("stores an uploaded wallpaper and serves it immutably", async () => {
@@ -2000,7 +2014,7 @@ describe("appearance", () => {
     const upload = () => request(app).put("/api/appearance/wallpaper").set("Cookie", cookie).set("Content-Type", "image/webp").set("X-Seed", "#000000").send(webp);
     await upload();
     const del = await request(app).delete("/api/appearance/wallpaper").set("Cookie", cookie);
-    expect(del.body).toMatchObject({ wallpaper: "forest", seed: null, customVersion: null });
+    expect(del.body).toMatchObject({ wallpaper: "dusk", seed: null, customVersion: null });
     expect((await request(app).get("/api/appearance/wallpaper").set("Cookie", cookie)).status).toBe(404);
     await upload();
     const preset = await request(app).put("/api/appearance").set("Cookie", cookie).send({ wallpaper: "dusk" });

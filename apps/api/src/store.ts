@@ -38,17 +38,21 @@ export const NOTE_TOO_LONG = "Adding this note would make the description longer
 export type AddSubtaskResult = Subtask | "not_found" | "limit";
 
 export const APPEARANCE_STYLES = ["solid", "glass", "material", "terminal"] as const;
-export const APPEARANCE_WALLPAPERS = ["dusk", "larch", "nebula", "forest", "custom"] as const;
+export const APPEARANCE_WALLPAPERS = ["larch", "dusk", "blush", "mist", "nebula", "dunes", "neon", "alpine", "custom"] as const;
+export const APPEARANCE_MODES = ["dark", "light", "auto"] as const;
 export type Appearance = {
   style: (typeof APPEARANCE_STYLES)[number];
   wallpaper: (typeof APPEARANCE_WALLPAPERS)[number];
   blur: boolean;
+  mode: (typeof APPEARANCE_MODES)[number];
+  /** One of the THEMES keys in appearance.ts, or null when none was chosen. */
+  theme: string | null;
   seed: string | null;
   /** Changes with every upload so the immutable wallpaper URL can be cached forever. Null unless the wallpaper is custom. */
   customVersion: number | null;
 };
-export type AppearancePatch = Partial<Pick<Appearance, "style" | "wallpaper" | "blur">>;
-export const DEFAULT_APPEARANCE: Appearance = { style: "solid", wallpaper: "forest", blur: true, seed: null, customVersion: null };
+export type AppearancePatch = Partial<Pick<Appearance, "style" | "wallpaper" | "blur" | "mode" | "theme">>;
+export const DEFAULT_APPEARANCE: Appearance = { style: "solid", wallpaper: "dusk", blur: true, mode: "dark", theme: "dusk-solid", seed: null, customVersion: null };
 
 export type SavedFilterResult = SavedFilter | "duplicate";
 
@@ -249,13 +253,15 @@ function toSubtask(row: typeof todoSubtasks.$inferSelect): Subtask {
   return { id: row.id, title: row.title, done: row.done, position: row.position };
 }
 
-function toAppearance(row: typeof userAppearance.$inferSelect | undefined): Appearance {
+export function toAppearance(row: typeof userAppearance.$inferSelect | undefined): Appearance {
   if (!row) return { ...DEFAULT_APPEARANCE };
   const custom = row.wallpaper === "custom" && row.customWebp !== null;
   return {
     style: row.style as Appearance["style"],
-    wallpaper: row.wallpaper as Appearance["wallpaper"],
+    wallpaper: (row.wallpaper === "forest" ? "mist" : row.wallpaper) as Appearance["wallpaper"],
     blur: row.blur,
+    mode: row.mode as Appearance["mode"],
+    theme: row.theme,
     seed: custom ? row.seed : null,
     customVersion: custom ? (row.updatedAt?.getTime() ?? 0) : null,
   };
@@ -1270,7 +1276,7 @@ export function createDbStore(): Store {
     async setWallpaper(userId, upload) {
       const set = upload
         ? { wallpaper: "custom", seed: upload.seed, customWebp: upload.webp, updatedAt: new Date() }
-        : { wallpaper: "forest", seed: null, customWebp: null, updatedAt: new Date() };
+        : { wallpaper: "dusk", seed: null, customWebp: null, updatedAt: new Date() };
       const [row] = await db
         .insert(userAppearance)
         .values({ userId, ...set })
