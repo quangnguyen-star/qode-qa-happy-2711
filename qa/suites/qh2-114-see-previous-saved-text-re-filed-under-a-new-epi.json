@@ -1,0 +1,544 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-114-help-tour-connect-claude",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-114-help-tour-connect-claude",
+    "email": "qa+qh2-114-help-tour-connect-claude@gomu.ai",
+    "tag": "QA RUN qh2-114-help-tour-connect-claude"
+  },
+  "scenarios": [
+    {
+      "name": "First-run tour: step through with Next and Back, skip, and it stays gone after reload",
+      "tags": [
+        "happy-path",
+        "tour"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list page as a first-time user",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour shows its Next button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour shows a step counter",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "1 of"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "go to the next step",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Next"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the counter moved to step 2",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "2 of"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "go back a step",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Back"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the counter is back at step 1",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "1 of"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "skip the tour",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Skip"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour is gone after Skip",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list page is shown again",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour does not return after reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next"
+            }
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Help: open from the navigation, read every section, and reopen the tour",
+      "tags": [
+        "happy-path",
+        "help"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings (no tour on this page)",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Help link is in the main navigation",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Help",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open Help from the navigation",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Help",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "we are on /help",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/help"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-todos is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-todos"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-lists-sharing is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-lists-sharing"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-notes is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-notes"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-attachments is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-attachments"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-tags-filters is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-tags-filters"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-priority-subtasks is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-priority-subtasks"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-views is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-views"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-stages is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-stages"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-annotations is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-annotations"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-planning is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-planning"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-comments-activity is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-comments-activity"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-dark-mode is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-dark-mode"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "section help-api-keys is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "help-api-keys"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "restart the tour from Help",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Take the tour again"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour restarts on the list page",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour's Next button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tour counter starts at step 1",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "1 of"
+            }
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "A signed-out visitor opening Help is sent to the login page",
+      "tags": [
+        "happy-path",
+        "auth"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /help while signed out",
+          "url": "/help"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "redirected to the login page",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Settings: Connect Claude guide shows URL, header and tools, and the copy button confirms; README matches",
+      "tags": [
+        "happy-path",
+        "settings",
+        "docs"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the connection URL is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-url"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Authorization header hint is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-auth-hint"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tool list is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tools"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click the copy button",
+          "target": {
+            "by": "testid",
+            "name": "copy-mcp-url"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the button confirms with Copied",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Copied"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "check the README mentions /mcp and the tools",
+          "script": "readme_check.sh",
+          "args": [],
+          "capture": {
+            "mentions_mcp": "$.mentions_mcp",
+            "mentions_tools": "$.mentions_tools"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "README mentions /mcp",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mentions_mcp",
+            "value": "yes"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "README lists the tools",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mentions_tools",
+            "value": "yes"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}
