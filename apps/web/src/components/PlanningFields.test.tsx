@@ -11,6 +11,16 @@ const planned: DueTodo = {
   startDate: "2026-11-10",
   dueDate: "2026-11-20",
   effortHours: 2,
+  stageId: "s-todo",
+  stage: { id: "s-todo", name: "To do", color: "#111111", category: "not_started" },
+  position: 0,
+  endDate: null,
+  listId: null,
+  note: null,
+  tags: [],
+  priority: "none",
+  subtaskCount: 0,
+  subtasksDone: 0,
 };
 
 test("parseEffort accepts 0-999 with one decimal", () => {

@@ -19,8 +19,8 @@ const days = Array.from({ length: 14 }, (_, i) => ({
 const stats = (over: Partial<TodoStats> = {}): TodoStats => ({
   counts: { byCategory: { backlog: 1, notStarted: 2, inProgress: 2, done: 5, cancelled: 4 }, total: 10 },
   byStage: [
-    { stageId: "s1", name: "Ideas", color: "#111111", category: "backlog", count: 1 },
-    { stageId: "s2", name: "Dropped", color: "#222222", category: "cancelled", count: 4 },
+    { id: "s1", stageId: "s1", name: "Ideas", color: "#111111", category: "backlog", count: 1 },
+    { id: "s2", stageId: "s2", name: "Dropped", color: "#222222", category: "cancelled", count: 4 },
   ],
   completionPercent: 50,
   overdue: 1,

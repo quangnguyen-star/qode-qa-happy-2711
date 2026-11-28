@@ -13,7 +13,7 @@ export function commentsRouter(store: Store): Router {
 
   const userId = (locals: Record<string, unknown>) => (locals.user as User).id;
 
-  router.post("/", async (req, res) => {
+  router.post<{ id: string }>("/", async (req, res) => {
     const detail = await store.getTodoDetail(userId(res.locals), req.params.id);
     if (!detail) {
       res.status(404).json({ error: "Todo not found" });
@@ -36,7 +36,7 @@ export function commentsRouter(store: Store): Router {
     res.status(201).json(comment);
   });
 
-  router.patch("/:cid", async (req, res) => {
+  router.patch<{ id: string; cid: string }>("/:cid", async (req, res) => {
     const parsed = CommentBodySchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: BODY_ERROR });
@@ -50,7 +50,7 @@ export function commentsRouter(store: Store): Router {
     res.json(comment);
   });
 
-  router.delete("/:cid", async (req, res) => {
+  router.delete<{ id: string; cid: string }>("/:cid", async (req, res) => {
     if (!(await store.deleteComment(userId(res.locals), req.params.id, req.params.cid))) {
       res.status(404).json(NOT_FOUND);
       return;

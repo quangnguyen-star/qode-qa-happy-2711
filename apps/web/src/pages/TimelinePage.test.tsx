@@ -4,15 +4,30 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo } from "@/lib/api";
 import TimelinePage, { fromDay, moveHandle, spanOf, toDay, windowOf } from "./TimelinePage";
 
-const todo = (over: Partial<DueTodo>): DueTodo => ({
-  id: "a",
-  title: "Plan",
-  done: false,
-  createdAt: "2026-01-01",
-  dueDate: null,
-  startDate: null,
-  ...over,
-});
+const todo = (over: Partial<DueTodo>): DueTodo => {
+  const category = over.done ? "done" : "not_started";
+  return {
+    id: "a",
+    title: "Plan",
+    done: false,
+    createdAt: "2026-01-01",
+    dueDate: null,
+    startDate: null,
+    stageId: `s-${category}`,
+    stage: { id: `s-${category}`, name: over.done ? "Done" : "To do", color: "#111111", category },
+    position: 0,
+    effortHours: null,
+    endDate: null,
+    listId: null,
+    note: null,
+    tags: [],
+    priority: "none",
+    subtaskCount: 0,
+    subtasksDone: 0,
+    ...over,
+  };
+};
+
 
 const mocks = vi.hoisted(() => ({
   listTodos: vi.fn(),

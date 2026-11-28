@@ -104,11 +104,11 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
     expect(made.effortHours).toBe(12.5);
     expect(made.endDate).toBeNull();
     const done = await store.updateTodo(id, made.id, { done: true, effortHours: 999 });
-    if (!done || done === "start_after_due") throw new Error("todo not updated");
+    if (!done || done === "start_after_due" || "refused" in done) throw new Error("todo not updated");
     expect(done.effortHours).toBe(999);
     expect(done.endDate).toBe(today());
     const reopened = await store.updateTodo(id, made.id, { done: false, effortHours: null });
-    if (!reopened || reopened === "start_after_due") throw new Error("todo not updated");
+    if (!reopened || reopened === "start_after_due" || "refused" in reopened) throw new Error("todo not updated");
     expect(reopened.effortHours).toBeNull();
     expect(reopened.endDate).toBeNull();
   });

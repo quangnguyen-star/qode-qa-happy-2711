@@ -272,7 +272,7 @@ async function withStages(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> 
 
 const defaultAttachmentName = (contentType: string) => (contentType === "image/png" ? "image.png" : "image.jpg");
 
-function toAttachment(row: Omit<typeof todoAttachments.$inferSelect, "data">): Attachment {
+function toAttachment(row: Pick<typeof todoAttachments.$inferSelect, "id" | "contentType" | "size" | "createdAt">): Attachment {
   return {
     id: row.id,
     contentType: row.contentType as Attachment["contentType"],

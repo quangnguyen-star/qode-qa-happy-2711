@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { EffortField } from "@/components/PlanningFields";
-import { api, type DueTodo } from "@/lib/api";
+import { api, type DueTodo, type PlanningPatch } from "@/lib/api";
 import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
@@ -75,9 +75,7 @@ export function moveHandle(span: Span, handle: Handle, delta: number): Span {
   return { ...span, end: Math.max(span.end + delta, span.start) };
 }
 
-type DatePatch = { startDate?: string; dueDate?: string; effortHours?: number | null };
-
-function patchFor(handle: Handle, next: Span): DatePatch {
+function patchFor(handle: Handle, next: Span): PlanningPatch {
   return handle === "start" ? { startDate: fromDay(next.start) } : { dueDate: fromDay(next.end) };
 }
 
@@ -141,7 +139,7 @@ export default function TimelinePage() {
   const todos = useQuery({ queryKey: TIMELINE_KEY, queryFn: () => api.listTodos() });
 
   const save = useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: DatePatch }) => api.setTodoDates(id, patch),
+    mutationFn: ({ id, patch }: { id: string; patch: PlanningPatch }) => api.setTodoDates(id, patch),
     onMutate: async ({ id, patch }) => {
       setError(null);
       await queryClient.cancelQueries({ queryKey: TIMELINE_KEY });

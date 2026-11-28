@@ -253,7 +253,7 @@ export function todosRouter(store: Store): Router {
     res.status(204).end();
   });
 
-  router.post("/:id/attachments", imageBody, async (req, res) => {
+  router.post<{ id: string }>("/:id/attachments", imageBody, async (req, res) => {
     const body: unknown = req.body;
     if (!Buffer.isBuffer(body) || body.length === 0) {
       res.status(400).json({ error: "Image body is empty" });

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type Annotation, type ApiKey, type Attachment, type Comment, type List, type SavedFilter, type SortDir, type SortKey, type Stage, type Subtask, type ThreadItem, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import { hashToken } from "./auth";
-import { defaultSortDir, NOTE_TOO_LONG, type Store, type UserRecord } from "./store";
+import { ATTACHMENT_LINK_TTL_MS, defaultSortDir, NOTE_TOO_LONG, type Store, type UserRecord } from "./store";
 
 // Generated per run so no credential-shaped literal lives in the file.
 const validPassword = randomUUID();
@@ -19,6 +19,7 @@ function memoryStore() {
   const lists: { id: string; userId: string; name: string; createdAt: string }[] = [];
   const apiKeys: (ApiKey & { userId: string; tokenHash: string; revoked: boolean })[] = [];
   const notes: (TodoNote & { todoId: string })[] = [];
+  const links = new Map<string, { attId: string; expiresAt: number }>();
   const annotations: Annotation[] = [];
   const annotationOwners = new Map<string, string>();
   const findAnnotation = (userId: string, todoId: string, view: string) =>
@@ -380,6 +381,20 @@ function memoryStore() {
       atts.splice(i, 1);
       return true;
     },
+    async createAttachmentLink(userId, todoId, attId) {
+      const a = atts.find((x) => x.meta.id === attId && x.todoId === todoId && x.userId === userId);
+      if (!a) return null;
+      const token = randomUUID();
+      const expiresAt = Date.now() + ATTACHMENT_LINK_TTL_MS;
+      links.set(token, { attId, expiresAt });
+      return { token, expiresAt: new Date(expiresAt).toISOString() };
+    },
+    async resolveAttachmentLink(token) {
+      const link = links.get(token);
+      if (!link || link.expiresAt <= Date.now()) return null;
+      const a = atts.find((x) => x.meta.id === link.attId);
+      return a ? { contentType: a.contentType, data: a.data } : null;
+    },
     async listAnnotations(userId, view) {
       return annotations.filter((a) => annotationOwners.get(a.id) === userId && a.view === view);
     },
@@ -604,7 +619,7 @@ async function stageByName(app: ReturnType<typeof createApp>, cookie: string, na
   return found;
 }
 
-async function signup(app: ReturnType<typeof createApp>, email: string, password = validPassword) {
+async function signup(app: ReturnType<typeof createApp>, email: string, password: string = validPassword) {
   const res = await request(app).post("/api/auth/signup").send({ email, password });
   const cookie = (res.headers["set-cookie"] as unknown as string[] | undefined)?.[0]?.split(";")[0] ?? "";
   return { res, cookie };

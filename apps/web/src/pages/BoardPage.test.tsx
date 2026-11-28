@@ -21,6 +21,14 @@ const todo = (id: string, stageId: string, position: number): DueTodo => ({
   stageId,
   stage: { id: stageId, name: stageOf(stageId).name, color: stageOf(stageId).color, category: stageOf(stageId).category },
   position,
+  effortHours: null,
+  endDate: null,
+  listId: null,
+  note: null,
+  tags: [],
+  priority: "none",
+  subtaskCount: 0,
+  subtasksDone: 0,
 });
 
 const mocks = vi.hoisted(() => ({
