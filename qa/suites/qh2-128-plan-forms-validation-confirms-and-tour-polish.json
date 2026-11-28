@@ -45,8 +45,10 @@
           "op": "click",
           "intent": "submit with empty fields",
           "target": {
-            "by": "testid",
-            "name": "submit"
+            "by": "role",
+            "role": "button",
+            "name": "Log in",
+            "exact": true
           }
         },
         {
@@ -80,8 +82,9 @@
           "op": "fill",
           "intent": "type an email",
           "target": {
-            "by": "testid",
-            "name": "email"
+            "by": "label",
+            "name": "Email",
+            "exact": true
           },
           "value": "qa+{{run_id}}-a@gomu.ai"
         },
@@ -156,8 +159,9 @@
           "op": "fill",
           "intent": "email",
           "target": {
-            "by": "testid",
-            "name": "email"
+            "by": "label",
+            "name": "Email",
+            "exact": true
           },
           "value": "qa+{{run_id}}-b@gomu.ai"
         },
@@ -166,8 +170,9 @@
           "op": "fill",
           "intent": "password",
           "target": {
-            "by": "testid",
-            "name": "password"
+            "by": "label",
+            "name": "Password",
+            "exact": true
           },
           "value": "Qa-{{run_id}}-pwb"
         },
@@ -176,8 +181,10 @@
           "op": "click",
           "intent": "submit sign up",
           "target": {
-            "by": "testid",
-            "name": "submit"
+            "by": "role",
+            "role": "button",
+            "name": "Sign up",
+            "exact": true
           }
         },
         {
@@ -508,7 +515,8 @@
             "kind": "visible",
             "target": {
               "by": "text",
-              "name": "2 of"
+              "name": "2 of",
+              "exact": false
             }
           }
         },
