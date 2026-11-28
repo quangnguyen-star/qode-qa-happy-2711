@@ -1,0 +1,462 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-135-rev-1-initial-plan-epic-set-to-a-new-epic-see-be",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-135-rev-1-initial-plan-epic-set-to-a-new-epic-see-be",
+    "email": "qa+qh2-135-rev-1-initial-plan-epic-set-to-a-new-epic-see-be@gomu.ai",
+    "tag": "QA RUN qh2-135-rev-1-initial-plan-epic-set-to-a-new-epic-see-be"
+  },
+  "scenarios": [
+    {
+      "name": "Timeline opens on today and the Today, Previous and Next buttons are there",
+      "tags": [
+        "happy-path",
+        "timeline"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add form is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} timeline todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} timeline todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today is in view on open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-today"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Today button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Today",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Previous button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Previous",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Next button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Next",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "scroll to the previous period",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Previous",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "scroll to the next period",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Next",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "jump back to today",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Today",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today is in view again",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-today"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Progress shows each stage count once",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "add form is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open progress",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the chart is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the duplicate To do tile is gone",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the duplicate In progress tile is gone",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-in-progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the duplicate Done tile is gone",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-done"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overdue tile stays",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-tile-overdue"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Settings API keys: create form first, tools section collapsed with parameters one level deeper",
+      "tags": [
+        "happy-path",
+        "settings"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open settings",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the key name field is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Key name",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "name the key",
+          "target": {
+            "by": "label",
+            "name": "Key name",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} key"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "create the key",
+          "target": {
+            "by": "testid",
+            "name": "api-key-create"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the created key panel is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "api-key-created"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Tools Claude can use section is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Tools Claude can use",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tools are collapsed by default",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-description-get_progress"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand Tools Claude can use",
+          "target": {
+            "by": "text",
+            "name": "Tools Claude can use",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tool name is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-name-get_progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the one-line description is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-description-get_progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "parameters are one level deeper",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-params-get_progress"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the tool's parameters",
+          "target": {
+            "by": "testid",
+            "name": "mcp-tool-name-get_progress"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "parameters are shown after the second expand",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-params-get_progress"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
