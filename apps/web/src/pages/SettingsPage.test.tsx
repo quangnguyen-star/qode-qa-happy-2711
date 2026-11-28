@@ -61,17 +61,18 @@ test("empty list shows one primary action that focuses the key name", async () =
   expect(document.activeElement).toBe(screen.getByTestId("api-key-name"));
 });
 
-test("revoke confirms inline, hides the row, and Undo restores it without a server call", async () => {
-  vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
-  const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
+test("revoke confirms inline, then deletes at once with no Undo", async () => {
+  const list = vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
+  const del = vi.spyOn(api, "deleteApiKey").mockImplementation(async () => {
+    list.mockResolvedValue([]);
+  });
   setup();
   await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
   expect(del).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+  await waitFor(() => expect(del).toHaveBeenCalledWith("k1"));
   await waitFor(() => expect(screen.queryByTestId("api-key-row-k1")).toBeNull());
-  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-  await waitFor(() => expect(screen.getByTestId("api-key-prefix-k1").textContent).toBe("tdk_ab12"));
-  expect(del).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
 test("cancelling the inline confirmation keeps the key", async () => {
@@ -83,16 +84,6 @@ test("cancelling the inline confirmation keeps the key", async () => {
   expect(screen.getByTestId("api-key-row-k1")).toBeTruthy();
   expect(del).not.toHaveBeenCalled();
 });
-
-test("without Undo the server revoke fires after 5 seconds", async () => {
-  vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
-  const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
-  setup();
-  await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
-  await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
-  expect(del).not.toHaveBeenCalled();
-  await waitFor(() => expect(del).toHaveBeenCalledWith("k1"), { timeout: 7000 });
-}, 10000);
 
 test("Tools section lists each tool with description and parameters", async () => {
   vi.spyOn(api, "listApiKeys").mockResolvedValue([]);

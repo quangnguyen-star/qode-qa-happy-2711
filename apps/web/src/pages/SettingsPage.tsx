@@ -10,7 +10,6 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, type ApiKey, type CreatedApiKey, type McpTool } from "@/lib/api";
 
 const KEYS_KEY = ["api-keys"] as const;
@@ -33,18 +32,12 @@ function toolParams(tool: McpTool): { name: string; type: string; required: bool
 
 function KeyRow({ k, onRevoked }: { k: ApiKey; onRevoked: (id: string) => void }) {
   const [confirming, setConfirming] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  const { remove } = useUndoableDelete({
-    label: "API key",
-    commit: async () => {
-      await api.deleteApiKey(k.id);
-      onRevoked(k.id);
-    },
-    onHide: () => setHidden(true),
-    onRestore: () => setHidden(false),
+  const [failed, setFailed] = useState(false);
+  const revoke = useMutation({
+    mutationFn: () => api.deleteApiKey(k.id),
+    onSuccess: () => onRevoked(k.id),
+    onError: () => setFailed(true),
   });
-
-  if (hidden) return null;
 
   return (
     <li
@@ -62,7 +55,8 @@ function KeyRow({ k, onRevoked }: { k: ApiKey; onRevoked: (id: string) => void }
           confirmLabel="Revoke"
           onConfirm={() => {
             setConfirming(false);
-            remove();
+            setFailed(false);
+            revoke.mutate();
           }}
           onCancel={() => setConfirming(false)}
         />
@@ -71,12 +65,18 @@ function KeyRow({ k, onRevoked }: { k: ApiKey; onRevoked: (id: string) => void }
           type="button"
           variant="secondary"
           size="sm"
+          disabled={revoke.isPending}
           data-testid={`api-key-revoke-${k.id}`}
           aria-label={`Revoke key "${k.name}"`}
           onClick={() => setConfirming(true)}
         >
           Revoke
         </Button>
+      )}
+      {failed && (
+        <div className="w-full">
+          <ErrorNotice message="We could not revoke the key. Check your connection and try again." />
+        </div>
       )}
     </li>
   );
