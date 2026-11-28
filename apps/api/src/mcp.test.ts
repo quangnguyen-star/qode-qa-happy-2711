@@ -46,7 +46,7 @@ function fakeStore() {
   const store = {
     async findApiKeyUser(hash: string) {
       const k = keys.get(hash);
-      return k && !k.revoked ? { id: k.userId, email: `${k.userId}@example.com`, displayName: null } : null;
+      return k && !k.revoked ? { id: k.userId, email: `${k.userId}@example.com`, displayName: null, timezone: null } : null;
     },
     async listTodos(userId: string, opts: TodoFilter = {}) {
       const dir = opts.sortDir === "desc" ? -1 : 1;

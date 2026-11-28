@@ -32,7 +32,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: "same-origin",
     ...init,
-    headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+    headers: {
+      "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
   });
   const text = await res.text();
   let body: unknown = null;

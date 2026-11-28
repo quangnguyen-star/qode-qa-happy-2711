@@ -13,10 +13,12 @@ export const CredentialsSchema = z.object({
 });
 export type Credentials = z.infer<typeof CredentialsSchema>;
 
-export const UserSchema = z.object({ id: z.string(), email: z.string(), displayName: z.string().nullable() });
+export const UserSchema = z.object({ id: z.string(), email: z.string(), displayName: z.string().nullable(), timezone: z.string().nullable() });
 export type User = z.infer<typeof UserSchema>;
 
-export const UpdateProfileSchema = z.object({ displayName: z.string().trim().min(1).max(50) });
+export const UpdateProfileSchema = z
+  .object({ displayName: z.string().trim().min(1).max(50).optional(), timezone: z.string().min(1).max(100).nullable().optional() })
+  .refine((v) => v.displayName !== undefined || v.timezone !== undefined);
 export type UpdateProfile = z.infer<typeof UpdateProfileSchema>;
 
 export const DueDate = z

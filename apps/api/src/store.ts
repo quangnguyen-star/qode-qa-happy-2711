@@ -55,7 +55,8 @@ export interface Store {
   createSession(tokenHash: string, userId: string, expiresAt: Date): Promise<void>;
   findSessionUser(tokenHash: string): Promise<{ user: User; expiresAt: Date } | null>;
   deleteSession(tokenHash: string): Promise<void>;
-  updateDisplayName(userId: string, displayName: string): Promise<User>;
+  /** Saves whichever of `displayName` / `timezone` (IANA name, null = UTC) is present and returns the user. */
+  updateProfile(userId: string, patch: { displayName?: string; timezone?: string | null }): Promise<User>;
   /**
    * Filters AND together: `tags` are all required (normalised), `q` is a literal case-insensitive title substring, `priority` and `stageCategory` are any-of.
    * Sorted server side: priority urgent>high>medium>low>none (asc = urgent first), missing dueDate/endDate always last, ties by createdAt desc then id. No row cap.
@@ -107,7 +108,7 @@ export interface Store {
   /** Sets the stage and position=index for each id, atomically. Null (and no change) when any id or the stage is not the user's; `{ refused }` when a move is disallowed. */
   moveTodos(userId: string, stageId: string, orderedIds: string[], opts?: WriteOptions): Promise<Todo[] | null | { refused: string }>;
   deleteTodo(userId: string, id: string): Promise<boolean>;
-  /** Aggregates over all of the user's todos; days are UTC and `completedPerDay` is the last 14, oldest first, zero-filled. */
+  /** Aggregates over all of the user's todos; days are in the user's saved timezone (UTC when none) and `completedPerDay` is the last 14, oldest first, zero-filled. */
   getTodoStats(userId: string): Promise<TodoStats>;
   /** "not_found" unless the todo is the user's; "limit" when it already has MAX_ATTACHMENTS (checked atomically). */
   addAttachment(
@@ -225,20 +226,31 @@ function toSavedFilter(row: typeof savedFilters.$inferSelect): SavedFilter {
   return { ...(row.filter as SavedFilterJson), id: row.id, name: row.name };
 }
 
+/** The user's saved IANA timezone, UTC when none is saved. */
+async function zoneOf(userId: string): Promise<string> {
+  const [row] = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.timezone ?? "UTC";
+}
+
 /** ORDER BY terms for a todo list: the chosen key, then createdAt desc, then id, so ties are stable. */
-function orderFor(sortBy: SortKey | undefined, sortDir: SortDir | undefined) {
+function orderFor(sortBy: SortKey | undefined, sortDir: SortDir | undefined, zone: string) {
   const dir = sql.raw(sortDir ?? defaultSortDir(sortBy));
   const primary = {
     priority: sql`case ${todos.priority} when 'urgent' then 0 when 'high' then 1 when 'medium' then 2 when 'low' then 3 else 4 end ${dir}`,
     dueDate: sql`${todos.dueDate} ${dir} nulls last`,
-    endDate: sql`(case when ${todos.done} and ${todos.completedAt} is not null then (${todos.completedAt} at time zone 'UTC')::date end) ${dir} nulls last`,
+    endDate: sql`(case when ${todos.done} and ${todos.completedAt} is not null then (${todos.completedAt} at time zone ${zone})::date end) ${dir} nulls last`,
     createdAt: sql`${todos.createdAt} ${dir} nulls last`,
     title: sql`lower(${todos.title}) collate "C" ${dir}`,
   }[sortBy ?? "createdAt"];
   return [primary, desc(todos.createdAt), asc(todos.id)];
 }
 
-function toTodo(row: typeof todos.$inferSelect, stage: Stage): Todo {
+/** The calendar day (YYYY-MM-DD) of an instant in an IANA zone. */
+function zoneDay(at: Date, zone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+function toTodo(row: typeof todos.$inferSelect, stage: Stage, zone: string): Todo {
   return {
     id: row.id,
     title: row.title,
@@ -250,7 +262,7 @@ function toTodo(row: typeof todos.$inferSelect, stage: Stage): Todo {
     dueDate: row.dueDate ?? null,
     startDate: row.startDate ?? null,
     effortHours: row.effortHours == null ? null : Number(row.effortHours),
-    endDate: row.done && row.completedAt ? row.completedAt.toISOString().slice(0, 10) : null,
+    endDate: row.done && row.completedAt ? zoneDay(row.completedAt, zone) : null,
     listId: row.listId ?? null,
     note: row.note ?? null,
     tags: row.tags ?? [],
@@ -261,7 +273,7 @@ function toTodo(row: typeof todos.$inferSelect, stage: Stage): Todo {
 }
 
 /** Attaches each row's stage with one query; every todo has a stage once its owner's workflow is ensured. */
-async function withStages(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> {
+async function withStages(rows: (typeof todos.$inferSelect)[], zone: string): Promise<Todo[]> {
   if (rows.length === 0) return [];
   const ids = [...new Set(rows.flatMap((r) => (r.stageId ? [r.stageId] : [])))];
   const found = ids.length > 0 ? await db.select().from(stages).where(inArray(stages.id, ids)) : [];
@@ -269,7 +281,7 @@ async function withStages(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> 
   return rows.map((row) => {
     const stage = row.stageId ? byId.get(row.stageId) : undefined;
     if (!stage) throw new Error(`todo ${row.id} has no stage`);
-    return toTodo(row, stage);
+    return toTodo(row, stage, zone);
   });
 }
 
@@ -285,7 +297,7 @@ function toAttachment(row: Pick<typeof todoAttachments.$inferSelect, "id" | "con
 }
 
 /** Owner-facing todos carry their attachment metadata, fetched with one query for all the ids. */
-async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Todo[]> {
+async function withAttachments(rows: (typeof todos.$inferSelect)[], zone: string): Promise<Todo[]> {
   if (rows.length === 0) return [];
   const atts = await db
     .select({
@@ -301,7 +313,7 @@ async function withAttachments(rows: (typeof todos.$inferSelect)[]): Promise<Tod
   const ids = rows.map((r) => r.id);
   const notes = await db.select().from(todoNotes).where(inArray(todoNotes.todoId, ids)).orderBy(todoNotes.createdAt);
   const subs = await db.select().from(todoSubtasks).where(inArray(todoSubtasks.todoId, ids)).orderBy(todoSubtasks.position, todoSubtasks.id);
-  const withStage = await withStages(rows);
+  const withStage = await withStages(rows, zone);
   return withStage.map((todo) => {
     const subtasks = subs.filter((r) => r.todoId === todo.id).map(toSubtask);
     return {
@@ -470,7 +482,7 @@ export function createDbStore(): Store {
     async createUser(email, passwordHash) {
       try {
         const [row] = await db.insert(users).values({ id: randomUUID(), email, passwordHash }).returning();
-        return { id: row.id, email: row.email, displayName: row.displayName };
+        return { id: row.id, email: row.email, displayName: row.displayName, timezone: row.timezone };
       } catch (err) {
         if ((err as { code?: string }).code === UNIQUE_VIOLATION) return null;
         throw err;
@@ -478,26 +490,26 @@ export function createDbStore(): Store {
     },
     async findUserByEmail(email) {
       const [row] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-      return row ? { id: row.id, email: row.email, displayName: row.displayName, passwordHash: row.passwordHash } : null;
+      return row ? { id: row.id, email: row.email, displayName: row.displayName, timezone: row.timezone, passwordHash: row.passwordHash } : null;
     },
     async createSession(tokenHash, userId, expiresAt) {
       await db.insert(sessions).values({ tokenHash, userId, expiresAt });
     },
     async findSessionUser(tokenHash) {
       const [row] = await db
-        .select({ id: users.id, email: users.email, displayName: users.displayName, expiresAt: sessions.expiresAt })
+        .select({ id: users.id, email: users.email, displayName: users.displayName, timezone: users.timezone, expiresAt: sessions.expiresAt })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .where(eq(sessions.tokenHash, tokenHash))
         .limit(1);
-      return row ? { user: { id: row.id, email: row.email, displayName: row.displayName }, expiresAt: row.expiresAt } : null;
+      return row ? { user: { id: row.id, email: row.email, displayName: row.displayName, timezone: row.timezone }, expiresAt: row.expiresAt } : null;
     },
     async deleteSession(tokenHash) {
       await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
     },
-    async updateDisplayName(userId, displayName) {
-      const [row] = await db.update(users).set({ displayName }).where(eq(users.id, userId)).returning();
-      return { id: row.id, email: row.email, displayName: row.displayName };
+    async updateProfile(userId, patch) {
+      const [row] = await db.update(users).set(patch).where(eq(users.id, userId)).returning();
+      return { id: row.id, email: row.email, displayName: row.displayName, timezone: row.timezone };
     },
     ensureWorkflow,
     async listStages(userId) {
@@ -613,12 +625,13 @@ export function createDbStore(): Store {
             )
           : undefined,
       );
+      const zone = await zoneOf(userId);
       const rows = await db
         .select()
         .from(todos)
         .where(where)
-        .orderBy(...orderFor(opts.sortBy, opts.sortDir));
-      return withAttachments(rows);
+        .orderBy(...orderFor(opts.sortBy, opts.sortDir, zone));
+      return withAttachments(rows, zone);
     },
     async listTags(userId) {
       const rows = await db
@@ -657,7 +670,7 @@ export function createDbStore(): Store {
         await insertEvents(tx, created.id, userId, opts?.source ?? "user", [{ kind: "created", data: {} }]);
         return created;
       });
-      return { ...toTodo(row, stage), attachments: [] };
+      return { ...toTodo(row, stage, await zoneOf(userId)), attachments: [] };
     },
     async updateTodo(userId, id, patch, opts) {
       if (patch.listId && !(await ownsList(userId, patch.listId))) return null;
@@ -730,7 +743,7 @@ export function createDbStore(): Store {
       });
       if (result === "start_after_due" || !result) return result;
       if ("refused" in result) return result;
-      return (await withAttachments([result]))[0];
+      return (await withAttachments([result], await zoneOf(userId)))[0];
     },
     async moveTodos(userId, stageId, orderedIds, opts) {
       await ensureWorkflow(userId);
@@ -766,7 +779,7 @@ export function createDbStore(): Store {
         return out;
       });
       if (!rows || !Array.isArray(rows)) return rows;
-      return withAttachments(rows);
+      return withAttachments(rows, await zoneOf(userId));
     },
     async deleteTodo(userId, id) {
       const rows = await db
@@ -777,8 +790,9 @@ export function createDbStore(): Store {
     },
     async getTodoStats(userId) {
       await ensureWorkflow(userId);
-      const today = new Date().toISOString().slice(0, 10);
-      const windowStart = new Date(Date.parse(today) - (STATS_DAYS - 1) * 86_400_000).toISOString();
+      const zone = await zoneOf(userId);
+      const today = zoneDay(new Date(), zone);
+      const windowStart = new Date(Date.parse(today) - (STATS_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
       const live = sql`${stages.category} <> 'cancelled'`;
       const [row] = await db
         .select({
@@ -787,7 +801,7 @@ export function createDbStore(): Store {
           overdue: sql<number>`count(*) filter (where ${live} and not ${todos.done} and ${todos.dueDate} < ${today}::date)::int`,
           plannedEffort: sql<number>`coalesce(sum(${todos.effortHours}), 0)::float8`,
           doneEffort: sql<number>`coalesce(sum(${todos.effortHours}) filter (where ${todos.done}), 0)::float8`,
-          lateCount: sql<number>`count(*) filter (where ${live} and ${todos.done} and ${todos.completedAt} is not null and (${todos.completedAt} at time zone 'UTC')::date > ${todos.dueDate})::int`,
+          lateCount: sql<number>`count(*) filter (where ${live} and ${todos.done} and ${todos.completedAt} is not null and (${todos.completedAt} at time zone ${zone})::date > ${todos.dueDate})::int`,
         })
         .from(todos)
         .innerJoin(stages, eq(stages.id, todos.stageId))
@@ -803,7 +817,7 @@ export function createDbStore(): Store {
       const inCategory = (c: StageCategory) => byStage.filter((r) => r.category === c).reduce((n, r) => n + r.count, 0);
       const perDay = await db
         .select({
-          date: sql<string>`to_char(${todos.completedAt} at time zone 'UTC', 'YYYY-MM-DD')`,
+          date: sql<string>`to_char(${todos.completedAt} at time zone ${zone}, 'YYYY-MM-DD')`,
           n: sql<number>`count(*)::int`,
         })
         .from(todos)
@@ -811,7 +825,7 @@ export function createDbStore(): Store {
           and(
             eq(todos.userId, userId),
             eq(todos.done, true),
-            sql`${todos.completedAt} >= ${windowStart}::timestamptz`,
+            sql`(${todos.completedAt} at time zone ${zone})::date >= ${windowStart}::date`,
           ),
         )
         .groupBy(sql`1`);
@@ -969,7 +983,7 @@ export function createDbStore(): Store {
         .returning({ userId: apiKeys.userId });
       if (!key) return null;
       const [row] = await db.select().from(users).where(eq(users.id, key.userId)).limit(1);
-      return row ? { id: row.id, email: row.email, displayName: row.displayName } : null;
+      return row ? { id: row.id, email: row.email, displayName: row.displayName, timezone: row.timezone } : null;
     },
     async addTodoNote(userId, todoId, body, source) {
       return db.transaction(async (tx) => {
@@ -989,11 +1003,11 @@ export function createDbStore(): Store {
       const found = await readableTodo(userId, todoId);
       if (!found) return null;
       if (found.access === "shared") {
-        const [todo] = await withAttachments([found.row]);
+        const [todo] = await withAttachments([found.row], await zoneOf(userId));
         const { notes: _notes, ...rest } = todo;
         return { ...rest, tags: [], annotationCount: 0, access: "shared" };
       }
-      const [todo] = await withAttachments([found.row]);
+      const [todo] = await withAttachments([found.row], await zoneOf(userId));
       const [{ n }] = await db
         .select({ n: count() })
         .from(todoAnnotations)
@@ -1227,7 +1241,7 @@ export function createDbStore(): Store {
       const [list] = await db.select({ userId: lists.userId }).from(lists).where(eq(lists.id, listId)).limit(1);
       if (list) await ensureWorkflow(list.userId);
       const rows = await db.select().from(todos).where(eq(todos.listId, listId)).orderBy(desc(todos.createdAt));
-      return (await withStages(rows)).map((todo) => ({ ...todo, tags: [] }));
+      return (await withStages(rows, await zoneOf(userId))).map((todo) => ({ ...todo, tags: [] }));
     },
   };
 }

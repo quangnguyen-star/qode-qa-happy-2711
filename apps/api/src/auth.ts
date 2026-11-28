@@ -63,6 +63,17 @@ function normalizeEmail(value: unknown): unknown {
   return typeof value === "string" ? value.trim().toLowerCase() : value;
 }
 
+/** True for an IANA zone name the runtime recognises. */
+export function isValidTimezone(value: unknown): value is string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 100) return false;
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function requireUser(store: Store): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     const token = sessionToken(req);
@@ -78,7 +89,10 @@ export function requireUser(store: Store): RequestHandler {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
-    res.locals.user = session.user satisfies User;
+    let user = session.user satisfies User;
+    const zone = req.headers["x-timezone"];
+    if (isValidTimezone(zone) && zone !== user.timezone) user = await store.updateProfile(user.id, { timezone: zone });
+    res.locals.user = user;
     next();
   };
 }
@@ -128,7 +142,7 @@ export function authRouter(store: Store): Router {
       return;
     }
     await startSession(store, res, record.id);
-    res.status(200).json({ id: record.id, email: record.email, displayName: record.displayName });
+    res.status(200).json({ id: record.id, email: record.email, displayName: record.displayName, timezone: record.timezone });
   });
 
   router.post("/logout", async (req, res) => {
@@ -145,10 +159,14 @@ export function authRouter(store: Store): Router {
   router.patch("/profile", requireUser(store), async (req, res) => {
     const parsed = UpdateProfileSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Enter a display name of 1–50 characters" });
+      res.status(400).json({ error: "Enter a display name of 1–50 characters or a timezone" });
       return;
     }
-    const user = await store.updateDisplayName((res.locals.user as User).id, parsed.data.displayName);
+    if (parsed.data.timezone != null && !isValidTimezone(parsed.data.timezone)) {
+      res.status(400).json({ error: "Enter a valid IANA timezone" });
+      return;
+    }
+    const user = await store.updateProfile((res.locals.user as User).id, parsed.data);
     res.status(200).json(user);
   });
 

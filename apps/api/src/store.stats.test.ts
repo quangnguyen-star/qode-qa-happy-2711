@@ -112,4 +112,21 @@ describe.skipIf(!schemaReady)("getTodoStats against the database", () => {
     expect(reopened.effortHours).toBeNull();
     expect(reopened.endDate).toBeNull();
   });
+
+  it("uses the saved timezone for today, overdue and the completion day", async () => {
+    const id = await newUser();
+    await store.updateProfile(id, { timezone: "Pacific/Auckland" });
+    const zoneToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
+    const yesterday = new Date(Date.parse(zoneToday) - 86_400_000).toISOString().slice(0, 10);
+    await store.createTodo(id, "due yesterday", yesterday);
+    await store.createTodo(id, "due today", zoneToday);
+    const stats = await store.getTodoStats(id);
+    expect(stats.overdue).toBe(1);
+    expect(stats.completedPerDay[STATS_DAYS - 1].date).toBe(zoneToday);
+    const finished = await store.createTodo(id, "done", null, null, null, [], await stageOf(id, "Done"));
+    if (!finished) throw new Error("todo not created");
+    await getPool().query("update todos set completed_at = '2026-03-10T23:30:00Z' where id = $1", [finished.id]);
+    const [listed] = await store.listTodos(id, { stageCategory: ["done"] });
+    expect(listed.endDate).toBe("2026-03-11");
+  });
 });

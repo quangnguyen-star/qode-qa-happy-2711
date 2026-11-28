@@ -11,7 +11,7 @@ const SESSION_TOKEN = randomUUID();
 
 /** Just the store methods the keys router and /mcp auth touch; revoking flips the key at once like the real store. */
 function fakeStore() {
-  const user = { id: "user-a", email: "a@example.com", displayName: null };
+  const user = { id: "user-a", email: "a@example.com", displayName: null, timezone: null };
   const rows: KeyRow[] = [];
   const store = {
     async findSessionUser(hash: string) {

@@ -122,9 +122,9 @@ let invites: { id: string; listId: string; email: string }[] = [];
   const store: Store = {
     async createUser(email, passwordHash) {
       if (users.some((u) => u.email === email)) return null;
-      const u: UserRecord = { id: randomUUID(), email, displayName: null, passwordHash };
+      const u: UserRecord = { id: randomUUID(), email, displayName: null, timezone: null, passwordHash };
       users.push(u);
-      return { id: u.id, email: u.email, displayName: u.displayName };
+      return { id: u.id, email: u.email, displayName: u.displayName, timezone: u.timezone };
     },
     async findUserByEmail(email) {
       return users.find((u) => u.email === email) ?? null;
@@ -135,16 +135,16 @@ let invites: { id: string; listId: string; email: string }[] = [];
     async findSessionUser(tokenHash) {
       const s = sessions.get(tokenHash);
       const u = s && users.find((x) => x.id === s.userId);
-      return s && u ? { user: { id: u.id, email: u.email, displayName: u.displayName }, expiresAt: s.expiresAt } : null;
+      return s && u ? { user: { id: u.id, email: u.email, displayName: u.displayName, timezone: u.timezone }, expiresAt: s.expiresAt } : null;
     },
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
     },
-    async updateDisplayName(userId, displayName) {
+    async updateProfile(userId, patch) {
       const u = users.find((x) => x.id === userId);
       if (!u) throw new Error("no such user");
-      u.displayName = displayName;
-      return { id: u.id, email: u.email, displayName: u.displayName };
+      Object.assign(u, patch);
+      return { id: u.id, email: u.email, displayName: u.displayName, timezone: u.timezone };
     },
     async ensureWorkflow(userId) {
       stagesOf(userId);
@@ -506,7 +506,7 @@ let invites: { id: string; listId: string; email: string }[] = [];
       const u = k && users.find((x) => x.id === k.userId);
       if (!k || !u) return null;
       k.lastUsedAt = new Date().toISOString();
-      return { id: u.id, email: u.email, displayName: u.displayName };
+      return { id: u.id, email: u.email, displayName: u.displayName, timezone: u.timezone };
     },
     async addTodoNote(userId, todoId, body, source) {
       const t = todos.find((x) => x.id === todoId && x.userId === userId);
@@ -644,7 +644,7 @@ describe("auth", () => {
     const app = createApp(store);
     const { res, cookie } = await signup(app, "  Ann@Example.com ");
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ id: expect.any(String), email: "ann@example.com", displayName: null });
+    expect(res.body).toEqual({ id: expect.any(String), email: "ann@example.com", displayName: null, timezone: null });
     expect(JSON.stringify(res.body)).not.toContain("password");
     expect(res.headers["set-cookie"][0]).toMatch(/HttpOnly/i);
     expect(res.headers["set-cookie"][0]).toMatch(/SameSite=Lax/i);
@@ -853,8 +853,30 @@ describe("profile", () => {
     for (const body of [{ displayName: "" }, { displayName: "   " }, { displayName: "x".repeat(51) }, {}]) {
       const res = await request(app).patch("/api/auth/profile").set("Cookie", cookie).send(body);
       expect(res.status).toBe(400);
-      expect(res.body).toEqual({ error: "Enter a display name of 1–50 characters" });
+      expect(res.body).toEqual({ error: "Enter a display name of 1–50 characters or a timezone" });
     }
+  });
+
+  it("accepts a timezone alone and rejects an unknown zone", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "ada@example.com");
+    const ok = await request(app).patch("/api/auth/profile").set("Cookie", cookie).send({ timezone: "Pacific/Auckland" });
+    expect(ok.status).toBe(200);
+    expect(ok.body.timezone).toBe("Pacific/Auckland");
+    const bad = await request(app).patch("/api/auth/profile").set("Cookie", cookie).send({ timezone: "Mars/Base" });
+    expect(bad.status).toBe(400);
+  });
+
+  it("saves the zone from X-Timezone on the first request with a new one and ignores invalid values", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "ada@example.com");
+    const bad = await request(app).get("/api/auth/me").set("Cookie", cookie).set("X-Timezone", "Not/AZone");
+    expect(bad.status).toBe(200);
+    expect(bad.body.timezone).toBeNull();
+    const first = await request(app).get("/api/auth/me").set("Cookie", cookie).set("X-Timezone", "Pacific/Auckland");
+    expect(first.body.timezone).toBe("Pacific/Auckland");
+    const later = await request(app).get("/api/auth/me").set("Cookie", cookie);
+    expect(later.body.timezone).toBe("Pacific/Auckland");
   });
 
   it("requires a session", async () => {
