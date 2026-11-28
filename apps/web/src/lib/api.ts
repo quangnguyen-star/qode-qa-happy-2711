@@ -25,8 +25,29 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public todoCount?: number,
+    public retryAfterSec?: number,
   ) {
     super(message);
+  }
+}
+
+export const SESSION_EXPIRED_EVENT = "session-expired";
+
+// A 401 on a signed-in endpoint means the session is gone. Fire one event per
+// expiry (re-armed by the next successful response) so parallel failing
+// requests do not stack toasts and redirects.
+let sessionExpiredFired = false;
+
+function isAuthEndpoint(path: string): boolean {
+  return path.startsWith("/api/auth/") && path !== "/api/auth/password";
+}
+
+function noteResponse(path: string, res: Response) {
+  if (res.ok) {
+    sessionExpiredFired = false;
+  } else if (res.status === 401 && !isAuthEndpoint(path) && !sessionExpiredFired) {
+    sessionExpiredFired = true;
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
   }
 }
 
@@ -40,6 +61,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
+  noteResponse(path, res);
   const text = await res.text();
   let body: unknown = null;
   if (text) {
@@ -60,7 +82,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       body && typeof body === "object" && "todoCount" in body && typeof body.todoCount === "number"
         ? body.todoCount
         : undefined;
-    throw new ApiError(res.status, message, todoCount);
+    const retryAfterSec =
+      body && typeof body === "object" && "retryAfterSec" in body && typeof body.retryAfterSec === "number"
+        ? body.retryAfterSec
+        : undefined;
+    throw new ApiError(res.status, message, todoCount, retryAfterSec);
   }
   return body as T;
 }
@@ -72,6 +98,7 @@ async function uploadRequest(path: string, file: File): Promise<Attachment> {
     headers: { "Content-Type": file.type },
     body: file,
   });
+  noteResponse(path, res);
   const text = await res.text();
   let body: unknown = null;
   try {
@@ -235,6 +262,13 @@ export const api = {
   login: (c: Credentials) =>
     request<User | { user: User }>("/api/auth/login", json("POST", c)).then(unwrapUser),
   logout: () => request<void>("/api/auth/logout", json("POST")),
+  forgotPassword: (email: string) =>
+    request<{ ok: true }>("/api/auth/forgot", json("POST", { email })),
+  resetPassword: (token: string, password: string) =>
+    request<void>("/api/auth/reset", json("POST", { token, password })),
+  changePassword: (current: string, next: string) =>
+    request<void>("/api/auth/password", json("POST", { current, next })),
+  deleteAccount: (email: string) => request<void>("/api/account", json("DELETE", { email })),
   me: () => request<User | { user: User }>("/api/auth/me").then(unwrapUser),
   updateProfile: (displayName: string) =>
     request<ProfileUser>("/api/auth/profile", json("PATCH", { displayName })),

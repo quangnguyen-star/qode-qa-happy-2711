@@ -62,3 +62,49 @@ test("a 401 on save clears the session", async () => {
   await userEvent.click(screen.getByTestId("profile-save"));
   await vi.waitFor(() => expect(client.getQueryData(ME_KEY)).toBeNull());
 });
+
+test("change password posts current and next, then confirms", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  setup("Ada");
+  await userEvent.type(screen.getByTestId("current-password"), "oldpassword");
+  await userEvent.type(screen.getByTestId("new-password"), "newpassword1");
+  await userEvent.click(screen.getByTestId("password-save"));
+  expect(await screen.findByTestId("password-changed")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/password",
+    expect.objectContaining({ method: "POST", body: JSON.stringify({ current: "oldpassword", next: "newpassword1" }) }),
+  );
+});
+
+test("change password rejects a short new password without calling the API", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  setup("Ada");
+  await userEvent.type(screen.getByTestId("current-password"), "oldpassword");
+  await userEvent.type(screen.getByTestId("new-password"), "short");
+  await userEvent.click(screen.getByTestId("password-save"));
+  expect(screen.getAllByText("At least 8 characters").length).toBeGreaterThan(0);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("delete account stays disabled until the typed email matches", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+  setup("Ada");
+  const button = screen.getByTestId("delete-account") as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  await userEvent.type(screen.getByTestId("delete-confirm"), "qa+wrong@example.com");
+  expect(button.disabled).toBe(true);
+  await userEvent.clear(screen.getByTestId("delete-confirm"));
+  await userEvent.type(screen.getByTestId("delete-confirm"), " QA+A@example.com ");
+  expect(button.disabled).toBe(false);
+  await userEvent.click(button);
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/account",
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ email: "qa+a@example.com" }) }),
+    ),
+  );
+});

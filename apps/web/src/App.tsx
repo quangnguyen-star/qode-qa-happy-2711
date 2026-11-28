@@ -6,10 +6,11 @@ import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { api, type ProfileUser } from "@/lib/api";
+import { api, SESSION_EXPIRED_EVENT, type ProfileUser } from "@/lib/api";
 import { ME_KEY, useMe } from "@/lib/auth";
 import BoardPage from "./pages/BoardPage";
 import AuthPage from "./pages/AuthPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import HomePage from "./pages/HomePage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
@@ -33,8 +34,8 @@ export default function App() {
       navigate(loginUrlForExpiry(path), { replace: true });
       queryClient.setQueryData(ME_KEY, null);
     }
-    window.addEventListener("session-expired", onExpired);
-    return () => window.removeEventListener("session-expired", onExpired);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, [navigate, queryClient]);
 
   const logout = useMutation({
@@ -67,6 +68,9 @@ export default function App() {
           <Route path="/help">{user ? <HelpPage /> : <Redirect to="/login" />}</Route>
           <Route path="/login">{user ? <Redirect to={safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/"} /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
+          <Route path="/reset-password">
+            <ResetPasswordPage />
+          </Route>
           <Route>
             <EmptyState
               title="Page not found"
