@@ -1,0 +1,396 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qh2-136-plan-compact-list-and-consistent-wording",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qh2-136-plan-compact-list-and-consistent-wording",
+    "email": "qa+qh2-136-plan-compact-list-and-consistent-wording@gomu.ai",
+    "tag": "QA RUN qh2-136-plan-compact-list-and-consistent-wording"
+  },
+  "scenarios": [
+    {
+      "name": "Compact list: a todo is one row, clicking it opens the detail panel with the canonical wording",
+      "tags": [
+        "happy-path",
+        "list"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the add field is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} compact todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} compact todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "header shows the person once",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "user-name"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is one row",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-row"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "row has a checkbox",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} compact todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no List/Board/Timeline/Progress link row inside the page card",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "navigation",
+              "name": "View",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "click the row title, not the checkbox",
+          "target": {
+            "by": "text",
+            "name": "QA RUN {{run_id}} compact todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "detail panel shows Start date",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Start date",
+              "exact": false
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "detail panel shows Expected end",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Expected end",
+              "exact": false
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "detail panel shows Effort (hours)",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Effort (hours)",
+              "exact": false
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no Due date wording remains",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "label",
+              "name": "Due date",
+              "exact": false
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "one image picker button",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "image-picker-button"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Toolbar: Filters popover and Saved menu sit in one bar, the saved-filter name field appears only when saving",
+      "tags": [
+        "happy-path",
+        "toolbar"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the add field is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} compact todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} compact todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Filters toggle is in the bar",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "filters-popover-toggle"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Saved menu toggle is in the bar",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "saved-menu-toggle"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Saved menu",
+          "target": {
+            "by": "testid",
+            "name": "saved-menu-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start saving the current filters",
+          "target": {
+            "by": "text",
+            "name": "Save current filters",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the name input appears only now",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "label",
+              "name": "Saved filter name",
+              "exact": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lists: the selected list chip is marked and its menu offers Rename, Share and Delete",
+      "tags": [
+        "happy-path",
+        "lists"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a list chip is selected",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "list-chip-selected"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the list menu",
+          "target": {
+            "by": "testid",
+            "name": "list-menu"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Rename is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Rename",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Share is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Share",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Delete is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Delete",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
