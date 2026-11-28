@@ -5,6 +5,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
+import { appearanceRouter, wallpaperUploadRouter } from "./appearance";
 import { annotationsRouter } from "./annotations";
 import { accountRouter } from "./account";
 import { authRouter, requireUser, type AuthDeps } from "./auth";
@@ -62,6 +63,8 @@ export function createApp(store: Store = createDbStore(), authDeps: AuthDeps = {
     mcpLimiter(),
     mcpRouter(store),
   );
+  // The wallpaper upload has its own raw parser, so it must come before the JSON one.
+  app.use("/api/appearance/wallpaper", wallpaperUploadRouter(store));
   app.use(express.json());
   app.use(cookieParser());
   // Scoped to /api so static assets and SPA routes are never limited.
@@ -92,6 +95,7 @@ export function createApp(store: Store = createDbStore(), authDeps: AuthDeps = {
   app.use("/api/todos/:id/comments", commentsRouter(store));
   app.use("/api/todos/:id/subtasks", subtasksRouter(store));
   app.use("/api/todos", todosRouter(store));
+  app.use("/api/appearance", appearanceRouter(store));
   app.use("/api/saved-filters", savedFiltersRouter(store));
   app.use("/api/annotations", annotationsRouter(store));
   app.use("/api/keys", keysRouter(store));

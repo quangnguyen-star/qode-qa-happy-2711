@@ -284,6 +284,19 @@ export const savedFilters = pgTable(
   (t) => [uniqueIndex("saved_filters_user_name_uniq").on(t.userId, sql`lower(${t.name})`)],
 );
 
+/** Per-user look and feel; the custom wallpaper's WebP bytes live here, with the seed colour the client themes from. */
+export const userAppearance = pgTable("user_appearance", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  style: text("style").notNull().default("solid"),
+  wallpaper: text("wallpaper").notNull().default("forest"),
+  blur: boolean("blur").notNull().default(true),
+  seed: text("seed"),
+  customWebp: bytea("custom_webp"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+});
+
 // Zod schemas derived from the tables — keeps DB and validation in lockstep.
 export const insertUserSchema = createInsertSchema(users);
 export const selectUserSchema = createSelectSchema(users);

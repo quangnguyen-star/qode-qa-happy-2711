@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import pino from "pino";
 import { and, arrayContains, asc, count, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
-import { apiKeys, attachmentLinks, db, listInvites, listShares, lists, passwordResetTokens, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, users } from "@scaffold/db";
+import { apiKeys, attachmentLinks, db, listInvites, listShares, lists, passwordResetTokens, savedFilters, sessions, stages, todoAnnotations, todoComments, todoEvents, todoNotes, todoAttachments, todoSubtasks, todos, userAppearance, users } from "@scaffold/db";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type ActivityKind, type Annotation, type AnnotationView, type Comment, type ApiKey, type Attachment, type CreateSavedFilter, type CreateStage, type NoteSource, type Priority, type SavedFilter, type SortDir, type SortKey, type Subtask, type UpdateSubtask, type Stage, type StageCategory, type ThreadItem, type TodoDetail, type TodoNote, type List, type ListShare, type SharedList, type Todo, type TodoStats, type UpdateStage, type User } from "@scaffold/shared";
 
 export const MAX_ATTACHMENTS = 3;
@@ -36,6 +36,19 @@ const NOTE_MAX_LENGTH = 2000;
 export const NOTE_TOO_LONG = "Adding this note would make the description longer than 2000 characters";
 
 export type AddSubtaskResult = Subtask | "not_found" | "limit";
+
+export const APPEARANCE_STYLES = ["solid", "glass", "material", "terminal"] as const;
+export const APPEARANCE_WALLPAPERS = ["dusk", "larch", "nebula", "forest", "custom"] as const;
+export type Appearance = {
+  style: (typeof APPEARANCE_STYLES)[number];
+  wallpaper: (typeof APPEARANCE_WALLPAPERS)[number];
+  blur: boolean;
+  seed: string | null;
+  /** Changes with every upload so the immutable wallpaper URL can be cached forever. Null unless the wallpaper is custom. */
+  customVersion: number | null;
+};
+export type AppearancePatch = Partial<Pick<Appearance, "style" | "wallpaper" | "blur">>;
+export const DEFAULT_APPEARANCE: Appearance = { style: "solid", wallpaper: "forest", blur: true, seed: null, customVersion: null };
 
 export type SavedFilterResult = SavedFilter | "duplicate";
 
@@ -150,6 +163,14 @@ export interface Store {
   updateSubtask(userId: string, todoId: string, subtaskId: string, patch: UpdateSubtask, opts?: WriteOptions): Promise<Subtask | null>;
   /** Siblings are renumbered contiguously. */
   deleteSubtask(userId: string, todoId: string, subtaskId: string): Promise<boolean>;
+  /** Defaults when the user has no row. */
+  getAppearance(userId: string): Promise<Appearance>;
+  /** Choosing a preset wallpaper drops any custom image and seed. */
+  setAppearance(userId: string, patch: AppearancePatch): Promise<Appearance>;
+  /** Bytes plus seed make the wallpaper custom; null resets to the default preset. */
+  setWallpaper(userId: string, upload: { webp: Buffer; seed: string } | null): Promise<Appearance>;
+  /** The custom image, or null when the user has none. */
+  getWallpaper(userId: string): Promise<Buffer | null>;
   /** Newest first. */
   listSavedFilters(userId: string): Promise<SavedFilter[]>;
   /** "duplicate" when the user already has a filter with that name, ignoring case. */
@@ -226,6 +247,18 @@ const toPriority = (value: string): Priority => (PRIORITIES as readonly string[]
 
 function toSubtask(row: typeof todoSubtasks.$inferSelect): Subtask {
   return { id: row.id, title: row.title, done: row.done, position: row.position };
+}
+
+function toAppearance(row: typeof userAppearance.$inferSelect | undefined): Appearance {
+  if (!row) return { ...DEFAULT_APPEARANCE };
+  const custom = row.wallpaper === "custom" && row.customWebp !== null;
+  return {
+    style: row.style as Appearance["style"],
+    wallpaper: row.wallpaper as Appearance["wallpaper"],
+    blur: row.blur,
+    seed: custom ? row.seed : null,
+    customVersion: custom ? (row.updatedAt?.getTime() ?? 0) : null,
+  };
 }
 
 type SavedFilterJson = Omit<SavedFilter, "id" | "name">;
@@ -1216,6 +1249,38 @@ export function createDbStore(): Store {
         }
         return true;
       });
+    },
+    async getAppearance(userId) {
+      const [row] = await db.select().from(userAppearance).where(eq(userAppearance.userId, userId));
+      return toAppearance(row);
+    },
+    async setAppearance(userId, patch) {
+      const set: Partial<typeof userAppearance.$inferInsert> = { ...patch, updatedAt: new Date() };
+      if (patch.wallpaper && patch.wallpaper !== "custom") {
+        set.seed = null;
+        set.customWebp = null;
+      }
+      const [row] = await db
+        .insert(userAppearance)
+        .values({ userId, ...set })
+        .onConflictDoUpdate({ target: userAppearance.userId, set })
+        .returning();
+      return toAppearance(row);
+    },
+    async setWallpaper(userId, upload) {
+      const set = upload
+        ? { wallpaper: "custom", seed: upload.seed, customWebp: upload.webp, updatedAt: new Date() }
+        : { wallpaper: "forest", seed: null, customWebp: null, updatedAt: new Date() };
+      const [row] = await db
+        .insert(userAppearance)
+        .values({ userId, ...set })
+        .onConflictDoUpdate({ target: userAppearance.userId, set })
+        .returning();
+      return toAppearance(row);
+    },
+    async getWallpaper(userId) {
+      const [row] = await db.select({ webp: userAppearance.customWebp, wallpaper: userAppearance.wallpaper }).from(userAppearance).where(eq(userAppearance.userId, userId));
+      return row && row.wallpaper === "custom" ? row.webp : null;
     },
     async listSavedFilters(userId) {
       const rows = await db.select().from(savedFilters).where(eq(savedFilters.userId, userId)).orderBy(desc(savedFilters.createdAt), asc(savedFilters.id));

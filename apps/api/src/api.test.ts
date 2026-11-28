@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_STAGES, MAX_SUBTASKS, stageMoveRefusal, type Activity, type Annotation, type ApiKey, type Attachment, type Comment, type List, type SavedFilter, type SortDir, type SortKey, type Stage, type Subtask, type ThreadItem, type TodoNote, type Todo, type TodoStats } from "@scaffold/shared";
 import { createApp } from "./app";
 import { hashToken } from "./auth";
-import { ATTACHMENT_LINK_TTL_MS, defaultSortDir, NOTE_TOO_LONG, type Store, type UserRecord } from "./store";
+import { ATTACHMENT_LINK_TTL_MS, DEFAULT_APPEARANCE, defaultSortDir, type Appearance, NOTE_TOO_LONG, type Store, type UserRecord } from "./store";
 
 // Generated per run so no credential-shaped literal lives in the file.
 const validPassword = randomUUID();
@@ -87,6 +87,13 @@ let invites: { id: string; listId: string; email: string }[] = [];
       x.position = i;
     });
     subtasks.splice(0, subtasks.length, ...subtasks.filter((x) => x.todoId !== todoId), ...order);
+  };
+  const appearanceRows = new Map<string, Appearance & { webp: Buffer | null; version: number }>();
+  const appearanceOf = (userId: string): Appearance => {
+    const row = appearanceRows.get(userId);
+    if (!row) return { ...DEFAULT_APPEARANCE };
+    const custom = row.wallpaper === "custom" && row.webp !== null;
+    return { style: row.style, wallpaper: row.wallpaper, blur: row.blur, seed: custom ? row.seed : null, customVersion: custom ? row.version : null };
   };
   const savedFilters: (SavedFilter & { userId: string })[] = [];
   const asFilter = ({ userId: _userId, ...filter }: (typeof savedFilters)[number]): SavedFilter => filter;
@@ -470,6 +477,28 @@ let invites: { id: string; listId: string; email: string }[] = [];
       if (!siblings.some((x) => x.id === subtaskId)) return false;
       renumber(todoId, siblings.filter((x) => x.id !== subtaskId));
       return true;
+    },
+    async getAppearance(userId) {
+      return appearanceOf(userId);
+    },
+    async setAppearance(userId, patch) {
+      const row = appearanceRows.get(userId) ?? { ...DEFAULT_APPEARANCE, webp: null as Buffer | null, version: 0 };
+      Object.assign(row, patch);
+      if (patch.wallpaper && patch.wallpaper !== "custom") Object.assign(row, { seed: null, webp: null });
+      row.version += 1;
+      appearanceRows.set(userId, row);
+      return appearanceOf(userId);
+    },
+    async setWallpaper(userId, upload) {
+      const row = appearanceRows.get(userId) ?? { ...DEFAULT_APPEARANCE, webp: null as Buffer | null, version: 0 };
+      Object.assign(row, upload ? { wallpaper: "custom", seed: upload.seed, webp: upload.webp } : { wallpaper: "forest", seed: null, webp: null });
+      row.version += 1;
+      appearanceRows.set(userId, row);
+      return appearanceOf(userId);
+    },
+    async getWallpaper(userId) {
+      const row = appearanceRows.get(userId);
+      return row?.wallpaper === "custom" ? row.webp : null;
     },
     async listSavedFilters(userId) {
       return savedFilters
@@ -1905,5 +1934,77 @@ describe("todo detail, comments and activity", () => {
     expect((await store.getTodoDetail(id, todo.id))?.note).toBe("base\n\nmore");
     await expect(store.addTodoNote(id, todo.id, "x".repeat(2000), "claude")).rejects.toThrow(NOTE_TOO_LONG);
     expect((await store.getTodoDetail(id, todo.id))?.note).toBe("base\n\nmore");
+  });
+});
+
+describe("appearance", () => {
+  const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0, 0, 0, 0]), Buffer.from("WEBPVP8 "), Buffer.alloc(32)]);
+
+  async function user() {
+    const { store } = memoryStore();
+    const app = createApp(store);
+    const { cookie } = await signup(app, `${randomUUID()}@example.com`);
+    return { app, cookie };
+  }
+
+  it("requires a signed-in user", async () => {
+    const { app } = await user();
+    expect((await request(app).get("/api/appearance")).status).toBe(401);
+    expect((await request(app).put("/api/appearance/wallpaper").set("Content-Type", "image/webp").send(webp)).status).toBe(401);
+  });
+
+  it("defaults for a new user", async () => {
+    const { app, cookie } = await user();
+    const res = await request(app).get("/api/appearance").set("Cookie", cookie);
+    expect(res.body).toEqual({ style: "solid", wallpaper: "forest", blur: true, seed: null, customVersion: null });
+  });
+
+  it("updates valid fields and rejects bad values", async () => {
+    const { app, cookie } = await user();
+    const ok = await request(app).put("/api/appearance").set("Cookie", cookie).send({ style: "glass", blur: false });
+    expect(ok.body).toMatchObject({ style: "glass", wallpaper: "forest", blur: false });
+    for (const body of [{ style: "neon" }, { wallpaper: "mars" }, { blur: "yes" }, { wallpaper: "custom" }, { other: 1 }]) {
+      expect((await request(app).put("/api/appearance").set("Cookie", cookie).send(body)).status).toBe(400);
+    }
+    expect((await request(app).get("/api/appearance").set("Cookie", cookie)).body.style).toBe("glass");
+  });
+
+  it("stores an uploaded wallpaper and serves it immutably", async () => {
+    const { app, cookie } = await user();
+    const up = await request(app).put("/api/appearance/wallpaper").set("Cookie", cookie).set("Content-Type", "image/webp").set("X-Seed", "#1A2b3c").send(webp);
+    expect(up.status).toBe(200);
+    expect(up.body).toMatchObject({ wallpaper: "custom", seed: "#1a2b3c", customVersion: expect.any(Number) });
+    const get = await request(app).get(`/api/appearance/wallpaper?v=${up.body.customVersion}`).set("Cookie", cookie).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = [];
+      r.on("data", (c: Buffer) => chunks.push(c));
+      r.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(get.status).toBe(200);
+    expect(get.headers["cache-control"]).toBe("private, max-age=31536000, immutable");
+    expect(get.body.equals(webp)).toBe(true);
+  });
+
+  it("refuses wrong types, bad bytes, bad seeds and oversize bodies", async () => {
+    const { app, cookie } = await user();
+    const put = () => request(app).put("/api/appearance/wallpaper").set("Cookie", cookie);
+    expect((await put().set("Content-Type", "image/png").set("X-Seed", "#000000").send(webp)).status).toBe(415);
+    expect((await put().set("Content-Type", "image/webp").set("X-Seed", "#000000").send(Buffer.from("not an image at all"))).status).toBe(415);
+    expect((await put().set("Content-Type", "image/webp").set("X-Seed", "red").send(webp)).status).toBe(400);
+    const big = Buffer.concat([webp, Buffer.alloc(601 * 1024)]);
+    expect((await put().set("Content-Type", "image/webp").set("X-Seed", "#000000").send(big)).status).toBe(413);
+    expect((await request(app).get("/api/appearance/wallpaper").set("Cookie", cookie)).status).toBe(404);
+  });
+
+  it("resets to a preset on delete and when a preset is chosen", async () => {
+    const { app, cookie } = await user();
+    const upload = () => request(app).put("/api/appearance/wallpaper").set("Cookie", cookie).set("Content-Type", "image/webp").set("X-Seed", "#000000").send(webp);
+    await upload();
+    const del = await request(app).delete("/api/appearance/wallpaper").set("Cookie", cookie);
+    expect(del.body).toMatchObject({ wallpaper: "forest", seed: null, customVersion: null });
+    expect((await request(app).get("/api/appearance/wallpaper").set("Cookie", cookie)).status).toBe(404);
+    await upload();
+    const preset = await request(app).put("/api/appearance").set("Cookie", cookie).send({ wallpaper: "dusk" });
+    expect(preset.body).toMatchObject({ wallpaper: "dusk", seed: null, customVersion: null });
+    expect((await request(app).get("/api/appearance/wallpaper").set("Cookie", cookie)).status).toBe(404);
   });
 });

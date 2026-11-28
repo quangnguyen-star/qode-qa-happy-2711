@@ -15,7 +15,33 @@ export function fakeStore() {
     { id: "l-b", userId: "user-b", name: "Work" },
   ];
   const activity: Activity[] = [];
+  const appearance = new Map<string, { style: string; wallpaper: string; blur: boolean; seed: string | null; webp: Buffer | null }>();
+  const appearanceOf = (userId: string) => {
+    const row = appearance.get(userId);
+    const custom = row?.wallpaper === "custom" && row.webp !== null;
+    return { style: row?.style ?? "solid", wallpaper: row?.wallpaper ?? "forest", blur: row?.blur ?? true, seed: custom ? row.seed : null, customVersion: custom ? 1 : null };
+  };
   const store = {
+    async getAppearance(userId: string) {
+      return appearanceOf(userId);
+    },
+    async setAppearance(userId: string, patch: { style?: string; wallpaper?: string; blur?: boolean }) {
+      const row = appearance.get(userId) ?? { style: "solid", wallpaper: "forest", blur: true, seed: null, webp: null };
+      Object.assign(row, patch);
+      if (patch.wallpaper && patch.wallpaper !== "custom") Object.assign(row, { seed: null, webp: null });
+      appearance.set(userId, row);
+      return appearanceOf(userId);
+    },
+    async setWallpaper(userId: string, upload: { webp: Buffer; seed: string } | null) {
+      const row = appearance.get(userId) ?? { style: "solid", wallpaper: "forest", blur: true, seed: null, webp: null };
+      Object.assign(row, upload ? { wallpaper: "custom", seed: upload.seed, webp: upload.webp } : { wallpaper: "forest", seed: null, webp: null });
+      appearance.set(userId, row);
+      return appearanceOf(userId);
+    },
+    async getWallpaper(userId: string) {
+      const row = appearance.get(userId);
+      return row?.wallpaper === "custom" ? row.webp : null;
+    },
     async listLists(userId: string) {
       return lists.filter((l) => l.userId === userId).map((l) => ({ id: l.id, name: l.name, createdAt: "", shareCount: 0 }));
     },
