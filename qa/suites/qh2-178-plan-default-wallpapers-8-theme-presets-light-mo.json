@@ -32,6 +32,17 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "skip the first-run tour so it does not cover the drawer",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Skip",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "open the Appearance settings",
           "target": {
             "by": "role",
@@ -196,6 +207,7 @@
           "target": {
             "by": "text",
             "name": "Photo credits",
+            "exact": true,
             "nth": 0
           }
         },
@@ -282,6 +294,17 @@
               "by": "testid",
               "name": "todo-input"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "skip the first-run tour so it does not cover the drawer",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Skip",
+            "exact": true
           }
         },
         {
