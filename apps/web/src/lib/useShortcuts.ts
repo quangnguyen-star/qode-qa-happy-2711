@@ -4,6 +4,23 @@ import { useLocation } from "wouter";
 const STORAGE_KEY = "shortcuts:disabled";
 const CHANGE_EVENT = "app:shortcuts-changed";
 const FOCUS_RETRY_MS = 150;
+export const PALETTE_EVENT = "app:command-palette";
+
+export function openCommandPalette(): void {
+  window.dispatchEvent(new Event(PALETTE_EVENT));
+}
+
+// Focuses a field by testid, going to the list page first when it is not on screen.
+export function focusField(testId: string, navigate: (to: string) => void): number | undefined {
+  const find = () => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  const el = find();
+  if (el) {
+    el.focus();
+    return undefined;
+  }
+  navigate("/");
+  return window.setTimeout(() => find()?.focus(), FOCUS_RETRY_MS);
+}
 
 export function shortcutsEnabled(): boolean {
   try {
@@ -47,27 +64,21 @@ export function useShortcuts(active: boolean): void {
     if (!active) return;
     let timer: number | undefined;
 
-    const focusField = (testId: string) => {
-      const find = () => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
-      const el = find();
-      if (el) {
-        el.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openCommandPalette();
         return;
       }
-      navigate("/");
-      timer = window.setTimeout(() => find()?.focus(), FOCUS_RETRY_MS);
-    };
-
-    const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditable(e.target)) return;
       if (document.querySelector("[role='dialog'], [role='alertdialog']")) return;
       if (e.key === "n") {
         e.preventDefault();
-        focusField("todo-input");
+        timer = focusField("todo-input", navigate);
       } else if (e.key === "/") {
         e.preventDefault();
-        focusField("todo-search");
+        timer = focusField("todo-search", navigate);
       } else if (e.key === "?") {
         e.preventDefault();
         navigate("/help");
