@@ -1,7 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Flag } from "lucide-react";
 import { useRef, useState } from "react";
-import { api, type Priority } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
+import { api, type DueTodo, type Priority } from "@/lib/api";
+import { TODO_PRIORITY_FAILED } from "@/lib/messages";
+import { patchCached, patchTodo } from "@/lib/optimistic";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   urgent: "Urgent",
@@ -36,17 +39,26 @@ export function PriorityIcon({
   const tid = scope ? `-${scope}` : "";
   const level = priority ?? "none";
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const set = useMutation({
     mutationFn: (p: Priority) => api.setTodoPriority(todoId, p),
+    onMutate: (p) => {
+      setError(null);
+      return patchCached<DueTodo[]>(queryClient, ["todos"], patchTodo<DueTodo>(todoId, { priority: p }));
+    },
     onSuccess: () => {
       setError(null);
       queryClient.invalidateQueries({ queryKey: ["todo"] });
       return queryClient.invalidateQueries({ queryKey: ["todos"] });
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error, _p, rollback) => {
+      rollback?.();
+      setError(err.message);
+      toast.show({ message: TODO_PRIORITY_FAILED, tone: "error" });
+    },
   });
 
   return (

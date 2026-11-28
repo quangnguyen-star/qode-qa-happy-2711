@@ -11,5 +11,11 @@ export const OFFLINE_PENDING = (count: number) =>
 export const OFFLINE_RETRY_FAILED = "Some changes could not be sent. They are kept and will be retried.";
 export const deleteFailed = (label: string) => `Could not delete ${label}. It has been restored - try again.`;
 export const deleted = (label: string) => `${label} deleted`;
+export const changeFailed = (what: string) => `Could not ${what}. The change was rolled back - try again.`;
+export const TODO_CHECK_FAILED = changeFailed("update the todo");
+export const TODO_PRIORITY_FAILED = changeFailed("change the priority");
+export const TODO_MOVE_FAILED = changeFailed("move the todo");
+export const TODO_ADD_FAILED = "Could not add the todo. What you typed is kept - try again.";
+export const COMMENT_POST_FAILED = "Could not post the comment. What you typed is kept - try again.";
 export const TOAST_RETRY = "Retry";
 export const saveFailed = (what: string) => `Could not ${what}. Check your connection and retry.`;

@@ -23,6 +23,8 @@ import { formatDate, FIELD_LABELS } from "@/lib/format";
 import { api, type DueTodo as Todo } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
 import { useConfirmDone } from "@/lib/confirm-done";
+import { useDraft } from "@/lib/drafts";
+import { patchCached, patchTodo } from "@/lib/optimistic";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
@@ -43,12 +45,12 @@ export default function HomePage() {
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const panel = useTodoPanel();
-  const [title, setTitle] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [effort, setEffort] = useState("");
-  const [note, setNote] = useState("");
-  const [newTags, setNewTags] = useState("");
+  const [title, setTitle] = useDraft("add-todo:title");
+  const [dueDate, setDueDate] = useDraft("add-todo:due");
+  const [startDate, setStartDate] = useDraft("add-todo:start");
+  const [effort, setEffort] = useDraft("add-todo:effort");
+  const [note, setNote] = useDraft("add-todo:note");
+  const [newTags, setNewTags] = useDraft("add-todo:tags");
   const [errors, setErrors] = useState<{ title?: string; start?: string; effort?: string }>({});
   const { confirmDone, dialog: confirmDialog } = useConfirmDone();
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
@@ -110,15 +112,30 @@ export default function HomePage() {
         : stages.find((s) => s.category === "done");
       return target ? api.setTodoStage(t.id, target.id) : api.setTodoDone(t.id, !isDoneTodo(t));
     },
+    onMutate: (t: Todo) => {
+      const toDone = !isDoneTodo(t);
+      const target = stages.find((s) => s.category === (toDone ? "done" : "not_started"));
+      return patchCached<Todo[]>(
+        queryClient,
+        TODOS_KEY,
+        patchTodo<Todo>(t.id, {
+          done: toDone,
+          ...(target ? { stageId: target.id, stage: { id: target.id, name: target.name, color: target.color, category: target.category } } : {}),
+        }),
+      );
+    },
     onSuccess: refresh,
-    onError: (err, t) => {
+    onError: (err, t, rollback) => {
+      rollback?.();
       saveFailed("update the todo", () => toggle.mutate(t), err);
     },
   });
   const move = useMutation({
     mutationFn: (v: { id: string; listId: string | null }) => api.setTodoList(v.id, v.listId),
+    onMutate: (v) => patchCached<Todo[]>(queryClient, TODOS_KEY, patchTodo<Todo>(v.id, { listId: v.listId })),
     onSuccess: refresh,
-    onError: (err, v) => {
+    onError: (err, v, rollback) => {
+      rollback?.();
       saveFailed("move the todo", () => move.mutate(v), err);
     },
   });

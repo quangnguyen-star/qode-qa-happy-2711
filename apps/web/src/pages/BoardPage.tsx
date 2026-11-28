@@ -1,3 +1,6 @@
+import { useToast } from "@/components/ui/toast";
+import { useDraft } from "@/lib/drafts";
+import { TODO_ADD_FAILED, TODO_MOVE_FAILED } from "@/lib/messages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "wouter";
@@ -85,7 +88,8 @@ function Column({
   const title = stage.name;
   const queryClient = useQueryClient();
   const panel = useTodoPanel();
-  const [newTitle, setNewTitle] = useState("");
+  const toast = useToast();
+  const [newTitle, setNewTitle] = useDraft(`add-todo:board:${stage.id}`);
   const [error, setError] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const add = useMutation({
@@ -94,7 +98,10 @@ function Column({
       setNewTitle("");
       return queryClient.invalidateQueries({ queryKey: ["todos"] });
     },
-    onError: (err: Error) => setError(err.message),
+    onError: (err: Error) => {
+      setError(err.message);
+      toast.show({ message: TODO_ADD_FAILED, tone: "error" });
+    },
   });
 
   function submit(e: React.FormEvent) {
@@ -233,6 +240,7 @@ export default function BoardPage() {
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const items = todos.data ?? [];
 
+  const toast = useToast();
   const move = useMutation({
     mutationFn: (p: MovePlan) => api.moveBoard(p.stageId, p.orderedIds),
     onMutate: async (p) => {
@@ -245,6 +253,7 @@ export default function BoardPage() {
     onError: (err: Error, _p, ctx) => {
       queryClient.setQueryData(boardKey, ctx?.previous);
       setError(err.message);
+      toast.show({ message: TODO_MOVE_FAILED, tone: "error" });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
   });

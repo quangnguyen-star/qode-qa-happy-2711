@@ -3,9 +3,11 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
+import { clearDrafts } from "@/lib/drafts";
 import HomePage from "./HomePage";
 
 afterEach(() => {
+  clearDrafts();
   vi.unstubAllGlobals();
   window.history.replaceState({}, "", "/");
 });

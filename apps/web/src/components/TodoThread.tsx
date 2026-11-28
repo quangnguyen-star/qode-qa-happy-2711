@@ -8,7 +8,10 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
+import { useToast } from "@/components/ui/toast";
 import { api, type Activity, type Comment } from "@/lib/api";
+import { useDraft } from "@/lib/drafts";
+import { COMMENT_POST_FAILED } from "@/lib/messages";
 
 const COMMENT_MAX = 2000;
 const threadKey = (id: string) => ["todo", id, "thread"] as const;
@@ -227,7 +230,8 @@ function Composer({
   onPosted: () => Promise<unknown>;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
-  const [body, setBody] = useState("");
+  const toast = useToast();
+  const [body, setBody] = useDraft(`comment:${todoId}`);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
   const post = useMutation({
@@ -249,6 +253,7 @@ function Composer({
       setBody("");
     } catch (err) {
       setPostError(err instanceof Error ? err.message : "Request failed");
+      toast.show({ message: COMMENT_POST_FAILED, tone: "error" });
     }
   }
 
