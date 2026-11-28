@@ -3,6 +3,8 @@ import type { Priority, SavedFilter, SortDir, SortKey, StageCategory, TodoFilter
 
 const SEARCH_DEBOUNCE_MS = 250;
 
+export type DueFilter = "overdue" | "today";
+
 function toggled<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
@@ -15,6 +17,8 @@ export function useTodoFilters() {
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState<Priority[]>([]);
   const [stageCategory, setStageCategory] = useState<StageCategory[]>([]);
+  const [stageIds, setStageIds] = useState<string[]>([]);
+  const [due, setDue] = useState<DueFilter | null>(null);
   const [sortBy, setSortBy] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
 
@@ -43,6 +47,10 @@ export function useTodoFilters() {
     togglePriority: (p: Priority) => setPriority((cur) => toggled(cur, p)),
     stageCategory,
     toggleStageCategory: (c: StageCategory) => setStageCategory((cur) => toggled(cur, c)),
+    stageIds,
+    toggleStageId: (id: string) => setStageIds((cur) => toggled(cur, id)),
+    due,
+    toggleDue: (d: DueFilter) => setDue((cur) => (cur === d ? null : d)),
     sortBy,
     sortDir,
     setSort: (key: SortKey | null, dir: SortDir) => {
@@ -50,8 +58,15 @@ export function useTodoFilters() {
       setSortDir(dir);
     },
     active:
-      selectedTags.length > 0 || search !== "" || priority.length > 0 || stageCategory.length > 0,
+      selectedTags.length > 0 ||
+      search !== "" ||
+      priority.length > 0 ||
+      stageCategory.length > 0 ||
+      stageIds.length > 0 ||
+      due !== null,
     clear: () => {
+      setStageIds([]);
+      setDue(null);
       setSelectedTags([]);
       setSearchInput("");
       setSearch("");
@@ -59,6 +74,8 @@ export function useTodoFilters() {
       setStageCategory([]);
     },
     apply: (f: SavedFilter) => {
+      setStageIds([]);
+      setDue(null);
       setSelectedTags(f.tags);
       setSearchInput(f.q);
       setSearch(f.q.trim());

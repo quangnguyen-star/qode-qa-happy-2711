@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import HomePage from "./HomePage";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState({}, "", "/");
+});
 
 const todo = (over: Record<string, unknown>) => ({
   id: "t1",
@@ -66,7 +69,7 @@ test("choosing a priority from the menu sends a PATCH with priority", async () =
 test("an undone todo with a past date is marked overdue", async () => {
   setup([todo({ dueDate: "2000-01-01" })]);
   expect(await screen.findByTestId("todo-overdue")).toBeTruthy();
-  expect((screen.getByTestId("todo-due-date") as HTMLInputElement).value).toBe("2000-01-01");
+  expect(screen.getByTestId("todo-row-end-chip").textContent).toContain("Expected end");
 });
 
 test("future, undated and done todos are not overdue", async () => {
@@ -77,25 +80,6 @@ test("future, undated and done todos are not overdue", async () => {
   ]);
   expect(await screen.findAllByTestId("todo-item")).toHaveLength(3);
   expect(screen.queryByTestId("todo-overdue")).toBeNull();
-});
-
-test("changing the date sends a PATCH with dueDate", async () => {
-  const fetchMock = setup([todo({})]);
-  const input = await screen.findByTestId("todo-due-date");
-  await userEvent.type(input, "2030-05-06");
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/todos/t1",
-    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ dueDate: "2030-05-06" }) }),
-  );
-});
-
-test("Clear sends dueDate null", async () => {
-  const fetchMock = setup([todo({ dueDate: "2030-05-06" })]);
-  await userEvent.click(await screen.findByTestId("todo-due-clear"));
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/todos/t1",
-    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ dueDate: null }) }),
-  );
 });
 
 test("the add form sends the date, and works without one", async () => {
@@ -148,30 +132,6 @@ test("a todo with no note shows no note block", async () => {
   expect(screen.queryByTestId("todo-note")).toBeNull();
 });
 
-test("a note renders as Markdown", async () => {
-  setup([todo({ note: "**bold**" })]);
-  expect((await screen.findByText("bold")).tagName).toBe("STRONG");
-  expect(screen.getByTestId("todo-note")).toBeTruthy();
-});
-
-test("editing and saving a note PATCHes it; Clear sends null", async () => {
-  const fetchMock = setup([todo({ note: "old" })]);
-  await userEvent.click(await screen.findByTestId("todo-note-edit"));
-  const input = screen.getByTestId("todo-note-input");
-  await userEvent.clear(input);
-  await userEvent.type(input, "new");
-  await userEvent.click(screen.getByTestId("todo-note-save"));
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/todos/t1",
-    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ note: "new" }) }),
-  );
-  await userEvent.click(await screen.findByTestId("todo-note-clear"));
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/todos/t1",
-    expect.objectContaining({ method: "PATCH", body: JSON.stringify({ note: null }) }),
-  );
-});
-
 test("the add form sends the note when given", async () => {
   const fetchMock = setup([]);
   await screen.findByText("No todos yet");
@@ -193,6 +153,7 @@ test("no todos with no filters shows the plain empty state", async () => {
 
 test("an empty filtered result shows No todos match and Clear filters resets", async () => {
   const fetchMock = setup([], [], ["home"]);
+  await userEvent.click(await screen.findByTestId("filters-popover-toggle"));
   await userEvent.click(await screen.findByTestId("tag-filter"));
   expect(await screen.findByText("No todos match")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith("/api/todos?tags=home", expect.anything());
@@ -206,22 +167,6 @@ test("search is debounced into the request", async () => {
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByTestId("todo-search"), "milk");
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/todos?q=milk", expect.anything()));
-});
-
-test("rows are labelled Expected end and carry an effort input that PATCHes effortHours", async () => {
-  const fetchMock = setup([todo({ effortHours: 2 })]);
-  expect(await screen.findByLabelText('Expected end for "Pay rent"')).toBeTruthy();
-  const effort = screen.getByLabelText('Effort (hours) for "Pay rent"') as HTMLInputElement;
-  expect(effort.value).toBe("2");
-  await userEvent.clear(effort);
-  await userEvent.type(effort, "3.5");
-  await userEvent.tab();
-  await waitFor(() =>
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/todos/t1",
-      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ effortHours: 3.5 }) }),
-    ),
-  );
 });
 
 test("the add form validates effort client-side", async () => {
@@ -309,4 +254,87 @@ test("deleting a todo hides it with only the Undo toast, no confirm step", async
   expect(screen.queryByRole("group", { name: "Confirm action" })).toBeNull();
   await waitFor(() => expect(screen.queryByTestId("todo-item")).toBeNull());
   expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+});
+
+test("a row shows checkbox, priority, title, end chip, tag chips and progress, with no inline editors", async () => {
+  setup([
+    todo({ id: "a", title: "Alpha", priority: "high", dueDate: "2030-05-06", tags: ["home", "work"], subtaskCount: 5, subtasksDone: 2 }),
+  ]);
+  const row = await screen.findByTestId("todo-row");
+  expect(within(row).getByLabelText('Mark "Alpha" as done')).toBeTruthy();
+  expect(within(row).getByLabelText('Priority of "Alpha": High')).toBeTruthy();
+  expect(within(row).getByTestId("open-todo-a").className).toContain("line-clamp-2");
+  expect(within(row).getByTestId("todo-row-end-chip").textContent).toContain("May 6, 2030");
+  expect(within(row).getByTestId("todo-row-tag-a-home")).toBeTruthy();
+  expect(within(row).getByTestId("todo-row-tag-a-work")).toBeTruthy();
+  expect(within(row).getByTestId("todo-row-progress").textContent).toBe("2/5");
+  expect(screen.queryByTestId("todo-due-date")).toBeNull();
+  expect(screen.queryByTestId("todo-start-date")).toBeNull();
+  expect(screen.queryByLabelText('Effort (hours) for "Alpha"')).toBeNull();
+});
+
+test("an overdue end chip keeps the destructive styling and done rows are dimmed", async () => {
+  setup([
+    todo({ id: "a", title: "Late", dueDate: "2000-01-01" }),
+    todo({ id: "b", title: "Finished", done: true }),
+  ]);
+  expect((await screen.findByTestId("todo-row-end-chip")).className).toContain("text-[var(--color-destructive)]");
+  const rows = screen.getAllByTestId("todo-row");
+  expect(rows.find((r) => r.dataset.rowId === "b")?.className).toContain("opacity-60");
+  expect(rows.find((r) => r.dataset.rowId === "a")?.className).not.toContain("opacity-60");
+});
+
+test("clicking the row opens the panel but clicking the checkbox does not", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Alpha" })]);
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) =>
+    path === "/api/todos/a" && !init?.method
+      ? new Response(JSON.stringify({ error: "Not found" }), { status: 404 })
+      : base(path, init),
+  );
+  await userEvent.click(await screen.findByLabelText('Mark "Alpha" as done'));
+  expect(window.location.search).not.toContain("todo=a");
+  await userEvent.click(screen.getByTestId("todo-row-open"));
+  await waitFor(() => expect(window.location.search).toContain("todo=a"));
+});
+
+test("active filters show as chips and Clear all removes them", async () => {
+  const fetchMock = setup([], [], ["home"]);
+  await userEvent.click(await screen.findByTestId("filters-popover-toggle"));
+  await userEvent.click(await screen.findByTestId("tag-filter"));
+  await userEvent.click(screen.getByTestId("priority-filter-high"));
+  const chips = await screen.findAllByTestId("filter-chip");
+  expect(chips.map((c) => c.dataset.filterKey).sort()).toEqual(["priority:high", "tag:home"]);
+  await userEvent.click(chips.find((c) => c.dataset.filterKey === "tag:home")!);
+  expect(screen.getAllByTestId("filter-chip")).toHaveLength(1);
+  await userEvent.click(screen.getByTestId("filters-clear-all"));
+  expect(screen.queryByTestId("filter-chip")).toBeNull();
+  expect(screen.queryByTestId("filters-clear-all")).toBeNull();
+  await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith("/api/todos", expect.anything()));
+});
+
+test("the stage filter lists the real stages grouped by category", async () => {
+  setup([]);
+  await userEvent.click(await screen.findByTestId("filters-popover-toggle"));
+  const select = await screen.findByTestId("stage-filter");
+  await screen.findByRole("option", { name: "Queued" });
+  const groups = Array.from(select.querySelectorAll("optgroup")).map((g) => g.label);
+  expect(groups).toEqual(["Not started", "Done"]);
+  await userEvent.selectOptions(select, "s-fin");
+  expect((await screen.findByTestId("filter-chip")).textContent).toContain("Shipped");
+});
+
+test("the saved filter name input appears only after Save current filters", async () => {
+  setup([]);
+  await userEvent.click(await screen.findByTestId("saved-menu-toggle"));
+  expect(screen.queryByTestId("saved-filter-name")).toBeNull();
+  await userEvent.click(screen.getByTestId("saved-filter-start-save"));
+  expect(screen.getByTestId("saved-filter-name")).toBeTruthy();
+});
+
+test("the empty state button focuses the existing add field and renders no second form", async () => {
+  setup([]);
+  await userEvent.click(await screen.findByRole("button", { name: "Add a todo" }));
+  expect(document.activeElement?.id).toBe("new-todo-title");
+  expect(document.querySelectorAll("form[data-tour='add-todo']")).toHaveLength(1);
 });

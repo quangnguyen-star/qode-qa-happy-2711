@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
+import { useDismiss } from "@/components/FilterBar";
 import { api, type SavedFilter, type SavedFilterInput } from "@/lib/api";
 
 export const SAVED_FILTERS_KEY = ["saved-filters"] as const;
@@ -24,6 +25,9 @@ export function SavedFilters({
 }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [open, setOpen] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const wrapRef = useDismiss(open, () => setOpen(false));
   const [selectedId, setSelectedId] = useState("");
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +48,7 @@ export function SavedFilters({
     mutationFn: (input: SavedFilterInput) => api.createSavedFilter(input),
     onSuccess: (created) => {
       setName("");
+      setNaming(false);
       setSelectedId(created?.id ?? "");
       return refresh();
     },
@@ -91,9 +96,26 @@ export function SavedFilters({
   }
 
   return (
-    <div className="space-y-2" data-testid="saved-filters">
+    <div ref={wrapRef} className="relative" data-testid="saved-filters">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        data-testid="saved-menu-toggle"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((v) => !v)}
+      >
+        Saved
+      </Button>
+      {open && (
+    <div
+      role="group"
+      aria-label="Saved filters"
+      className="absolute left-0 z-20 mt-1 w-80 max-w-[90vw] space-y-2 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="saved-filter-pick" className="text-sm font-medium">
+        <label htmlFor="saved-filter-pick" className="sr-only">
           Saved filters
         </label>
         <select
@@ -170,6 +192,18 @@ export function SavedFilters({
           </Button>
         </form>
       )}
+      {!naming && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-testid="saved-filter-start-save"
+          onClick={() => setNaming(true)}
+        >
+          Save current filters
+        </Button>
+      )}
+      {naming && (
       <form
         className="flex flex-wrap items-end gap-2"
         noValidate
@@ -188,6 +222,7 @@ export function SavedFilters({
         <Field id="saved-filter-name" label="Saved filter name" error={nameError ?? undefined}>
           <Input
             ref={nameRef}
+            autoFocus
             data-testid="saved-filter-name"
             className="w-48 max-w-full"
             maxLength={NAME_MAX}
@@ -202,6 +237,7 @@ export function SavedFilters({
           Save filter
         </Button>
       </form>
+      )}
       {query.isError && (
         <ErrorNotice
           message="We could not load your saved filters. Check your connection and try again."
@@ -212,6 +248,8 @@ export function SavedFilters({
         <p role="alert" data-testid="saved-filter-error" className="text-sm text-[var(--color-destructive)]">
           {error}
         </p>
+      )}
+    </div>
       )}
     </div>
   );

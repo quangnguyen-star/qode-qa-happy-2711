@@ -8,20 +8,19 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
-import { Attachments } from "@/components/Attachments";
-import { TagEditor, normalizeTag } from "@/components/TagEditor";
+import { normalizeTag } from "@/components/TagEditor";
 import { FilterBar } from "@/components/FilterBar";
 import { SortMenu } from "@/components/SortMenu";
 import { SavedFilters } from "@/components/SavedFilters";
 import { useTodoFilters } from "@/lib/useTodoFilters";
-import { NoteEditor, NOTE_MAX } from "@/components/NoteEditor";
-import { AnnotateControl } from "@/components/Annotation";
+import { NOTE_MAX } from "@/components/NoteEditor";
 import { PriorityIcon } from "@/components/PriorityIcon";
-import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
-import { EFFORT_ERROR, EffortField, parseEffort } from "@/components/PlanningFields";
+import { SubtaskProgress } from "@/components/Subtasks";
+import { EFFORT_ERROR, parseEffort } from "@/components/PlanningFields";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
+import { formatDate, FIELD_LABELS } from "@/lib/format";
 import { api, type DueTodo as Todo } from "@/lib/api";
-import { isDoneTodo } from "@/lib/stage";
+import { isDoneTodo, stageIdOf } from "@/lib/stage";
 import { useConfirmDone } from "@/lib/confirm-done";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
@@ -108,32 +107,6 @@ export default function HomePage() {
     onSuccess: refresh,
     onError,
   });
-  const setDue = useMutation({
-    mutationFn: (v: { id: string; dueDate: string | null }) => api.setTodoDueDate(v.id, v.dueDate),
-    onSuccess: refresh,
-    onError,
-  });
-  const setEffortHours = useMutation({
-    mutationFn: (v: { id: string; effortHours: number | null }) =>
-      api.setTodoDates(v.id, { effortHours: v.effortHours }),
-    onSuccess: refresh,
-  });
-  const setStart = useMutation({
-    mutationFn: (v: { id: string; startDate: string | null }) =>
-      api.setTodoDates(v.id, { startDate: v.startDate }),
-    onSuccess: refresh,
-    onError,
-  });
-  const saveNote = useMutation({
-    mutationFn: (v: { id: string; note: string | null }) => api.setTodoNote(v.id, v.note),
-    onSuccess: refresh,
-    onError,
-  });
-  const saveTags = useMutation({
-    mutationFn: (v: { id: string; tags: string[] }) => api.setTodoTags(v.id, v.tags),
-    onSuccess: refresh,
-    onError,
-  });
   const move = useMutation({
     mutationFn: (v: { id: string; listId: string | null }) => api.setTodoList(v.id, v.listId),
     onSuccess: refresh,
@@ -211,10 +184,16 @@ export default function HomePage() {
     });
   }
 
-  const items = (todos.data ?? []).filter((t) => !hiddenIds.includes(t.id));
+  const today = localToday();
+  const items = (todos.data ?? []).filter(
+    (t) =>
+      !hiddenIds.includes(t.id) &&
+      (f.stageIds.length === 0 || f.stageIds.includes(stageIdOf(t) ?? "")) &&
+      (f.due === null ||
+        (f.due === "overdue" ? !isDoneTodo(t) && !!t.dueDate && t.dueDate < today : t.dueDate === today)),
+  );
   const filtersActive = f.active;
   const clearFilters = f.clear;
-  const today = localToday();
 
   return (
     <Card>
@@ -319,22 +298,26 @@ export default function HomePage() {
           onClear={clearFilters}
           priority={f.priority}
           onPriority={f.togglePriority}
-          stageCategory={f.stageCategory}
-          onStageCategory={f.toggleStageCategory}
-        />
-        <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
-        <SavedFilters
-          current={{
-            name: "",
-            tags: selectedTags,
-            q: search,
-            priority: f.priority,
-            stageCategory: f.stageCategory,
-            sortBy: f.sortBy ?? "createdAt",
-            sortDir: f.sortBy ? f.sortDir : "desc",
-          }}
-          onApply={f.apply}
-        />
+          stages={stages}
+          stageIds={f.stageIds}
+          onStageId={f.toggleStageId}
+          due={f.due}
+          onDue={f.toggleDue}
+        >
+          <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
+          <SavedFilters
+            current={{
+              name: "",
+              tags: selectedTags,
+              q: search,
+              priority: f.priority,
+              stageCategory: f.stageCategory,
+              sortBy: f.sortBy ?? "createdAt",
+              sortDir: f.sortBy ? f.sortDir : "desc",
+            }}
+            onApply={f.apply}
+          />
+        </FilterBar>
         {confirmDialog}
         {error && (
           <p role="alert" className="text-sm text-[var(--color-destructive)]">
@@ -372,111 +355,86 @@ export default function HomePage() {
               const t = item;
               const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
               return (
-              <li key={t.id} data-testid="todo-item" data-tour={index === 0 ? "todo-item" : undefined} className="flex flex-wrap items-center gap-3" {...panel.rowProps(t.id)}>
-                <input
-                  type="checkbox"
-                  className="size-5 pointer-coarse:size-6"
-                  data-testid="todo-done"
-                  aria-label={`Mark "${t.title}" as done`}
-                  checked={isDoneTodo(t)}
-                  onChange={() => void onToggle(t)}
-                />
-                <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                <OpenTodoButton
-                  todoId={t.id}
-                  title={t.title}
-                  className={`flex-1 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
-                />
-                <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
-                {overdue && (
-                  <span data-testid="todo-overdue" className="text-sm font-medium text-[var(--color-destructive)]">
-                    Overdue
-                  </span>
-                )}
-                <input
-                  type="date"
-                  className="max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 pointer-coarse:min-h-11"
-                  data-testid="todo-start-date"
-                  aria-label={`Start date for "${t.title}"`}
-                  value={t.startDate ?? ""}
-                  onChange={(e) => setStart.mutate({ id: t.id, startDate: e.target.value || null })}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid="todo-start-clear"
-                  aria-label={`Clear start date for "${t.title}"`}
-                  disabled={!t.startDate}
-                  onClick={() => setStart.mutate({ id: t.id, startDate: null })}
-                >
-                  Clear
-                </Button>
-                <input
-                  type="date"
-                  data-testid="todo-due-date"
-                  aria-label={`Expected end for "${t.title}"`}
-                  className={`max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 pointer-coarse:min-h-11 ${overdue ? "text-[var(--color-destructive)]" : ""}`}
-                  value={t.dueDate ?? ""}
-                  onChange={(e) => setDue.mutate({ id: t.id, dueDate: e.target.value || null })}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid="todo-due-clear"
-                  aria-label={`Clear due date for "${t.title}"`}
-                  disabled={!t.dueDate}
-                  onClick={() => setDue.mutate({ id: t.id, dueDate: null })}
-                >
-                  Clear
-                </Button>
-                <EffortField
-                  todo={t}
-                  onSave={(patch) => setEffortHours.mutateAsync({ id: t.id, effortHours: patch.effortHours ?? null })}
-                />
-                <select
-                  data-testid="todo-move"
-                  aria-label={`Move to list for "${t.title}"`}
-                  className="h-9 max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:min-h-11"
-                  value={t.listId ?? ""}
-                  onChange={(e) => move.mutate({ id: t.id, listId: e.target.value || null })}
-                >
-                  <option value="">No list</option>
-                  {(Array.isArray(lists.data) ? lists.data : []).map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid="todo-delete"
-                  aria-label={`Delete "${t.title}"`}
-                  onClick={() => setDeleting({ id: t.id, title: t.title })}
-                >
-                  Delete
-                </Button>
-                <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
-                <SubtasksToggle todoId={t.id} todoTitle={t.title} />
-                <div className="w-full">
-                  <TagEditor
-                    title={t.title}
-                    tags={t.tags ?? []}
-                    onChange={(tags) => saveTags.mutate({ id: t.id, tags })}
+              <li
+                key={t.id}
+                data-testid="todo-item"
+                data-tour={index === 0 ? "todo-item" : undefined}
+                data-todo-id={t.id}
+                className="rounded-md border border-[var(--color-input)] px-3 py-2"
+              >
+                <div data-testid="todo-row" data-row-id={t.id} className={`flex items-center gap-3 ${isDoneTodo(t) ? "opacity-60" : ""}`}>
+                  <input
+                    type="checkbox"
+                    className="size-5 shrink-0 pointer-coarse:size-6"
+                    data-testid="todo-done"
+                    aria-label={`Mark "${t.title}" as done`}
+                    checked={isDoneTodo(t)}
+                    onChange={() => void onToggle(t)}
                   />
-                </div>
-                <div className="w-full">
-                  <NoteEditor
-                    key={`${t.id}:${t.note ?? ""}`}
-                    todo={t}
-                    onSave={(n) => saveNote.mutate({ id: t.id, note: n })}
-                  />
-                </div>
-                <div className="w-full">
-                  <Attachments todoId={t.id} attachments={t.attachments ?? []} onChange={refresh} />
+                  <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
+                  <div
+                    data-testid="todo-row-open"
+                    className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1"
+                    {...panel.rowProps(t.id)}
+                  >
+                    <OpenTodoButton
+                      todoId={t.id}
+                      title={t.title}
+                      className={`line-clamp-2 min-w-0 flex-1 basis-48 break-words ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                    />
+                    {t.dueDate && (
+                      <span
+                        data-testid="todo-row-end-chip"
+                        title={FIELD_LABELS.dueDate}
+                        className={`inline-flex shrink-0 items-center rounded-full border border-[var(--color-input)] px-2 text-xs ${overdue ? "border-[var(--color-destructive)] text-[var(--color-destructive)]" : ""}`}
+                      >
+                        {FIELD_LABELS.dueDate}: {formatDate(t.dueDate)}
+                      </span>
+                    )}
+                    {overdue && (
+                      <span data-testid="todo-overdue" className="text-xs font-medium text-[var(--color-destructive)]">
+                        Overdue
+                      </span>
+                    )}
+                    {(t.tags ?? []).map((tag) => (
+                      <span
+                        key={tag}
+                        data-testid={`todo-row-tag-${t.id}-${tag}`}
+                        className="inline-flex shrink-0 items-center rounded-full bg-[var(--color-muted)] px-2 text-xs"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                    {!!t.subtaskCount && (
+                      <span data-testid="todo-row-progress" data-progress-for={t.id}>
+                        <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
+                      </span>
+                    )}
+                  </div>
+                  <select
+                    data-testid="todo-move"
+                    aria-label={`Move to list for "${t.title}"`}
+                    className="h-8 max-w-32 shrink-0 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-xs pointer-coarse:min-h-11"
+                    value={t.listId ?? ""}
+                    onChange={(e) => move.mutate({ id: t.id, listId: e.target.value || null })}
+                  >
+                    <option value="">No list</option>
+                    {(Array.isArray(lists.data) ? lists.data : []).map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="todo-delete"
+                    aria-label={`Delete "${t.title}"`}
+                    onClick={() => setDeleting({ id: t.id, title: t.title })}
+                  >
+                    Delete
+                  </Button>
                 </div>
               </li>
               );

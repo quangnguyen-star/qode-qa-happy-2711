@@ -22,7 +22,7 @@ export function SortMenu({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="sort-key" className="text-sm font-medium">
+      <label htmlFor="sort-key" className="sr-only">
         Sort by
       </label>
       <select
@@ -39,7 +39,7 @@ export function SortMenu({
           </option>
         ))}
       </select>
-      <label htmlFor="sort-dir" className="text-sm font-medium">
+      <label htmlFor="sort-dir" className="sr-only">
         Sort direction
       </label>
       <select

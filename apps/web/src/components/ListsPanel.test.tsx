@@ -45,6 +45,7 @@ test("a successful share shows the single generic message", async () => {
     }
     return ok(p === "/api/lists" ? [list] : []);
   });
+  await userEvent.click(await screen.findByTestId("list-menu-toggle-l1"));
   await userEvent.click(await screen.findByRole("button", { name: 'Share list "Work"' }));
   await userEvent.type(screen.getByTestId("share-email"), "nobody@test.dev");
   await userEvent.click(screen.getByTestId("share-submit"));
@@ -55,6 +56,7 @@ test("Stop sharing sends DELETE for the recipient", async () => {
   const fetchMock = setup((p) =>
     ok(p === "/api/lists" ? [list] : p === "/api/lists/l1/shares" ? [{ id: "u2", email: "b@test.dev" }] : null),
   );
+  await userEvent.click(await screen.findByTestId("list-menu-toggle-l1"));
   await userEvent.click(await screen.findByRole("button", { name: 'Share list "Work"' }));
   await userEvent.click(await screen.findByTestId("share-remove"));
   await vi.waitFor(() =>
@@ -63,4 +65,13 @@ test("Stop sharing sends DELETE for the recipient", async () => {
       expect.objectContaining({ method: "DELETE" }),
     ),
   );
+});
+
+test("the selected list chip is pressed and marked, and Delete lives in the list menu", async () => {
+  setup(() => ok([list]));
+  expect((await screen.findByTestId("list-chip-selected")).textContent).toBe("All");
+  expect(screen.queryByTestId("list-menu")).toBeNull();
+  await userEvent.click(await screen.findByTestId("list-menu-toggle-l1"));
+  expect(screen.getByTestId("list-menu")).toBeTruthy();
+  expect(screen.getByTestId("list-menu-delete").className).toContain("bg-[var(--color-destructive)]");
 });

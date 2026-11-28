@@ -148,6 +148,7 @@ test("card planning fields patch the todo and a validation error leaves the card
 test("a priority filter and a sort are sent to the server, and clearing drops the sort-free request", async () => {
   renderBoard();
   await screen.findByTestId("board-column-s-todo");
+  await userEvent.click(screen.getByTestId("filters-popover-toggle"));
   await userEvent.click(screen.getByTestId("priority-filter-high"));
   await screen.findByTestId("board-column-s-todo");
   await userEvent.selectOptions(screen.getByTestId("sort-key"), "title");
@@ -169,8 +170,11 @@ test("saving the current filters posts them under the typed name", async () => {
   });
   renderBoard();
   await screen.findByTestId("board-column-s-todo");
+  await userEvent.click(screen.getByTestId("filters-popover-toggle"));
   await userEvent.click(screen.getByTestId("priority-filter-urgent"));
   await screen.findByTestId("board-column-s-todo");
+  await userEvent.click(screen.getByTestId("saved-menu-toggle"));
+  await userEvent.click(screen.getByTestId("saved-filter-start-save"));
   await userEvent.type(screen.getByLabelText("Saved filter name"), "Mine");
   await userEvent.click(screen.getByTestId("saved-filter-save"));
   await waitFor(() =>

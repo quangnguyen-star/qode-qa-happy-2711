@@ -6,6 +6,7 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
+import { useDismiss } from "@/components/FilterBar";
 import { api, type List } from "@/lib/api";
 
 export const LISTS_KEY = ["lists"] as const;
@@ -96,13 +97,15 @@ export function ListsPanel({ selected, onSelect }: Props) {
 
   return (
     <nav aria-label="Lists" data-tour="lists-panel" className="space-y-3">
-      <ul className="space-y-1">
+      <ul className="flex flex-wrap items-center gap-2">
         <li>
           <Button
             type="button"
             variant={selected === null ? "outline" : "ghost"}
             size="sm"
             aria-pressed={selected === null}
+            data-testid={selected === null ? "list-chip-selected" : undefined}
+            className={selected === null ? "border-[var(--color-primary)] font-semibold" : ""}
             onClick={() => onSelect(null)}
           >
             All
@@ -140,42 +143,22 @@ export function ListsPanel({ selected, onSelect }: Props) {
                   variant={selected === l.id ? "outline" : "ghost"}
                   size="sm"
                   aria-pressed={selected === l.id}
+                  data-testid={selected === l.id ? "list-chip-selected" : undefined}
+                  className={selected === l.id ? "border-[var(--color-primary)] font-semibold" : ""}
                   onClick={() => onSelect(l.id)}
                 >
                   {l.name}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Rename list "${l.name}"`}
-                  onClick={() => {
+                <ListMenu
+                  list={l}
+                  onRename={() => {
                     setRenaming(l.id);
                     setRenameValue(l.name);
                     setRenameError(null);
                   }}
-                >
-                  Rename
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid="list-share-open"
-                  aria-label={`Share list "${l.name}"`}
-                  onClick={() => setSharing(sharing === l.id ? null : l.id)}
-                >
-                  Share
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Delete list "${l.name}"`}
-                  onClick={() => setDeleting(l)}
-                >
-                  Delete
-                </Button>
+                  onShare={() => setSharing(sharing === l.id ? null : l.id)}
+                  onDelete={() => setDeleting(l)}
+                />
               </>
             )}
             {sharing === l.id && <ShareDialog list={l} onClose={() => setSharing(null)} />}
@@ -213,6 +196,83 @@ export function ListsPanel({ selected, onSelect }: Props) {
         />
       )}
     </nav>
+  );
+}
+
+// Rename, Share and Delete for one list behind a single toggle; Delete is styled as danger.
+function ListMenu({
+  list,
+  onRename,
+  onShare,
+  onDelete,
+}: {
+  list: List;
+  onRename: () => void;
+  onShare: () => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useDismiss(open, () => setOpen(false));
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div ref={ref} className="relative">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label={`Actions for list "${list.name}"`}
+        data-testid={`list-menu-toggle-${list.id}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        More
+      </Button>
+      {open && (
+        <div
+          role="group"
+          aria-label={`Actions for list "${list.name}"`}
+          data-testid="list-menu"
+          className="absolute left-0 z-20 mt-1 flex w-36 flex-col gap-1 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            aria-label={`Rename list "${list.name}"`}
+            onClick={pick(onRename)}
+          >
+            Rename
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            data-testid="list-share-open"
+            aria-label={`Share list "${list.name}"`}
+            onClick={pick(onShare)}
+          >
+            Share
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="justify-start"
+            data-testid="list-menu-delete"
+            aria-label={`Delete list "${list.name}"`}
+            onClick={pick(onDelete)}
+          >
+            Delete
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 

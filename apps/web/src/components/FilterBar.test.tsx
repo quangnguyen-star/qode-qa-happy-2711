@@ -17,8 +17,13 @@ function setup(over: Partial<React.ComponentProps<typeof FilterBar>> = {}) {
   return props;
 }
 
+async function openPopover() {
+  await userEvent.click(screen.getByTestId("filters-popover-toggle"));
+}
+
 test("tag chips reflect selection with aria-pressed and toggle on click", async () => {
   const props = setup({ selected: ["urgent"] });
+  await openPopover();
   const chips = screen.getAllByTestId("tag-filter");
   expect(chips[0].getAttribute("aria-pressed")).toBe("false");
   expect(chips[1].getAttribute("aria-pressed")).toBe("true");
@@ -33,6 +38,7 @@ test("Clear filters is hidden when no filter is active", () => {
 
 test("Clear filters shows for a search and calls onClear", async () => {
   const props = setup({ search: "milk" });
+  await openPopover();
   await userEvent.click(screen.getByTestId("filters-clear"));
   expect(props.onClear).toHaveBeenCalled();
 });
@@ -47,6 +53,7 @@ test("priority and stage category chips toggle and count as active filters", asy
   const onPriority = vi.fn();
   const onStageCategory = vi.fn();
   setup({ priority: ["high"], onPriority, stageCategory: [], onStageCategory });
+  await openPopover();
   expect(screen.getByTestId("priority-filter-high").getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByTestId("priority-filter-low").getAttribute("aria-pressed")).toBe("false");
   expect(screen.getByTestId("filters-clear")).toBeTruthy();
@@ -54,4 +61,17 @@ test("priority and stage category chips toggle and count as active filters", asy
   await userEvent.click(screen.getByTestId("category-filter-in_progress"));
   expect(onPriority).toHaveBeenCalledWith("low");
   expect(onStageCategory).toHaveBeenCalledWith("in_progress");
+});
+
+test("Clear all and a chip per active filter appear outside the popover", async () => {
+  const props = setup({ search: "milk", selected: ["home"] });
+  expect(screen.getAllByTestId("filter-chip")).toHaveLength(2);
+  await userEvent.click(screen.getByTestId("filters-clear-all"));
+  expect(props.onClear).toHaveBeenCalled();
+});
+
+test("removing a tag chip toggles that tag", async () => {
+  const props = setup({ selected: ["home"] });
+  await userEvent.click(screen.getByTestId("filter-chip"));
+  expect(props.onToggle).toHaveBeenCalledWith("home");
 });
