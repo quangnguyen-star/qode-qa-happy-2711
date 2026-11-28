@@ -36,18 +36,21 @@ export function fromDay(day: number): string {
   return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-export function browserZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+export function browserZone(): string | undefined {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
 }
 
 // Today's calendar date (YYYY-MM-DD) in the given IANA zone.
-export function todayIn(zone: string, now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
+export function todayIn(zone: string | undefined, now: Date = new Date()): string {
+  const format = (timeZone: string | undefined) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = format(zone).formatToParts(now);
+  } catch {
+    // An unknown zone name must not take the whole page down; fall back to the browser's own zone.
+    parts = format(undefined).formatToParts(now);
+  }
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
@@ -118,7 +121,7 @@ function weekday(day: number): number {
 function weekLabel(day: number, zoom: Zoom): string {
   if (zoom === "day") return `Week of ${formatDate(fromDay(day))}`;
   const [, month, d] = fromDay(day).split("-").map(Number);
-  return new Intl.DateTimeFormat(navigator.language, { month: "short", day: "numeric" }).format(
+  return new Intl.DateTimeFormat(navigator.language || undefined, { month: "short", day: "numeric" }).format(
     new Date(2000, month - 1, d),
   );
 }
