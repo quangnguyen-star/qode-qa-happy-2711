@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
+import { CommandPalette } from "@/components/CommandPalette";
 import { Drawer, useNotifications, useShellPrefs } from "@/components/shell/Drawer";
 import { Rail } from "@/components/shell/Rail";
 import { TodayDashboard } from "@/components/shell/TodayDashboard";
 import "@/components/shell/shell.css";
 import { api, type ProfileUser } from "@/lib/api";
+import { PALETTE_EVENT, openCommandPalette } from "@/lib/useShortcuts";
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
 
 export interface AppShellProps {
@@ -43,6 +45,31 @@ const NOT_FOUND_TITLE = "Page not found";
 function pageTitle(location: string): string {
   const item = NAV_ITEMS.find((i) => isActive(i.href, location));
   return item ? item.label : (EXTRA_TITLES[location] ?? NOT_FOUND_TITLE);
+}
+
+/** Mounts the palette on first use: it loads the appearance on mount, which the shell does not need until then. */
+function LazyCommandPalette() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const mount = () => setMounted(true);
+    window.addEventListener(PALETTE_EVENT, mount);
+    return () => window.removeEventListener(PALETTE_EVENT, mount);
+  }, []);
+  // Ctrl/Cmd+K works on every page in the shell. On the list page useShortcuts (on document) has already
+  // handled and prevented the key by the time it bubbles to window, so the palette is not opened twice.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      openCommandPalette();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (mounted) openCommandPalette();
+  }, [mounted]);
+  return mounted ? <CommandPalette /> : null;
 }
 
 export function AppShell({ user, onSignOut, signingOut = false, children, appearanceSlot }: AppShellProps) {
@@ -133,6 +160,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children, appear
           </div>
         </div>
       </div>
+      {user && <LazyCommandPalette />}
       {user && (
         <Drawer
           open={drawerOpen}

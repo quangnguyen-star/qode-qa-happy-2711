@@ -641,9 +641,8 @@
           "op": "click",
           "intent": "pick the second preset wallpaper",
           "target": {
-            "by": "role",
-            "role": "radio",
-            "name": "Wallpaper 2"
+            "by": "testid",
+            "name": "appearance-wallpaper-larch"
           }
         },
         {
@@ -688,7 +687,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "wallpaper",
-            "value": "preset-2"
+            "value": "larch"
           }
         },
         {
@@ -738,10 +737,8 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "role",
-              "role": "radio",
-              "name": "Wallpaper 2",
-              "exact": true
+              "by": "testid",
+            "name": "appearance-wallpaper-larch"
             }
           }
         }

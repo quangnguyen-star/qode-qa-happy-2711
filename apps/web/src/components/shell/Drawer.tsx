@@ -174,6 +174,7 @@ export function Drawer({ open, onClose, notifications, onRead, onClear, prefs, o
           </Button>
         </div>
       </div>
+      <section aria-label="Notifications" className="flex flex-col gap-2">
       {notifications.length === 0 ? (
         <p className="text-sm text-[var(--color-muted-foreground)]">You are all caught up. Overdue and due-today tasks show up here.</p>
       ) : (
@@ -187,6 +188,7 @@ export function Drawer({ open, onClose, notifications, onRead, onClear, prefs, o
           ))}
         </ul>
       )}
+      </section>
       <div className="drawer-toggles" role="group" aria-label="Quick toggles">
         {TOGGLES.map((t) => (
           <button
@@ -201,7 +203,9 @@ export function Drawer({ open, onClose, notifications, onRead, onClear, prefs, o
           </button>
         ))}
       </div>
-      <div data-testid="appearance-slot">{children}</div>
+      <div data-testid="appearance-slot" role="group" aria-label="Appearance">
+        {children}
+      </div>
     </div>
   );
 }

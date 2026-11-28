@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { describe, expect, it, vi } from "vitest";
 import type { ProfileUser } from "@/lib/api";
+import { openCommandPalette } from "@/lib/useShortcuts";
 import { AppShell } from "./AppShell";
 
 const user = { id: "u1", email: "a@example.com", displayName: "Ada" } as ProfileUser;
@@ -39,6 +40,19 @@ describe("AppShell", () => {
     renderShell("/");
     expect(screen.getAllByText("Ada")).toHaveLength(1);
     expect(screen.queryByText("a@example.com", { selector: ":not(.sr-only)" })).toBeNull();
+  });
+
+  it("mounts the command palette and exposes the view switcher", async () => {
+    renderShell("/");
+    expect(screen.getByTestId("view-switcher")).toBeInTheDocument();
+    act(() => openCommandPalette());
+    expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
+  });
+
+  it("opens the command palette with Ctrl+K on a page other than the list", async () => {
+    renderShell("/board");
+    await userEvent.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
   });
 
   it("renders the rail, today dashboard and a closed drawer", () => {

@@ -66,7 +66,7 @@ export function Rail(p: RailProps) {
         </button>
       )}
       {p.signedIn && (
-        <nav id="primary-nav" aria-label="Primary" data-tour="view-switcher" data-open={p.menuOpen} className="rail-nav">
+        <nav id="primary-nav" aria-label="Primary" data-tour="view-switcher" data-testid="view-switcher" data-open={p.menuOpen} className="rail-nav">
           {p.items.map((item) => {
             const active = p.isActive(item.href, p.location);
             const Icon = ICONS[item.href] ?? CalendarRange;
