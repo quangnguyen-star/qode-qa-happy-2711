@@ -129,10 +129,22 @@
           "op": "click",
           "intent": "click the row title, not the checkbox",
           "target": {
-            "by": "text",
-            "name": "QA RUN {{run_id}} compact todo",
-            "exact": true,
-            "nth": 0
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} compact todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the detail panel is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
           }
         },
         {
@@ -143,8 +155,8 @@
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} compact todo\"",
-              "exact": false
+              "name": "Start date for \"QA RUN {{run_id}} compact todo\" in details",
+              "exact": true
             }
           }
         },
@@ -156,8 +168,8 @@
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Expected end for \"QA RUN {{run_id}} compact todo\"",
-              "exact": false
+              "name": "Expected end for \"QA RUN {{run_id}} compact todo\" in details",
+              "exact": true
             }
           }
         },
@@ -169,8 +181,8 @@
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Effort (hours) for \"QA RUN {{run_id}} compact todo\"",
-              "exact": false
+              "name": "Effort (hours) for \"QA RUN {{run_id}} compact todo\" in details",
+              "exact": true
             }
           }
         },
@@ -182,8 +194,8 @@
             "kind": "hidden",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} compact todo\"",
-              "exact": false
+              "name": "Due date for \"QA RUN {{run_id}} compact todo\" in details",
+              "exact": true
             }
           }
         },
