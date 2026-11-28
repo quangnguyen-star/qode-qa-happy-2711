@@ -40,3 +40,19 @@ test("an invalid email gets the friendly message", async () => {
   await userEvent.click(screen.getByTestId("submit"));
   expect(screen.getByText("Enter a valid email address")).toBeTruthy();
 });
+
+test("switching modes keeps the original link names and resets errors", async () => {
+  const view = setup("login");
+  await userEvent.click(screen.getByTestId("submit"));
+  expect(screen.getByText("Email is required")).toBeTruthy();
+  view.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthPage mode="signup" />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign up" })).toBeTruthy();
+  expect(screen.queryByText("Email is required")).toBeNull();
+  expect(screen.getByText("At least 8 characters")).toBeTruthy();
+  expect(screen.getByTestId("email").getAttribute("aria-invalid")).toBeNull();
+});

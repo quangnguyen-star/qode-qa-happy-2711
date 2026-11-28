@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,6 +38,10 @@ function failureMessage(err: Error, isLogin: boolean): string {
 }
 
 export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
+  return <AuthForm key={mode} mode={mode} />;
+}
+
+function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isLogin = mode === "login";
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -45,11 +49,6 @@ export default function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-
-  useEffect(() => {
-    setFieldErrors({});
-    setError(null);
-  }, [mode]);
 
   const auth = useMutation({
     mutationFn: isLogin ? api.login : api.signup,
