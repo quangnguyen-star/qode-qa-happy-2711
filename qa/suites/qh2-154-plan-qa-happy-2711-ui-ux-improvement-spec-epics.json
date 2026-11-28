@@ -346,7 +346,7 @@
           "intent": "open Forgot password",
           "target": {
             "by": "role",
-            "role": "link",
+            "role": "button",
             "name": "Forgot password"
           }
         },
@@ -1257,6 +1257,12 @@
             "by": "testid",
             "name": "theme-toggle"
           }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list where the lists panel lives",
+          "url": "/"
         },
         {
           "kind": "action",
