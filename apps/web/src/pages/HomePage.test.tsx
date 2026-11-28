@@ -338,3 +338,16 @@ test("the empty state button focuses the existing add field and renders no secon
   expect(document.activeElement?.id).toBe("new-todo-title");
   expect(document.querySelectorAll("form[data-tour='add-todo']")).toHaveLength(1);
 });
+
+test("the mobile actions toggle reveals Move and Delete for its row only", async () => {
+  setup([todo({ id: "t1", title: "One" }), todo({ id: "t2", title: "Two" })]);
+  const items = await screen.findAllByTestId("todo-item");
+  const first = within(items[0]!);
+  const toggle = first.getByRole("button", { name: 'Actions for "One"' });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(first.getByTestId("todo-actions")).toHaveClass("hidden");
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(first.getByTestId("todo-actions")).toHaveClass("flex");
+  expect(within(items[1]!).getByTestId("todo-actions")).toHaveClass("hidden");
+});

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MoreHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,6 +37,7 @@ function localToday(): string {
 }
 
 export default function HomePage() {
+  const [actionsFor, setActionsFor] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const panel = useTodoPanel();
   const [title, setTitle] = useState("");
@@ -362,15 +364,17 @@ export default function HomePage() {
                 data-todo-id={t.id}
                 className="rounded-md border border-[var(--color-input)] px-3 py-2"
               >
-                <div data-testid="todo-row" data-row-id={t.id} className={`flex items-center gap-3 ${isDoneTodo(t) ? "opacity-60" : ""}`}>
-                  <input
-                    type="checkbox"
-                    className="size-5 shrink-0 pointer-coarse:size-6"
-                    data-testid="todo-done"
-                    aria-label={`Mark "${t.title}" as done`}
-                    checked={isDoneTodo(t)}
-                    onChange={() => void onToggle(t)}
-                  />
+                <div data-testid="todo-row" data-row-id={t.id} className={`flex flex-wrap items-center gap-x-1 gap-y-1 sm:flex-nowrap sm:gap-3 ${isDoneTodo(t) ? "opacity-60" : ""}`}>
+                  <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center sm:size-auto">
+                    <input
+                      type="checkbox"
+                      className="size-6 shrink-0 sm:size-5"
+                      data-testid="todo-done"
+                      aria-label={`Mark "${t.title}" as done`}
+                      checked={isDoneTodo(t)}
+                      onChange={() => void onToggle(t)}
+                    />
+                  </label>
                   <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
                   <div
                     data-testid="todo-row-open"
@@ -380,7 +384,7 @@ export default function HomePage() {
                     <OpenTodoButton
                       todoId={t.id}
                       title={t.title}
-                      className={`line-clamp-2 min-w-0 flex-1 basis-48 break-words ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
+                      className={`line-clamp-2 w-full min-w-0 break-words sm:w-auto sm:flex-1 sm:basis-48 ${isDoneTodo(t) ? "line-through text-[var(--color-muted-foreground)]" : ""}`}
                     />
                     {t.dueDate && (
                       <span
@@ -411,6 +415,22 @@ export default function HomePage() {
                       </span>
                     )}
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="min-h-11 min-w-11 sm:hidden"
+                    data-testid="todo-actions-toggle"
+                    aria-label={`Actions for "${t.title}"`}
+                    aria-expanded={actionsFor === t.id}
+                    onClick={() => setActionsFor(actionsFor === t.id ? null : t.id)}
+                  >
+                    <MoreHorizontal aria-hidden="true" />
+                  </Button>
+                  <div
+                    data-testid="todo-actions"
+                    className={`${actionsFor === t.id ? "flex" : "hidden"} w-full items-center justify-end gap-2 sm:contents`}
+                  >
                   <select
                     data-testid="todo-move"
                     aria-label={`Move to list for "${t.title}"`}
@@ -435,6 +455,7 @@ export default function HomePage() {
                   >
                     Delete
                   </Button>
+                  </div>
                 </div>
               </li>
               );

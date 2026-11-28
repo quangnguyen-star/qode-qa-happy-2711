@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Redirect, Route, Switch } from "wouter";
+import { useEffect } from "react";
+import { Redirect, Route, Switch, useLocation } from "wouter";
+import { loginUrlForExpiry, safeNext } from "@/lib/safe-next";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -22,9 +24,23 @@ export default function App() {
   const me = useMe();
   const user: ProfileUser | null = me.data ?? null;
 
+  const [, navigate] = useLocation();
+
+  useEffect(() => {
+    function onExpired() {
+      const path = window.location.pathname + window.location.search;
+      if (/^\/(login|signup)(?:[/?#]|$)/.test(path)) return;
+      navigate(loginUrlForExpiry(path), { replace: true });
+      queryClient.setQueryData(ME_KEY, null);
+    }
+    window.addEventListener("session-expired", onExpired);
+    return () => window.removeEventListener("session-expired", onExpired);
+  }, [navigate, queryClient]);
+
   const logout = useMutation({
     mutationFn: api.logout,
     onSuccess: () => {
+      navigate("/login?signedout=1", { replace: true });
       queryClient.setQueryData(ME_KEY, null);
       queryClient.removeQueries({ queryKey: ["todos"] });
       queryClient.removeQueries({ queryKey: ["lists"] });
@@ -49,7 +65,7 @@ export default function App() {
           <Route path="/workflow">{user ? <WorkflowPage /> : <Redirect to="/login" />}</Route>
           <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
           <Route path="/help">{user ? <HelpPage /> : <Redirect to="/login" />}</Route>
-          <Route path="/login">{user ? <Redirect to="/" /> : <AuthPage mode="login" />}</Route>
+          <Route path="/login">{user ? <Redirect to={safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/"} /> : <AuthPage mode="login" />}</Route>
           <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
           <Route>
             <EmptyState
