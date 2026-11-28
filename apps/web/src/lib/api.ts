@@ -15,6 +15,8 @@ import type {
   User,
 } from "@scaffold/shared";
 
+import { browserTimeZone } from "@/lib/format";
+
 export type { Activity, Comment, Priority, SavedFilter, SortDir, SortKey, Subtask, ThreadItem, TodoDetail };
 export type TodoAccess = TodoDetail["access"];
 
@@ -33,7 +35,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "same-origin",
     ...init,
     headers: {
-      "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone,
+      "X-Timezone": browserTimeZone() ?? "UTC",
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
     },

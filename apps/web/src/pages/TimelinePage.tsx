@@ -1,4 +1,4 @@
-import { FIELD_LABELS, formatDate } from "@/lib/format";
+import { FIELD_LABELS, browserTimeZone, formatDate, safeDateFormat } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -37,13 +37,13 @@ export function fromDay(day: number): string {
 }
 
 export function browserZone(): string | undefined {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  return browserTimeZone();
 }
 
 // Today's calendar date (YYYY-MM-DD) in the given IANA zone.
 export function todayIn(zone: string | undefined, now: Date = new Date()): string {
   const format = (timeZone: string | undefined) =>
-    new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    safeDateFormat({ timeZone, year: "numeric", month: "2-digit", day: "2-digit" }, "en-CA");
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = format(zone).formatToParts(now);
@@ -121,9 +121,7 @@ function weekday(day: number): number {
 function weekLabel(day: number, zoom: Zoom): string {
   if (zoom === "day") return `Week of ${formatDate(fromDay(day))}`;
   const [, month, d] = fromDay(day).split("-").map(Number);
-  return new Intl.DateTimeFormat(navigator.language || undefined, { month: "short", day: "numeric" }).format(
-    new Date(2000, month - 1, d),
-  );
+  return safeDateFormat({ month: "short", day: "numeric" }).format(new Date(2000, month - 1, d));
 }
 
 function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom: Zoom }) {

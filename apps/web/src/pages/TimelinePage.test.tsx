@@ -186,3 +186,13 @@ test("Previous and Next scroll the chart by one visible page; names sit outside 
   expect(screen.getByRole("button", { name: "Today" })).toBeTruthy();
   expect(chart.contains(screen.getByTestId("timeline-names"))).toBe(false);
 });
+
+test("renders with an invalid navigator.language", async () => {
+  vi.stubGlobal("navigator", { ...navigator, language: "zz-invalid-@@" });
+  try {
+    setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+    expect(await screen.findByTestId("timeline-bar")).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
