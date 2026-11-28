@@ -3,7 +3,6 @@ import path from "node:path";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
-import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { annotationsRouter } from "./annotations";
@@ -13,6 +12,7 @@ import { keysRouter } from "./keys";
 import { mcpRouter } from "./mcp";
 import { listTools } from "./mcp/registry";
 import { listsRouter, sharedListsRouter } from "./lists";
+import { apiLimiter, authLimiter, mcpLimiter } from "./rateLimit";
 import { savedFiltersRouter } from "./savedFilters";
 import { stagesRouter } from "./stages";
 import { createDbStore, type Store } from "./store";
@@ -36,20 +36,13 @@ export function createApp(store: Store = createDbStore()) {
   // Mounted ahead of the global JSON parser and limiter: it authenticates before parsing and has its own limit.
   app.use(
     "/mcp",
-    rateLimit({ windowMs: 15 * 60 * 1000, limit: 1000, standardHeaders: "draft-7", legacyHeaders: false }),
+    mcpLimiter(),
     mcpRouter(store),
   );
   app.use(express.json());
   app.use(cookieParser());
-  app.use(
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: 300,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      skip: (req) => req.path === "/api/health",
-    }),
-  );
+  // Scoped to /api so static assets and SPA routes are never limited.
+  app.use("/api", apiLimiter(store));
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
@@ -57,7 +50,7 @@ export function createApp(store: Store = createDbStore()) {
 
   app.use(
     "/api/auth",
-    rateLimit({ windowMs: 15 * 60 * 1000, limit: 50, standardHeaders: "draft-7", legacyHeaders: false }),
+    authLimiter(),
     authRouter(store),
   );
   // Public on purpose: the unguessable, short-lived token is the credential, and a miss never says whose it was.

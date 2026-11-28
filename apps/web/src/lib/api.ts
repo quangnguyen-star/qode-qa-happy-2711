@@ -47,7 +47,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const message =
       body && typeof body === "object" && "error" in body && typeof body.error === "string"
         ? body.error
-        : `Request failed (${res.status})`;
+        : res.status === 429
+          ? `You're making requests too quickly. Try again in ${res.headers.get("Retry-After") ?? "a few"} seconds.`
+          : `Request failed (${res.status})`;
     const todoCount =
       body && typeof body === "object" && "todoCount" in body && typeof body.todoCount === "number"
         ? body.todoCount
