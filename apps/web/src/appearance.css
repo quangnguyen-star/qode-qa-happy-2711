@@ -1,0 +1,117 @@
+/* Appearance and style variables only. Layout belongs to the layout stylesheet. */
+
+:root {
+  --blur: 0px;
+  --panel: var(--card);
+  --wallpaper: none;
+}
+
+.wp-dusk {
+  --wallpaper: linear-gradient(135deg, #2b1a2e 0%, #7a3b3a 45%, #e0784a 100%);
+}
+.wp-larch {
+  --wallpaper: linear-gradient(135deg, #1f1a10 0%, #6b4f1e 50%, #c9933a 100%);
+}
+.wp-nebula {
+  --wallpaper: linear-gradient(135deg, #0c1230 0%, #2a3f7a 50%, #4f9fc8 100%);
+}
+.wp-forest {
+  --wallpaper: linear-gradient(135deg, #0f1c14 0%, #2f5233 50%, #6f9a5c 100%);
+}
+.wp-custom {
+  --wallpaper: var(--wallpaper-url, none);
+}
+
+:root[data-style="glass"] {
+  --radius: 1rem;
+  --blur: 18px;
+  --panel: color-mix(in srgb, var(--card) 78%, transparent);
+}
+:root[data-style="material"] {
+  --radius: 0.75rem;
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), 0 1px 2px -1px rgb(0 0 0 / 0.6);
+  --shadow-md: 0 6px 16px -2px rgb(0 0 0 / 0.7);
+}
+:root[data-style="terminal"] {
+  --radius: 0.125rem;
+  --font: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+:root[data-style="terminal"] body {
+  font-family: var(--font);
+}
+:root[data-style="terminal"] h1::before,
+:root[data-style="terminal"] h2::before,
+:root[data-style="terminal"] h3::before {
+  content: "[ ";
+  color: var(--primary);
+}
+:root[data-style="terminal"] h1::after,
+:root[data-style="terminal"] h2::after,
+:root[data-style="terminal"] h3::after {
+  content: " ]";
+  color: var(--primary);
+}
+
+/* Wallpaper and scrim: glass only. Panels carry the backdrop blur; nothing small does. */
+:root[data-style="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)),
+    var(--wallpaper);
+  background-size: cover;
+  background-position: center;
+}
+:root[data-style="glass"] .appearance-panel {
+  background-color: var(--panel);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.2);
+  backdrop-filter: blur(var(--blur)) saturate(1.2);
+  transition: background-color 0.2s ease;
+}
+
+/* Glass falls back to solid: narrow screens, reduced transparency, blur switched off. */
+:root[data-style="glass"][data-noblur] {
+  --blur: 0px;
+  --panel: var(--card);
+}
+:root[data-style="glass"][data-noblur] body::before {
+  display: none;
+}
+:root[data-style="glass"][data-noblur] .appearance-panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (max-width: 900px) {
+  :root[data-style="glass"] {
+    --blur: 0px;
+    --panel: var(--card);
+  }
+  :root[data-style="glass"] body::before {
+    display: none;
+  }
+  :root[data-style="glass"] .appearance-panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-style="glass"] {
+    --blur: 0px;
+    --panel: var(--card);
+  }
+  :root[data-style="glass"] body::before {
+    display: none;
+  }
+  :root[data-style="glass"] .appearance-panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-style="glass"] .appearance-panel {
+    transition: none;
+  }
+}

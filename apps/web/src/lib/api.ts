@@ -15,9 +15,12 @@ import type {
   User,
 } from "@scaffold/shared";
 
+import type { Appearance as AppearanceState } from "@/lib/appearance";
 import { browserTimeZone } from "@/lib/format";
 
 export type { Activity, Comment, Priority, SavedFilter, SortDir, SortKey, Subtask, ThreadItem, TodoDetail };
+export type { Appearance as AppearanceState } from "@/lib/appearance";
+export type AppearancePatch = Partial<Pick<AppearanceState, "style" | "wallpaper" | "blur">>;
 export type TodoAccess = TodoDetail["access"];
 
 export class ApiError extends Error {
@@ -397,6 +400,15 @@ export const api = {
       `/api/todos/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`,
       json("DELETE"),
     ),
+  getAppearance: () => request<AppearanceState>("/api/appearance"),
+  putAppearance: (patch: AppearancePatch) => request<AppearanceState>("/api/appearance", json("PUT", patch)),
+  putWallpaper: (blob: Blob, seed: string) =>
+    request<AppearanceState>("/api/appearance/wallpaper", {
+      method: "PUT",
+      body: blob,
+      headers: { "Content-Type": "image/webp", "X-Seed": seed },
+    }),
+  deleteWallpaper: () => request<void>("/api/appearance/wallpaper", json("DELETE")),
   listMcpTools: () => request<McpTool[]>("/api/mcp-tools"),
   deleteTodo: (id: string) => request<void>(`/api/todos/${id}`, json("DELETE")),
 };

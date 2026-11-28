@@ -17,8 +17,33 @@
             dark = false;
           }
         }
-        document.documentElement.classList.toggle("dark", dark);
-        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        var root = document.documentElement;
+        var c = null;
+        try {
+          c = JSON.parse(localStorage.getItem("appearance:v1"));
+        } catch (e) {}
+        var styles = ["solid", "glass", "material", "terminal"];
+        var walls = ["dusk", "larch", "nebula", "forest", "custom"];
+        if (c && styles.indexOf(c.style) >= 0 && walls.indexOf(c.wallpaper) >= 0) {
+          if (c.style !== "solid") dark = true;
+          root.setAttribute("data-style", c.style);
+          if (c.blur === false) root.setAttribute("data-noblur", "");
+          root.classList.add("wp-" + c.wallpaper);
+          if (c.wallpaper === "custom") {
+            root.style.setProperty(
+              "--wallpaper-url",
+              'url("/api/appearance/wallpaper?v=' + (Number(c.customVersion) || 0) + '")',
+            );
+          }
+          var v = c.vars;
+          if (v && v["--scheme"] === (dark ? "dark" : "light")) {
+            for (var k in v) {
+              if (k.indexOf("--") === 0 && typeof v[k] === "string") root.style.setProperty(k, v[k]);
+            }
+          }
+        }
+        root.classList.toggle("dark", dark);
+        root.style.colorScheme = dark ? "dark" : "light";
       })();
     </script>
     <meta name="description" content="qa-happy-2711: a todo app with lists, board, timeline and progress views." />
