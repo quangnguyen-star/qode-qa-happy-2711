@@ -14,6 +14,7 @@ import { TagEditor } from "@/components/TagEditor";
 import { TodoThread } from "@/components/TodoThread";
 import { ApiError, api, type PlanningPatch, type TodoDetail } from "@/lib/api";
 import { useTodoPanel } from "@/lib/useTodoPanel";
+import { useConfirmDone } from "@/lib/confirm-done";
 
 export const THREAD_MOUNT_TESTID = "todo-thread-mount";
 const SCOPE = "details";
@@ -83,9 +84,12 @@ function StageField({ todo, onSave }: { todo: TodoDetail; onSave: (stageId: stri
   const fieldId = useId();
   const list = [...(Array.isArray(stages.data) ? stages.data : [])].sort((a, b) => a.position - b.position);
   const current = todo.stageId ?? todo.stage?.id ?? "";
+  const { confirmDone, dialog } = useConfirmDone();
 
   async function change(stageId: string) {
     setError(null);
+    const target = list.find((s) => s.id === stageId);
+    if (target?.category === "done" && todo.stage?.category !== "done" && !(await confirmDone(todo))) return;
     try {
       await onSave(stageId);
     } catch (err) {
@@ -113,6 +117,7 @@ function StageField({ todo, onSave }: { todo: TodoDetail; onSave: (stageId: stri
           ))}
         </select>
       </Field>
+      {dialog}
       <ErrorLine error={error} />
     </div>
   );

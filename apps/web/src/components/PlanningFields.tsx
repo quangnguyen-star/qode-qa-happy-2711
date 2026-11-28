@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { DueTodo, PlanningPatch } from "@/lib/api";
@@ -82,7 +82,8 @@ function EffortInput({
       max={999}
       step={0.1}
       data-testid={testId}
-      aria-label={`Effort hours for "${todo.title}"${sfx}`}
+      placeholder="Effort (hours)"
+      aria-label={`Effort (hours) for "${todo.title}"${sfx}`}
       className="h-8 w-24 pointer-coarse:h-11"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
@@ -108,9 +109,12 @@ export function EffortField({
   testId?: string;
 }) {
   const { error, setError, run } = useSave(onSave);
+  const fieldId = useId();
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <EffortInput todo={todo} setError={setError} run={run} testId={testId} sfx="" />
+      <Field id={`effort-${fieldId}`} label="Effort (hours)">
+        <EffortInput todo={todo} setError={setError} run={run} testId={testId} sfx="" />
+      </Field>
       <ErrorLine error={error} />
     </span>
   );

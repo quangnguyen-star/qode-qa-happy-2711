@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import HomePage from "./HomePage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,7 +34,9 @@ function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
   vi.stubGlobal("fetch", fetchMock);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <HomePage />
+      <ToastProvider>
+        <HomePage />
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return fetchMock;
@@ -208,7 +211,7 @@ test("search is debounced into the request", async () => {
 test("rows are labelled Expected end and carry an effort input that PATCHes effortHours", async () => {
   const fetchMock = setup([todo({ effortHours: 2 })]);
   expect(await screen.findByLabelText('Expected end for "Pay rent"')).toBeTruthy();
-  const effort = screen.getByLabelText('Effort hours for "Pay rent"') as HTMLInputElement;
+  const effort = screen.getByLabelText('Effort (hours) for "Pay rent"') as HTMLInputElement;
   expect(effort.value).toBe("2");
   await userEvent.clear(effort);
   await userEvent.type(effort, "3.5");
@@ -224,9 +227,9 @@ test("rows are labelled Expected end and carry an effort input that PATCHes effo
 test("the add form validates effort client-side", async () => {
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByLabelText("New todo"), "X");
-  await userEvent.type(screen.getByLabelText("New todo effort hours"), "1000");
+  await userEvent.type(screen.getByLabelText("Effort (hours)"), "1000");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
+  expect((await screen.findByText("Effort must be between 0 and 999 hours")).id).toBe("new-todo-effort-error");
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
 });
 
@@ -258,4 +261,52 @@ test("a refused tick shows the server message", async () => {
   );
   await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
   expect((await screen.findByRole("alert")).textContent).toContain("is not allowed");
+});
+
+test("the add form shows every error at once, focuses the first invalid field and clears as fixed", async () => {
+  const fetchMock = setup([]);
+  await userEvent.type(await screen.findByLabelText("Start date"), "2026-05-10");
+  await userEvent.type(screen.getByLabelText("Due date"), "2026-05-01");
+  await userEvent.type(screen.getByLabelText("Effort (hours)"), "1000");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(await screen.findByText("Title is required")).toBeTruthy();
+  expect(screen.getByText("Start date must not be after due date")).toBeTruthy();
+  expect(screen.getByText("Effort must be between 0 and 999 hours")).toBeTruthy();
+  expect(document.activeElement?.id).toBe("new-todo-title");
+  expect(screen.getByTestId("todo-input").getAttribute("aria-invalid")).toBe("true");
+  await userEvent.type(screen.getByTestId("todo-input"), "X");
+  expect(screen.queryByText("Title is required")).toBeNull();
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+const subtaskTodo = (over: Record<string, unknown> = {}) =>
+  todo({ id: "a", title: "Open", stageId: "s-new", stage: { id: "s-new", name: "Queued", color: "#999999", category: "not_started" }, ...over });
+
+test("ticking done with open subtasks asks once and Cancel leaves the todo unchanged", async () => {
+  const fetchMock = setup([subtaskTodo({ subtaskCount: 3, subtasksDone: 1 })]);
+  const box = (await screen.findByLabelText('Mark "Open" as done')) as HTMLInputElement;
+  await userEvent.click(box);
+  expect(await screen.findByText("2 subtasks are still open. Mark done anyway?")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(box.checked).toBe(false);
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
+
+test("confirming done with one open subtask moves the todo to Done", async () => {
+  const fetchMock = setup([subtaskTodo({ subtaskCount: 2, subtasksDone: 1 })]);
+  await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
+  expect(await screen.findByText("1 subtask is still open. Mark done anyway?")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
+  await waitFor(() => {
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(patch?.[1].body as string)).toEqual({ stageId: "s-fin" });
+  });
+});
+
+test("deleting a todo hides it with only the Undo toast, no confirm step", async () => {
+  setup([todo({ id: "a", title: "Gone" })]);
+  await userEvent.click(await screen.findByRole("button", { name: 'Delete "Gone"' }));
+  expect(screen.queryByRole("group", { name: "Confirm action" })).toBeNull();
+  await waitFor(() => expect(screen.queryByTestId("todo-item")).toBeNull());
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
 });

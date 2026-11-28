@@ -17,6 +17,7 @@ import { useTodoFilters } from "@/lib/useTodoFilters";
 import { PlanningFields } from "@/components/PlanningFields";
 import { api, type DueTodo, type Stage } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
+import { useConfirmDone } from "@/lib/confirm-done";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
 
@@ -77,7 +78,7 @@ function Column({
   cards: DueTodo[];
   dragId: string | null;
   onDragId: (id: string | null) => void;
-  onDrop: (id: string, stageId: string, beforeId: string | null) => void;
+  onDrop: (id: string, stageId: string, beforeId: string | null) => void | Promise<void>;
 }) {
   const title = stage.name;
   const queryClient = useQueryClient();
@@ -120,7 +121,7 @@ function Column({
         e.preventDefault();
         const id = dropId(e);
         onDragId(null);
-        if (id) onDrop(id, stage.id, null);
+        if (id) void onDrop(id, stage.id, null);
       }}
     >
       <h2 className="font-medium">{title}</h2>
@@ -175,7 +176,7 @@ function Column({
                 e.stopPropagation();
                 const id = dropId(e);
                 onDragId(null);
-                if (id) onDrop(id, stage.id, t.id);
+                if (id) void onDrop(id, stage.id, t.id);
               }}
             >
               <div className="flex items-center gap-2">
@@ -191,7 +192,7 @@ function Column({
                 aria-label={`Move "${t.title}" to`}
                 className="block h-8 max-w-full rounded-md border pointer-coarse:h-11 border-[var(--color-input)] bg-transparent px-2 text-sm"
                 value={stage.id}
-                onChange={(e) => onDrop(t.id, e.target.value, null)}
+                onChange={(e) => void onDrop(t.id, e.target.value, null)}
               >
                 {stages.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -245,10 +246,15 @@ export default function BoardPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
   });
 
-  function onDrop(id: string, stageId: string, beforeId: string | null) {
+  const { confirmDone, dialog: confirmDialog } = useConfirmDone();
+
+  async function onDrop(id: string, stageId: string, beforeId: string | null) {
     if (id === beforeId) return;
     const target = stages.find((s) => s.id === stageId);
     if (!target) return;
+    const cards = queryClient.getQueryData<DueTodo[]>(boardKey) ?? items;
+    const card = cards.find((t) => t.id === id);
+    if (card && target.category === "done" && !isDoneTodo(card) && !(await confirmDone(card))) return;
     const plan = planMove(queryClient.getQueryData<DueTodo[]>(boardKey) ?? items, id, target, beforeId);
     if (plan) move.mutate(plan);
   }
@@ -292,6 +298,7 @@ export default function BoardPage() {
         }}
         onApply={f.apply}
       />
+      {confirmDialog}
       {error && (
         <p role="alert" className="text-sm text-[var(--color-destructive)]">
           {error}

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   addSubtask: vi.fn(),
   updateSubtask: vi.fn(),
   deleteSubtask: vi.fn(),
+  setTodoDone: vi.fn(),
+  setTodoStage: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
 
@@ -90,4 +92,13 @@ test("shows one empty state with a single primary action when there are no subta
   setup();
   expect(await screen.findByText("No subtasks yet")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Add a subtask" })).toBeTruthy();
+});
+
+test("ticking the last open subtask never completes the todo", async () => {
+  setup();
+  await waitFor(() => expect(screen.getByTestId("subtasks-progress-t1").textContent).toBe("1 of 2 done"));
+  fireEvent.click(screen.getByLabelText('Mark subtask "One" of "Plan" as done'));
+  await waitFor(() => expect(mocks.updateSubtask).toHaveBeenCalledWith("t1", "s1", { done: true }));
+  expect(mocks.setTodoDone).not.toHaveBeenCalled();
+  expect(mocks.setTodoStage).not.toHaveBeenCalled();
 });

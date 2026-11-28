@@ -172,7 +172,7 @@ test("a shared todo opens read-only: every field is disabled", async () => {
     screen.getByLabelText(`Add tag to ${t}`),
     screen.getByLabelText(`Start date for ${t}`),
     screen.getByLabelText(`Expected end for ${t}`),
-    screen.getByLabelText(`Effort hours for ${t}`),
+    screen.getByLabelText(`Effort (hours) for ${t}`),
     screen.getByTestId("attachment-add"),
   ];
   for (const el of fields) expect(inert(el)).toBe(true);

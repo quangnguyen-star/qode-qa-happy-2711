@@ -4,7 +4,6 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
@@ -24,6 +23,7 @@ import { EFFORT_ERROR, EffortField, parseEffort } from "@/components/PlanningFie
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 import { isDoneTodo } from "@/lib/stage";
+import { useConfirmDone } from "@/lib/confirm-done";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
 import { Tour } from "@/components/Tour";
@@ -47,8 +47,8 @@ export default function HomePage() {
   const [note, setNote] = useState("");
   const [newTags, setNewTags] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ title?: string; start?: string; effort?: string }>({});
+  const { confirmDone, dialog: confirmDialog } = useConfirmDone();
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
 
@@ -156,25 +156,51 @@ export default function HomePage() {
     setDeleting(null);
   }, [deleting]);
 
+  async function onToggle(t: Todo) {
+    if (!isDoneTodo(t) && !(await confirmDone(t))) return;
+    toggle.mutate(t);
+  }
+
+  function validate(t: string, start: string, due: string, effortText: string) {
+    const next: { title?: string; start?: string; effort?: string } = {};
+    if (!t.trim()) next.title = "Title is required";
+    if (start && due && start > due) next.start = "Start date must not be after due date";
+    if (parseEffort(effortText) === undefined) next.effort = EFFORT_ERROR;
+    return next;
+  }
+
+  // Clear a field's error as soon as its value is valid again; never add new ones before submit.
+  function revalidate(t: string, start: string, due: string, effortText: string) {
+    const next = validate(t, start, due, effortText);
+    setErrors((cur) => ({
+      title: cur.title && next.title ? cur.title : undefined,
+      start: cur.start && next.start ? cur.start : undefined,
+      effort: cur.effort && next.effort ? cur.effort : undefined,
+    }));
+  }
+
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setTitleError(null);
-    if (startDate && dueDate && startDate > dueDate) {
-      setError("Start date must not be after due date");
-      return;
-    }
-    const effortHours = parseEffort(effort);
-    if (effortHours === undefined) {
-      setError(EFFORT_ERROR);
+    const form = e.currentTarget as HTMLFormElement;
+    // type=number reports "" for garbage, so prefer the raw typed text when available.
+    const effortInput = form.querySelector<HTMLInputElement>("#new-todo-effort");
+    const effortText = effortInput && effortInput.validity?.badInput ? "invalid" : effort;
+    const found = validate(title, startDate, dueDate, effortText);
+    setErrors(found);
+    const firstInvalid = (
+      [
+        [found.title, "new-todo-title"],
+        [found.start, "new-todo-start"],
+        [found.effort, "new-todo-effort"],
+      ] as const
+    ).find(([msg]) => msg);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid[1])?.focus();
       return;
     }
     const trimmed = title.trim();
-    if (!trimmed) {
-      setTitleError("Title is required");
-      document.getElementById("new-todo-title")?.focus();
-      return;
-    }
+    const effortHours = parseEffort(effortText);
     const tags = [...new Set(newTags.split(",").map(normalizeTag).filter(Boolean))];
     add.mutate({
       title: trimmed,
@@ -217,24 +243,30 @@ export default function HomePage() {
         <ListsPanel selected={selectedList} onSelect={setSelectedList} />
         <form onSubmit={onSubmit} noValidate data-tour="add-todo" className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 basis-60">
-            <Field id="new-todo-title" label="New todo" error={titleError ?? undefined}>
+            <Field id="new-todo-title" label="New todo" error={errors.title}>
               <Input
                 data-testid="todo-input"
                 aria-label="New todo"
                 placeholder="What needs doing?"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  revalidate(e.target.value, startDate, dueDate, effort);
+                }}
               />
             </Field>
           </div>
-          <Field id="new-todo-start" label="Start date">
+          <Field id="new-todo-start" label="Start date" error={errors.start}>
             <Input
               type="date"
               className="w-auto max-w-full pointer-coarse:min-h-11"
               data-testid="new-todo-start-date"
               aria-label="New todo start date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                revalidate(title, e.target.value, dueDate, effort);
+              }}
             />
           </Field>
           <Field id="new-todo-due" label="Due date">
@@ -244,10 +276,13 @@ export default function HomePage() {
               data-testid="new-todo-due-date"
               aria-label="New todo due date"
               value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
+              onChange={(e) => {
+                setDueDate(e.target.value);
+                revalidate(title, startDate, e.target.value, effort);
+              }}
             />
           </Field>
-          <Field id="new-todo-effort" label="Effort (h)">
+          <Field id="new-todo-effort" label="Effort (hours)" error={errors.effort}>
             <Input
               type="number"
               min={0}
@@ -255,10 +290,13 @@ export default function HomePage() {
               step={0.1}
               className="w-28 pointer-coarse:min-h-11"
               data-testid="new-todo-effort"
-              aria-label="New todo effort hours"
-              placeholder="Effort (h)"
+              aria-label="Effort (hours)"
+              placeholder="Effort (hours)"
               value={effort}
-              onChange={(e) => setEffort(e.target.value)}
+              onChange={(e) => {
+                setEffort(e.target.value);
+                revalidate(title, startDate, dueDate, e.target.value);
+              }}
             />
           </Field>
           <div className="w-full">
@@ -315,6 +353,7 @@ export default function HomePage() {
           }}
           onApply={f.apply}
         />
+        {confirmDialog}
         {error && (
           <p role="alert" className="text-sm text-[var(--color-destructive)]">
             {error}
@@ -358,7 +397,7 @@ export default function HomePage() {
                   data-testid="todo-done"
                   aria-label={`Mark "${t.title}" as done`}
                   checked={isDoneTodo(t)}
-                  onChange={() => toggle.mutate(t)}
+                  onChange={() => void onToggle(t)}
                 />
                 <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
                 <OpenTodoButton
@@ -428,27 +467,16 @@ export default function HomePage() {
                     </option>
                   ))}
                 </select>
-                {confirmId === t.id ? (
-                  <ConfirmInline
-                    message={`Delete "${t.title}"?`}
-                    onCancel={() => setConfirmId(null)}
-                    onConfirm={() => {
-                      setConfirmId(null);
-                      setDeleting({ id: t.id, title: t.title });
-                    }}
-                  />
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    data-testid="todo-delete"
-                    aria-label={`Delete "${t.title}"`}
-                    onClick={() => setConfirmId(t.id)}
-                  >
-                    Delete
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid="todo-delete"
+                  aria-label={`Delete "${t.title}"`}
+                  onClick={() => setDeleting({ id: t.id, title: t.title })}
+                >
+                  Delete
+                </Button>
                 <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
                 <SubtasksToggle todoId={t.id} todoTitle={t.title} />
                 <div className="w-full">

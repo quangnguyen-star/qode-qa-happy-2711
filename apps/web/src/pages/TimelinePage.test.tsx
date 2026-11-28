@@ -150,7 +150,7 @@ test("a bar shows a priority icon named with the title and level and sets priori
 test("editing effort patches effortHours and rejects out-of-range values", async () => {
   mocks.setTodoDates.mockResolvedValue(todo({}));
   setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
-  const effort = await screen.findByLabelText('Effort hours for "Plan"');
+  const effort = await screen.findByLabelText('Effort (hours) for "Plan"');
   fireEvent.change(effort, { target: { value: "6" } });
   fireEvent.blur(effort);
   await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { effortHours: 6 }));

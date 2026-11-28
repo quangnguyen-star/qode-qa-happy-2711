@@ -134,7 +134,7 @@ test("add input requires a title, then creates in that column", async () => {
 test("card planning fields patch the todo and a validation error leaves the card in place", async () => {
   mocks.setTodoDates.mockResolvedValue(todo("a", "s-todo", 0));
   renderBoard();
-  const effort = await screen.findByLabelText('Effort hours for "T-a"');
+  const effort = await screen.findByLabelText('Effort (hours) for "T-a"');
   fireEvent.change(effort, { target: { value: "4" } });
   fireEvent.blur(effort);
   await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { effortHours: 4 }));
