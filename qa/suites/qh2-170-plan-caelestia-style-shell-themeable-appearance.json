@@ -455,7 +455,7 @@
             "target": {
               "by": "role",
               "role": "option",
-              "name": "Switch style"
+              "name": "Switch style: Glass"
             }
           }
         },
