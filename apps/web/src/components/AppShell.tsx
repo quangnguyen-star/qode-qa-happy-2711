@@ -5,7 +5,6 @@ import { Drawer, useNotifications, useShellPrefs } from "@/components/shell/Draw
 import { Rail } from "@/components/shell/Rail";
 import { TodayDashboard } from "@/components/shell/TodayDashboard";
 import "@/components/shell/shell.css";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { api, type ProfileUser } from "@/lib/api";
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
 
@@ -114,7 +113,6 @@ export function AppShell({ user, onSignOut, signingOut = false, children, appear
                 <span />
               )}
               <div className="flex items-center gap-2">
-                <ThemeToggle />
                 {user && (
                   <>
                     <span data-testid="user-name" className="font-medium">

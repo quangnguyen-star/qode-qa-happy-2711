@@ -31,7 +31,7 @@ describe("AppShell", () => {
     expect(screen.getByRole("link", { name: "List" })).not.toHaveAttribute("aria-current");
     expect(screen.getByTestId("user-name")).toHaveTextContent("Ada");
     expect(screen.getByTestId("user-email")).toHaveClass("sr-only");
-    expect(screen.getByTestId("theme-toggle")).toBeInTheDocument();
+    expect(screen.queryByTestId("theme-toggle")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Shared with me" })).toBeInTheDocument();
   });
 

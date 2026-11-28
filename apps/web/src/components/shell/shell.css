@@ -25,6 +25,7 @@
 .shell-main {
   flex: 1;
   min-width: 0;
+  overflow-x: clip;
   padding: 1rem 1.25rem 2rem;
   max-width: 64rem;
   width: 100%;

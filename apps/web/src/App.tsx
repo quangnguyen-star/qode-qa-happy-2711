@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { AppearancePanel } from "@/components/shell/AppearancePanel";
+import { applyAppearance, DEFAULT_APPEARANCE, readCache, writeCache, type Appearance } from "@/lib/appearance";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { loginUrlForExpiry, safeNext } from "@/lib/safe-next";
 import { AppShell } from "@/components/AppShell";
@@ -19,6 +21,38 @@ import TimelinePage from "./pages/TimelinePage";
 import WorkflowPage from "./pages/WorkflowPage";
 import HelpPage from "./pages/HelpPage";
 import SharedWithMePage from "./pages/SharedWithMePage";
+
+function sameLook(a: Appearance, b: Appearance): boolean {
+  return a.style === b.style && a.wallpaper === b.wallpaper && a.blur === b.blur && a.seed === b.seed && a.customVersion === b.customVersion;
+}
+
+/** Reconciles the cached look with the signed-in user's saved one, once per sign-in, even while the drawer is closed. */
+function AppearanceSync({ userId }: { userId: string }) {
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getAppearance()
+      .then((server) => {
+        if (cancelled) return;
+        const next: Appearance = {
+          style: server.style,
+          wallpaper: server.wallpaper,
+          blur: server.blur,
+          seed: server.seed,
+          customVersion: server.customVersion,
+        };
+        const cached = readCache();
+        if (!cached || !sameLook(cached, next)) writeCache(next, applyAppearance(next));
+      })
+      .catch(() => {
+        // Offline: the cached look stays.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  return null;
+}
 
 export default function App() {
   const queryClient = useQueryClient();
@@ -42,6 +76,7 @@ export default function App() {
     mutationFn: api.logout,
     onSuccess: () => {
       navigate("/login?signedout=1", { replace: true });
+      writeCache(DEFAULT_APPEARANCE, applyAppearance(DEFAULT_APPEARANCE));
       queryClient.setQueryData(ME_KEY, null);
       queryClient.removeQueries({ queryKey: ["todos"] });
       queryClient.removeQueries({ queryKey: ["lists"] });
@@ -50,7 +85,8 @@ export default function App() {
   });
 
   return (
-    <AppShell user={user} onSignOut={() => logout.mutate()} signingOut={logout.isPending}>
+    <AppShell user={user} onSignOut={() => logout.mutate()} signingOut={logout.isPending} appearanceSlot={user ? <AppearancePanel /> : null}>
+      {user && <AppearanceSync key={user.id} userId={user.id} />}
       {me.isLoading ? (
         <ListSkeleton label="Loading your account" />
       ) : me.isError ? (
