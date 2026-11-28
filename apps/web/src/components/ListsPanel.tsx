@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +19,10 @@ export function ListsPanel({ selected, onSelect }: Props) {
   const [renameValue, setRenameValue] = useState("");
   const [sharing, setSharing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const renameRef = useRef<HTMLInputElement>(null);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<List | null>(null);
 
@@ -71,9 +73,11 @@ export function ListsPanel({ selected, onSelect }: Props) {
     setError(null);
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("List name is required");
+      setNameError("List name is required");
+      nameRef.current?.focus();
       return;
     }
+    setNameError(null);
     create.mutate(trimmed);
   }
 
@@ -82,9 +86,11 @@ export function ListsPanel({ selected, onSelect }: Props) {
     setError(null);
     const trimmed = renameValue.trim();
     if (!trimmed) {
-      setError("List name is required");
+      setRenameError("List name is required");
+      renameRef.current?.focus();
       return;
     }
+    setRenameError(null);
     rename.mutate({ id, name: trimmed });
   }
 
@@ -105,18 +111,25 @@ export function ListsPanel({ selected, onSelect }: Props) {
         {items.map((l) => (
           <li key={l.id} data-testid="list-item" className="flex flex-wrap items-center gap-2">
             {renaming === l.id ? (
-              <form onSubmit={(e) => onRename(e, l.id)} className="flex flex-wrap items-end gap-2">
-                <Field id={`rename-list-${l.id}`} label="List name">
+              <form onSubmit={(e) => onRename(e, l.id)} noValidate className="flex flex-wrap items-end gap-2">
+                <Field id={`rename-list-${l.id}`} label="List name" error={renameError ?? undefined}>
                   <Input
+                    ref={renameRef}
                     aria-label={`New name for list "${l.name}"`}
                     value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
+                    onChange={(e) => {
+                      setRenameValue(e.target.value);
+                      if (e.target.value.trim()) setRenameError(null);
+                    }}
                   />
                 </Field>
                 <Button type="submit" size="sm" disabled={rename.isPending}>
                   Save
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setRenaming(null)}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => {
+                    setRenaming(null);
+                    setRenameError(null);
+                  }}>
                   Cancel
                 </Button>
               </form>
@@ -139,6 +152,7 @@ export function ListsPanel({ selected, onSelect }: Props) {
                   onClick={() => {
                     setRenaming(l.id);
                     setRenameValue(l.name);
+                    setRenameError(null);
                   }}
                 >
                   Rename
@@ -153,26 +167,15 @@ export function ListsPanel({ selected, onSelect }: Props) {
                 >
                   Share
                 </Button>
-                {confirmId === l.id ? (
-                  <ConfirmInline
-                    message={`Delete list "${l.name}"?`}
-                    onCancel={() => setConfirmId(null)}
-                    onConfirm={() => {
-                      setConfirmId(null);
-                      setDeleting(l);
-                    }}
-                  />
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete list "${l.name}"`}
-                    onClick={() => setConfirmId(l.id)}
-                  >
-                    Delete
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete list "${l.name}"`}
+                  onClick={() => setDeleting(l)}
+                >
+                  Delete
+                </Button>
               </>
             )}
             {sharing === l.id && <ShareDialog list={l} onClose={() => setSharing(null)} />}
@@ -180,14 +183,18 @@ export function ListsPanel({ selected, onSelect }: Props) {
         ))}
       </ul>
       {lists.isLoading && <Skeleton className="h-8 w-48" />}
-      <form onSubmit={onCreate} className="flex flex-wrap items-end gap-2">
-        <Field id="new-list-name" label="New list">
+      <form onSubmit={onCreate} noValidate className="flex flex-wrap items-end gap-2">
+        <Field id="new-list-name" label="New list" error={nameError ?? undefined}>
           <Input
+            ref={nameRef}
             data-testid="new-list-name"
             aria-label="New list name"
             placeholder="New list"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (e.target.value.trim()) setNameError(null);
+            }}
           />
         </Field>
         <Button type="submit" size="sm" variant="secondary" data-testid="new-list-submit" disabled={create.isPending}>
@@ -214,6 +221,8 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const sharesKey = ["list-shares", list.id] as const;
 
   const shares = useQuery({ queryKey: sharesKey, queryFn: () => api.listShares(list.id) });
@@ -244,9 +253,16 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
     setNotice(null);
     const trimmed = email.trim();
     if (!trimmed) {
-      setError("Email is required");
+      setEmailError("Email is required");
+      emailRef.current?.focus();
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setEmailError("Enter a valid email address");
+      emailRef.current?.focus();
+      return;
+    }
+    setEmailError(null);
     add.mutate(trimmed);
   }
 
@@ -256,15 +272,19 @@ function ShareDialog({ list, onClose }: { list: List; onClose: () => void }) {
       aria-label={`Share list "${list.name}"`}
       className="w-full space-y-2 rounded-md border border-[var(--color-input)] p-3"
     >
-      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
-        <Field id={`share-email-${list.id}`} label="Email address">
+      <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-2">
+        <Field id={`share-email-${list.id}`} label="Email address" error={emailError ?? undefined}>
           <Input
+            ref={emailRef}
             type="email"
             data-testid="share-email"
             aria-label="Share with email"
             placeholder="Email address"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.target.value.trim())) setEmailError(null);
+            }}
           />
         </Field>
         <Button type="submit" size="sm" data-testid="share-submit" disabled={add.isPending}>

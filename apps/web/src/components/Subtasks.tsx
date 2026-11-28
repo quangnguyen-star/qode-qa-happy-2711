@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
@@ -34,7 +33,7 @@ export function SubtaskProgress({
   );
 }
 
-// Delete for one subtask: one inline confirmation, then the row hides and the delete waits out the undo window.
+// Delete for one subtask: the row hides at once and the delete waits out the undo window.
 function SubtaskDelete({
   todoId,
   todoTitle,
@@ -48,7 +47,6 @@ function SubtaskDelete({
   onHidden: (id: string, hidden: boolean) => void;
   onDeleted: () => Promise<unknown>;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const { remove } = useUndoableDelete({
     label: `Subtask "${subtask.title}"`,
     onHide: () => onHidden(subtask.id, true),
@@ -59,25 +57,13 @@ function SubtaskDelete({
     },
   });
 
-  if (confirming) {
-    return (
-      <ConfirmInline
-        message={`Delete subtask "${subtask.title}"?`}
-        onConfirm={() => {
-          setConfirming(false);
-          remove();
-        }}
-        onCancel={() => setConfirming(false)}
-      />
-    );
-  }
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
       aria-label={`Delete subtask "${subtask.title}" of "${todoTitle}"`}
-      onClick={() => setConfirming(true)}
+      onClick={remove}
     >
       Delete
     </Button>
@@ -93,6 +79,8 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const newInput = useRef<HTMLInputElement>(null);
+  const renameInput = useRef<HTMLInputElement>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const query = useQuery({ queryKey: key, queryFn: () => api.listSubtasks(todoId) });
   const items = [...(Array.isArray(query.data) ? query.data : [])].sort((a, b) => a.position - b.position);
   const visible = items.filter((s) => !hidden.has(s.id));
@@ -145,6 +133,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
     const trimmed = newTitle.trim();
     if (!trimmed) {
       setError(REQUIRED);
+      newInput.current?.focus();
       return;
     }
     add.mutate(trimmed);
@@ -166,8 +155,14 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
 
   function saveRename(s: Subtask) {
     const trimmed = draft.trim();
+    if (!trimmed) {
+      setRenameError(REQUIRED);
+      renameInput.current?.focus();
+      return;
+    }
+    setRenameError(null);
     setEditing(null);
-    if (trimmed && trimmed !== s.title) update.mutate({ id: s.id, patch: { title: trimmed } });
+    if (trimmed !== s.title) update.mutate({ id: s.id, patch: { title: trimmed } });
   }
 
   return (
@@ -206,18 +201,41 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
               onChange={() => update.mutate({ id: s.id, patch: { done: !s.done } })}
             />
             {editing === s.id ? (
-              <Input
-                autoFocus
-                className="h-8 min-w-0 flex-1 pointer-coarse:h-11"
-                aria-label={`Subtask title for "${s.title}" of "${todoTitle}"`}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onBlur={() => saveRename(s)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") saveRename(s);
-                  if (e.key === "Escape") setEditing(null);
+              <form
+                noValidate
+                className="min-w-0 flex-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveRename(s);
                 }}
-              />
+              >
+                <Field id={`rename-subtask-${s.id}`} label="Subtask title" error={renameError ?? undefined}>
+                  <Input
+                    ref={renameInput}
+                    autoFocus
+                    className="h-8 min-w-0 pointer-coarse:h-11"
+                    aria-label={`Subtask title for "${s.title}" of "${todoTitle}"`}
+                    value={draft}
+                    onChange={(e) => {
+                      setDraft(e.target.value);
+                      if (e.target.value.trim()) setRenameError(null);
+                    }}
+                    onBlur={() => {
+                      if (draft.trim()) saveRename(s);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        saveRename(s);
+                      }
+                      if (e.key === "Escape") {
+                        setRenameError(null);
+                        setEditing(null);
+                      }
+                    }}
+                  />
+                </Field>
+              </form>
             ) : (
               <>
                 <span className={`flex-1 ${s.done ? "line-through text-[var(--color-muted-foreground)]" : ""}`}>
@@ -230,6 +248,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
                   aria-label={`Rename subtask "${s.title}" of "${todoTitle}"`}
                   onClick={() => {
                     setDraft(s.title);
+                    setRenameError(null);
                     setEditing(s.id);
                   }}
                 >
@@ -279,7 +298,10 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
               aria-label={`New subtask for "${todoTitle}"`}
               placeholder="Subtask title"
               value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
+              onChange={(e) => {
+                setNewTitle(e.target.value);
+                if (e.target.value.trim() && error === REQUIRED) setError(null);
+              }}
             />
           </Field>
         </div>

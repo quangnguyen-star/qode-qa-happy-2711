@@ -80,7 +80,6 @@ test("delete removes the marker", async () => {
   mocks.deleteAnnotation.mockResolvedValue(undefined);
   await userEvent.click(await screen.findByTestId("annotation-marker"));
   await userEvent.click(screen.getByRole("button", { name: 'Delete annotation for "Buy milk"' }));
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(screen.queryByTestId("annotation-marker")).toBeNull());
   expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
   act(() => void window.dispatchEvent(new Event("pagehide")));
@@ -91,7 +90,6 @@ test("undo brings the annotation back without a server call", async () => {
   setup([ann("old")]);
   await userEvent.click(await screen.findByTestId("annotation-marker"));
   await userEvent.click(screen.getByRole("button", { name: 'Delete annotation for "Buy milk"' }));
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(screen.getByTestId("annotation-marker")).toBeInTheDocument();
   act(() => void window.dispatchEvent(new Event("pagehide")));
@@ -128,12 +126,14 @@ test("rejects empty and over-long bodies without a request", async () => {
   await userEvent.click(screen.getByTestId("annotate-button"));
   await userEvent.type(screen.getByTestId("annotation-input"), "   ");
   await userEvent.click(screen.getByTestId("annotation-save"));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/empty/);
+  const input = screen.getByTestId("annotation-input");
+  expect((await screen.findByText(/empty/)).id).toBe("annotation-field-t1-error");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
   await userEvent.clear(screen.getByTestId("annotation-input"));
   await userEvent.click(screen.getByTestId("annotation-input"));
   await userEvent.paste("a".repeat(501));
   await userEvent.click(screen.getByTestId("annotation-save"));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/500/);
+  expect(await screen.findByText("Annotation must be at most 500 characters.")).toBeInTheDocument();
   expect(mocks.saveAnnotation).not.toHaveBeenCalled();
 });
 

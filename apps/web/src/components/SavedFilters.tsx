@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
@@ -28,7 +27,10 @@ export function SavedFilters({
   const [selectedId, setSelectedId] = useState("");
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const renameRef = useRef<HTMLInputElement>(null);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<SavedFilter | null>(null);
   const query = useQuery({ queryKey: SAVED_FILTERS_KEY, queryFn: api.listSavedFilters });
@@ -76,20 +78,14 @@ export function SavedFilters({
     setDeleting(null);
   }, [deleting]);
 
-  function validName(raw: string): string | null {
-    const trimmed = raw.trim();
-    if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
-      setError(`Name must be 1-${NAME_MAX} characters`);
-      return null;
-    }
-    setError(null);
-    return trimmed;
-  }
+  const nameInvalid = `Name must be 1-${NAME_MAX} characters`;
+  const nameOk = (raw: string) => raw.trim().length >= 1 && raw.trim().length <= NAME_MAX;
 
   function pick(id: string) {
     setSelectedId(id);
     setRenameDraft(null);
     setError(null);
+    setRenameError(null);
     const f = filters.find((x) => x.id === id);
     if (f) onApply(f);
   }
@@ -105,10 +101,7 @@ export function SavedFilters({
           data-testid="saved-filter-pick"
           className="h-9 max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:min-h-11"
           value={selectedId}
-          onChange={(e) => {
-            setConfirming(false);
-            pick(e.target.value);
-          }}
+          onChange={(e) => pick(e.target.value)}
         >
           <option value="">Choose a saved filter</option>
           {filters.map((f) => (
@@ -129,47 +122,47 @@ export function SavedFilters({
             >
               Rename
             </Button>
-            {confirming ? (
-              <ConfirmInline
-                message={`Delete saved filter "${selected.name}"?`}
-                onCancel={() => setConfirming(false)}
-                onConfirm={() => {
-                  setConfirming(false);
-                  setDeleting(selected);
-                }}
-              />
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid={`saved-filter-delete-${selected.id}`}
-                aria-label={`Delete saved filter "${selected.name}"`}
-                onClick={() => setConfirming(true)}
-              >
-                Delete
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-testid={`saved-filter-delete-${selected.id}`}
+              aria-label={`Delete saved filter "${selected.name}"`}
+              onClick={() => setDeleting(selected)}
+            >
+              Delete
+            </Button>
           </>
         )}
       </div>
       {selected && renameDraft !== null && (
         <form
           className="flex flex-wrap items-end gap-2"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const next = validName(renameDraft);
-            if (next) rename.mutate({ id: selected.id, name: next });
+            setError(null);
+            if (!nameOk(renameDraft)) {
+              setRenameError(nameInvalid);
+              renameRef.current?.focus();
+              return;
+            }
+            setRenameError(null);
+            rename.mutate({ id: selected.id, name: renameDraft.trim() });
           }}
         >
-          <Field id="saved-filter-rename-field" label="Rename to">
+          <Field id="saved-filter-rename-field" label="Rename to" error={renameError ?? undefined}>
             <Input
+              ref={renameRef}
               aria-label="New saved filter name"
               data-testid="saved-filter-rename-input"
               className="w-48 max-w-full"
               maxLength={NAME_MAX}
               value={renameDraft}
-              onChange={(e) => setRenameDraft(e.target.value)}
+              onChange={(e) => {
+                setRenameDraft(e.target.value);
+                if (nameOk(e.target.value)) setRenameError(null);
+              }}
             />
           </Field>
           <Button type="submit" size="sm" data-testid="saved-filter-rename-save" disabled={rename.isPending}>
@@ -179,19 +172,30 @@ export function SavedFilters({
       )}
       <form
         className="flex flex-wrap items-end gap-2"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          const trimmed = validName(name);
-          if (trimmed) save.mutate({ ...current, name: trimmed });
+          setError(null);
+          if (!nameOk(name)) {
+            setNameError(nameInvalid);
+            nameRef.current?.focus();
+            return;
+          }
+          setNameError(null);
+          save.mutate({ ...current, name: name.trim() });
         }}
       >
-        <Field id="saved-filter-name" label="Saved filter name">
+        <Field id="saved-filter-name" label="Saved filter name" error={nameError ?? undefined}>
           <Input
+            ref={nameRef}
             data-testid="saved-filter-name"
             className="w-48 max-w-full"
             maxLength={NAME_MAX}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameOk(e.target.value)) setNameError(null);
+            }}
           />
         </Field>
         <Button type="submit" size="sm" data-testid="saved-filter-save" disabled={save.isPending}>

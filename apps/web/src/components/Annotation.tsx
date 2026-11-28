@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { Field } from "@/components/ui/field";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import type { AnnotationView } from "../lib/api";
@@ -30,16 +29,17 @@ export function AnnotateControl({
   const { annotationFor, save, remove } = useAnnotations(view);
   const [hidden, setHidden] = useState(false);
   const annotation = hidden ? undefined : annotationFor(todoId);
-  const [confirming, setConfirming] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [mode, setMode] = useState<Mode>("closed");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const rootRef = useRef<HTMLSpanElement>(null);
 
   const close = () => {
     setMode("closed");
-    setConfirming(false);
     setError(null);
+    setFieldError(null);
   };
 
   const { remove: removeAnnotation } = useUndoableDelete({
@@ -85,10 +85,17 @@ export function AnnotateControl({
 
   const onSave = async () => {
     const body = draft.trim();
-    if (!body) return setError("Annotation cannot be empty.");
-    if (body.length > ANNOTATION_MAX) {
-      return setError(`Annotation must be at most ${ANNOTATION_MAX} characters.`);
+    const problem = !body
+      ? "Annotation cannot be empty."
+      : body.length > ANNOTATION_MAX
+        ? `Annotation must be at most ${ANNOTATION_MAX} characters.`
+        : null;
+    if (problem) {
+      setFieldError(problem);
+      inputRef.current?.focus();
+      return;
     }
+    setFieldError(null);
     try {
       await save.mutateAsync({ todoId, body });
       close();
@@ -164,37 +171,29 @@ export function AnnotateControl({
         >
           <p className="whitespace-pre-wrap break-words">{annotation.body}</p>
           {errorEl}
-          {confirming ? (
-            <ConfirmInline
-              message="Delete this annotation?"
-              onConfirm={onDelete}
-              onCancel={() => setConfirming(false)}
-            />
-          ) : (
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-testid="annotation-edit"
-                aria-label={`Edit annotation for "${todoTitle}"`}
-                onClick={openEditor}
-              >
-                Edit
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-testid="annotation-delete"
-                aria-label={`Delete annotation for "${todoTitle}"`}
-                disabled={remove.isPending}
-                onClick={() => setConfirming(true)}
-              >
-                Delete
-              </Button>
-            </div>
-          )}
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="annotation-edit"
+              aria-label={`Edit annotation for "${todoTitle}"`}
+              onClick={openEditor}
+            >
+              Edit
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="annotation-delete"
+              aria-label={`Delete annotation for "${todoTitle}"`}
+              disabled={remove.isPending}
+              onClick={onDelete}
+            >
+              Delete
+            </Button>
+          </div>
         </div>
       )}
       {mode === "editor" && (
@@ -204,8 +203,9 @@ export function AnnotateControl({
           aria-label={`Annotation editor for "${todoTitle}"`}
           className="absolute left-0 top-full z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border border-[var(--color-input)] bg-[var(--color-card)] p-3 text-sm text-[var(--color-card-foreground)] shadow-md"
         >
-          <Field id={`annotation-field-${todoId}`} label="Annotation">
+          <Field id={`annotation-field-${todoId}`} label="Annotation" error={fieldError ?? undefined}>
             <textarea
+              ref={inputRef}
               data-testid="annotation-input"
               aria-label={`Annotation text for "${todoTitle}"`}
               className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
@@ -215,6 +215,8 @@ export function AnnotateControl({
               onChange={(e) => {
                 setDraft(e.target.value);
                 setError(null);
+                const len = e.target.value.trim().length;
+                if (len > 0 && len <= ANNOTATION_MAX) setFieldError(null);
               }}
             />
           </Field>

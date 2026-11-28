@@ -40,7 +40,8 @@ test("rejects an empty name without calling the api", async () => {
   const create = vi.spyOn(api, "createStage");
   setup();
   await userEvent.click(await screen.findByTestId("stage-add"));
-  expect(screen.getByRole("alert").textContent).toContain("1–40");
+  expect((await screen.findByText(/Enter a stage name of 1–40/)).id).toBe("stage-new-name-error");
+  expect(screen.getByTestId("stage-new-name").getAttribute("aria-invalid")).toBe("true");
   expect(create).not.toHaveBeenCalled();
 });
 
@@ -68,7 +69,6 @@ test("deleting a stage with todos asks where to move them", async () => {
     .mockResolvedValueOnce(undefined);
   setup();
   await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
-  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
   expect(screen.queryByTestId("stage-row-s2")).toBeNull();
   flushPendingDeletes();
   await userEvent.click(await screen.findByTestId("stage-delete-confirm"));
@@ -82,7 +82,6 @@ test("a last-of-category refusal shows inline", async () => {
   vi.spyOn(api, "deleteStage").mockRejectedValue(new ApiError(409, "Cannot delete the last Done stage"));
   setup();
   await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Done"' }));
-  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
   flushPendingDeletes();
   expect((await screen.findByRole("alert")).textContent).toContain("last Done");
 });
@@ -92,7 +91,6 @@ test("undo restores a deleted stage without calling the api", async () => {
   const del = vi.spyOn(api, "deleteStage").mockResolvedValue(undefined);
   setup();
   await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
-  await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
   expect(screen.queryByTestId("stage-row-s2")).toBeNull();
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(screen.getByTestId("stage-row-s2")).toBeTruthy();

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 export const TAG_MAX_LENGTH = 30;
@@ -22,12 +23,19 @@ export function TagEditor({
   const sfx = scope ? ` in ${scope}` : "";
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const fieldId = `tag-input-${title.replace(/\W+/g, "-")}${scope ? `-${scope.replace(/\W+/g, "-")}` : ""}`;
 
   function add() {
     const tag = normalizeTag(draft);
-    if (!tag) return;
-    if (tag.length > TAG_MAX_LENGTH) {
-      setError(`Tags can be at most ${TAG_MAX_LENGTH} characters`);
+    const problem = !tag
+      ? "Enter a tag"
+      : tag.length > TAG_MAX_LENGTH
+        ? `Tags can be at most ${TAG_MAX_LENGTH} characters`
+        : null;
+    if (problem) {
+      setError(problem);
+      input.current?.focus();
       return;
     }
     if (tags.includes(tag)) {
@@ -37,6 +45,7 @@ export function TagEditor({
     }
     if (tags.length >= TAG_MAX_COUNT) {
       setError(`A todo can have at most ${TAG_MAX_COUNT} tags`);
+      input.current?.focus();
       return;
     }
     setError(null);
@@ -65,26 +74,28 @@ export function TagEditor({
             </button>
           </span>
         ))}
-        <Input
-          data-testid="todo-tag-input"
-          className="h-7 w-32 max-w-full text-xs pointer-coarse:min-h-11"
-          aria-label={`Add tag to "${title}"${sfx}`}
-          placeholder="Add tag"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              add();
-            }
-          }}
-        />
+        <Field id={fieldId} label="Tag" error={error ?? undefined}>
+          <Input
+            ref={input}
+            data-testid="todo-tag-input"
+            className="h-7 w-32 max-w-full text-xs pointer-coarse:min-h-11"
+            aria-label={`Add tag to "${title}"${sfx}`}
+            placeholder="Add tag"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (e.target.value.trim().length <= TAG_MAX_LENGTH && error === "Enter a tag") setError(null);
+              if (normalizeTag(e.target.value).length <= TAG_MAX_LENGTH && error?.startsWith("Tags can")) setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+        </Field>
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-[var(--color-destructive)]">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

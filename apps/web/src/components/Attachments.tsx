@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, attachmentUrl, type Attachment } from "@/lib/api";
@@ -9,7 +8,7 @@ const MAX_IMAGES = 3;
 const MAX_BYTES = 2 * 1024 * 1024;
 const ACCEPTED = ["image/png", "image/jpeg"];
 
-// One thumbnail with its delete: a single inline confirmation, then it hides and the delete waits out the undo window.
+// One thumbnail with its delete: it hides at once and the delete waits out the undo window.
 function AttachmentThumb({
   todoId,
   attachment,
@@ -25,7 +24,6 @@ function AttachmentThumb({
   onHidden: (id: string, hidden: boolean) => void;
   onDeleted: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const [hidden, setHidden] = useState(false);
   const { remove } = useUndoableDelete({
     label: "Image",
@@ -58,26 +56,15 @@ function AttachmentThumb({
           className="h-16 w-16 rounded-md object-cover"
         />
       </button>
-      {confirming ? (
-        <ConfirmInline
-          message="Delete this image?"
-          onConfirm={() => {
-            setConfirming(false);
-            remove();
-          }}
-          onCancel={() => setConfirming(false)}
-        />
-      ) : (
-        <button
-          type="button"
-          data-testid="attachment-delete"
-          aria-label={`Delete image${sfx}`}
-          className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-full border border-[var(--color-input)] bg-[var(--color-background)] text-xs text-[var(--color-foreground)] pointer-coarse:size-11"
-          onClick={() => setConfirming(true)}
-        >
-          ×
-        </button>
-      )}
+      <button
+        type="button"
+        data-testid="attachment-delete"
+        aria-label={`Delete image${sfx}`}
+        className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-full border border-[var(--color-input)] bg-[var(--color-background)] text-xs text-[var(--color-foreground)] pointer-coarse:size-11"
+        onClick={remove}
+      >
+        ×
+      </button>
     </div>
   );
 }

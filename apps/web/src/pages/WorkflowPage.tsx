@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
@@ -36,9 +35,6 @@ function StageRow({
   onMove,
   onDelete,
   onAllowed,
-  confirming,
-  onConfirmDelete,
-  onCancelDelete,
 }: {
   stage: Stage;
   stages: Stage[];
@@ -48,52 +44,71 @@ function StageRow({
   onMove: (index: number, delta: number) => void;
   onDelete: (id: string) => void;
   onAllowed: (stage: Stage, targetId: string, checked: boolean) => void;
-  confirming: boolean;
-  onConfirmDelete: () => void;
-  onCancelDelete: () => void;
 }) {
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [name, setName] = useState(stage.name);
   const [color, setColor] = useState(stage.color);
   const others = stages.filter((s) => s.id !== stage.id);
   const allowed = stage.allowedNext ?? others.map((s) => s.id);
+  const nameOk = (raw: string) => raw.trim().length >= 1 && raw.trim().length <= NAME_MAX;
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nameOk(name)) {
+      setNameError(NAME_ERROR);
+      nameRef.current?.focus();
+      return;
+    }
+    setNameError(null);
+    onSave(stage.id, name, color);
+  }
 
   return (
     <li data-testid={`stage-row-${stage.id}`} className="space-y-3 rounded-lg border border-[var(--color-input)] p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
+      <form onSubmit={submit} noValidate className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
         <span
           data-testid={`stage-swatch-${stage.id}`}
           aria-hidden="true"
           className="inline-block h-4 w-4 rounded-full border border-[var(--color-input)]"
           style={{ backgroundColor: stage.color }}
         />
-        <Input
-          data-testid={`stage-name-${stage.id}`}
-          aria-label={`Name of stage "${stage.name}"`}
-          className="w-full min-w-0 sm:w-40"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <input
-          type="color"
-          data-testid={`stage-color-${stage.id}`}
-          aria-label={`Colour of stage "${stage.name}"`}
-          className="h-9 w-11 cursor-pointer rounded-md border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-        />
+        <Field id={`stage-name-field-${stage.id}`} label="Name" error={nameError ?? undefined}>
+          <Input
+            ref={nameRef}
+            data-testid={`stage-name-${stage.id}`}
+            aria-label={`Name of stage "${stage.name}"`}
+            className="w-full min-w-0 sm:w-40"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameOk(e.target.value)) setNameError(null);
+            }}
+          />
+        </Field>
+        <Field id={`stage-color-field-${stage.id}`} label="Colour">
+          <input
+            type="color"
+            data-testid={`stage-color-${stage.id}`}
+            aria-label={`Colour of stage "${stage.name}"`}
+            className="h-9 w-11 cursor-pointer rounded-md border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+          />
+        </Field>
         <span data-testid={`stage-category-${stage.id}`} className="text-[var(--color-muted-foreground)]">
           {categoryLabel(stage.category)}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          type="button"
+          type="submit"
           variant="primary"
           size="sm"
           data-testid={`stage-save-${stage.id}`}
           aria-label={`Save stage "${stage.name}"`}
           disabled={busy}
-          onClick={() => onSave(stage.id, name, color)}
         >
           Save
         </Button>
@@ -119,26 +134,19 @@ function StageRow({
         >
           Down
         </Button>
-        {confirming ? (
-          <ConfirmInline
-            message={`Delete stage "${stage.name}"?`}
-            onConfirm={onConfirmDelete}
-            onCancel={onCancelDelete}
-          />
-        ) : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-testid={`stage-delete-${stage.id}`}
-            aria-label={`Delete stage "${stage.name}"`}
-            disabled={busy}
-            onClick={() => onDelete(stage.id)}
-          >
-            Delete
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          data-testid={`stage-delete-${stage.id}`}
+          aria-label={`Delete stage "${stage.name}"`}
+          disabled={busy}
+          onClick={() => onDelete(stage.id)}
+        >
+          Delete
+        </Button>
       </div>
+      </form>
       {others.length > 0 && (
         <fieldset className="space-y-1">
           <legend className="text-xs text-[var(--color-muted-foreground)]">
@@ -190,7 +198,6 @@ function StageItem({
   onClearError: () => void;
   onDeleted: () => Promise<unknown>;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [pending, setPending] = useState<PendingDelete | null>(null);
   const moveTo = useRef<string | undefined>(undefined);
@@ -235,16 +242,10 @@ function StageItem({
         onDelete={() => {
           onClearError();
           setPending(null);
-          setConfirming(true);
-        }}
-        onAllowed={onAllowed}
-        confirming={confirming}
-        onConfirmDelete={() => {
-          setConfirming(false);
           moveTo.current = undefined;
           remove();
         }}
-        onCancelDelete={() => setConfirming(false)}
+        onAllowed={onAllowed}
       />
       {pending && (
         <li data-testid="stage-delete-panel" className="space-y-2 rounded-lg border border-[var(--color-input)] p-3 text-sm">
@@ -300,6 +301,8 @@ export default function WorkflowPage() {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [color, setColor] = useState("#3b82f6");
   const [category, setCategory] = useState<StageCategory>("in_progress");
 
@@ -335,9 +338,11 @@ export default function WorkflowPage() {
     setError(null);
     const trimmed = name.trim();
     if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
-      setError(NAME_ERROR);
+      setNameError(NAME_ERROR);
+      nameRef.current?.focus();
       return;
     }
+    setNameError(null);
     create.mutate();
   }
 
@@ -374,8 +379,17 @@ export default function WorkflowPage() {
       <CardContent className="min-w-0 space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">Workflow</h1>
         <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-3">
-          <Field id="stage-new-name" label="Stage name" hint={`1 to ${NAME_MAX} characters`}>
-            <Input data-testid="stage-new-name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Field id="stage-new-name" label="Stage name" hint={`1 to ${NAME_MAX} characters`} error={nameError ?? undefined}>
+            <Input
+              ref={nameRef}
+              data-testid="stage-new-name"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                const len = e.target.value.trim().length;
+                if (len >= 1 && len <= NAME_MAX) setNameError(null);
+              }}
+            />
           </Field>
           <Field id="stage-new-color" label="Stage colour">
             <input

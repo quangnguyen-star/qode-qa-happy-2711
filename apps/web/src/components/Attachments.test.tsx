@@ -84,7 +84,6 @@ test("lightbox opens and closes with the button and Escape", async () => {
 test("delete asks once, hides the image and sends DELETE when the undo window ends", async () => {
   const { fetchMock, onChange } = setup();
   await userEvent.click(screen.getByTestId("attachment-delete"));
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(fetchMock).not.toHaveBeenCalled();
   act(() => void window.dispatchEvent(new Event("pagehide")));
   await waitFor(() => expect(onChange).toHaveBeenCalled());
@@ -97,7 +96,6 @@ test("delete asks once, hides the image and sends DELETE when the undo window en
 test("undo restores the image without a request", async () => {
   const { fetchMock } = setup();
   await userEvent.click(screen.getByTestId("attachment-delete"));
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   act(() => void window.dispatchEvent(new Event("pagehide")));
   expect(fetchMock).not.toHaveBeenCalled();

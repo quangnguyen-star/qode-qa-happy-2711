@@ -22,11 +22,12 @@ test("a duplicate is not added", async () => {
   expect(onChange).not.toHaveBeenCalled();
 });
 
-test("a tag over 30 characters is rejected with an alert", async () => {
+test("a tag over 30 characters is rejected with an inline error", async () => {
   const onChange = vi.fn();
   render(<TagEditor title="Milk" tags={[]} onChange={onChange} />);
   await userEvent.type(screen.getByTestId("todo-tag-input"), `${"a".repeat(31)}{Enter}`);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/30/);
+  expect(await screen.findByText(/at most 30/)).toBeInTheDocument();
+  expect(screen.getByTestId("todo-tag-input").getAttribute("aria-invalid")).toBe("true");
   expect(onChange).not.toHaveBeenCalled();
 });
 

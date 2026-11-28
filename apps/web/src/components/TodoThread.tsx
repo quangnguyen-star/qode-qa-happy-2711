@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Note } from "@/components/Note";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
@@ -95,7 +94,7 @@ function CommentItem({
   const [draft, setDraft] = useState(comment.body);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const editRef = useRef<HTMLTextAreaElement>(null);
   const [hidden, setHidden] = useState(false);
   const name = `${comment.body} (${comment.id})`;
   const { remove } = useUndoableDelete({
@@ -126,6 +125,7 @@ function CommentItem({
     const problem = validate(draft);
     if (problem) {
       setError(problem);
+      editRef.current?.focus();
       return;
     }
     void run(() => api.updateComment(todoId, comment.id, draft), () => setEditing(false));
@@ -147,11 +147,15 @@ function CommentItem({
         <div className="space-y-1">
           <Field id={`thread-comment-edit-field-${comment.id}`} label="Edit comment" error={error ?? undefined}>
             <textarea
+              ref={editRef}
               data-testid={`thread-comment-edit-input-${comment.id}`}
               aria-label={`Edit comment ${comment.id}`}
               className="min-h-24 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                if (!validate(e.target.value)) setError(null);
+              }}
             />
           </Field>
           <div className="flex gap-2">
@@ -182,7 +186,7 @@ function CommentItem({
           {error}. Your change was not saved - try again.
         </p>
       )}
-      {canModify && !editing && !confirming && (
+      {canModify && !editing && (
         <div className="flex gap-2">
           <Button
             type="button"
@@ -204,21 +208,11 @@ function CommentItem({
             disabled={busy}
             data-testid={`thread-comment-delete-${comment.id}`}
             aria-label={`Delete comment: ${name}`}
-            onClick={() => setConfirming(true)}
+            onClick={remove}
           >
             Delete
           </Button>
         </div>
-      )}
-      {confirming && (
-        <ConfirmInline
-          message="Delete this comment?"
-          onConfirm={() => {
-            setConfirming(false);
-            remove();
-          }}
-          onCancel={() => setConfirming(false)}
-        />
       )}
     </li>
   );
@@ -244,6 +238,7 @@ function Composer({
     const problem = validate(body);
     if (problem) {
       setError(problem);
+      inputRef.current?.focus();
       return;
     }
     setError(null);
@@ -260,6 +255,7 @@ function Composer({
   return (
     <form
       className="space-y-1"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -275,7 +271,7 @@ function Composer({
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
-            setError(null);
+            if (!validate(e.target.value)) setError(null);
           }}
         />
       </Field>
@@ -284,7 +280,7 @@ function Composer({
           {postError}. Your comment was not posted - check it and try again.
         </p>
       )}
-      <Button type="submit" variant="secondary" size="sm" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending || body.trim() === ""}>
+      <Button type="submit" variant="secondary" size="sm" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending}>
         Post
       </Button>
     </form>

@@ -70,7 +70,6 @@ test("adds, renames, reorders and deletes", async () => {
   await waitFor(() => expect(mocks.updateSubtask).toHaveBeenCalledWith("t1", "s2", { position: 0 }));
 
   fireEvent.click(screen.getByLabelText('Delete subtask "Two" of "Plan"'));
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   expect(mocks.deleteSubtask).not.toHaveBeenCalled();
   act(() => void window.dispatchEvent(new Event("pagehide")));
   await waitFor(() => expect(mocks.deleteSubtask).toHaveBeenCalledWith("t1", "s2"));
@@ -79,7 +78,6 @@ test("adds, renames, reorders and deletes", async () => {
 test("undo brings a deleted subtask back without a server call", async () => {
   setup();
   fireEvent.click(await screen.findByLabelText('Delete subtask "Two" of "Plan"'));
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(screen.getByTestId("subtasks-progress-t1").textContent).toBe("0 of 1 done"));
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   await waitFor(() => expect(screen.getByTestId("subtasks-progress-t1").textContent).toBe("1 of 2 done"));
