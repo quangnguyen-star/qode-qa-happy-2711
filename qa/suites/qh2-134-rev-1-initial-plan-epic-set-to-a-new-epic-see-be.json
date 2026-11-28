@@ -385,7 +385,7 @@
             "kind": "hidden",
             "target": {
               "by": "testid",
-              "name": "mcp-tool-description-get_progress"
+              "name": "mcp-tool-description-get_todo"
             }
           }
         },
@@ -407,7 +407,7 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "mcp-tool-name-get_progress"
+              "name": "mcp-tool-name-get_todo"
             }
           }
         },
@@ -419,7 +419,7 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "mcp-tool-description-get_progress"
+              "name": "mcp-tool-description-get_todo"
             }
           }
         },
@@ -431,7 +431,7 @@
             "kind": "hidden",
             "target": {
               "by": "testid",
-              "name": "mcp-tool-params-get_progress"
+              "name": "mcp-tool-params-get_todo"
             }
           }
         },
@@ -440,19 +440,21 @@
           "op": "click",
           "intent": "expand the tool's parameters",
           "target": {
-            "by": "testid",
-            "name": "mcp-tool-name-get_progress"
+            "by": "text",
+            "name": "Parameters",
+            "exact": true,
+            "nth": 1
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "parameters are shown after the second expand",
+          "intent": "the id parameter is shown after the second expand",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "mcp-tool-params-get_progress"
+              "name": "mcp-tool-param-get_todo-id"
             }
           }
         }
