@@ -19,6 +19,28 @@ import { createDbStore, type Store } from "./store";
 import { subtasksRouter } from "./subtasks";
 import { sendAttachment, tagsRouter, todosRouter } from "./todos";
 
+// Headers can carry credentials, so the serializers below keep only what the Monitoring tab needs
+// and redact stays as a second line of defence. Query strings never reach the log.
+export function requestLogger(stream?: NodeJS.WritableStream) {
+  return pinoHttp(
+    {
+      redact: {
+        paths: ["req.headers.cookie", "req.headers.authorization", 'res.headers["set-cookie"]'],
+        censor: "[redacted]",
+      },
+      serializers: {
+        req: (req: { id: unknown; method: string; url: string }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url.split("?")[0],
+        }),
+        res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+      },
+    },
+    stream,
+  );
+}
+
 export function createApp(store: Store = createDbStore()) {
   const app = express();
 
@@ -32,7 +54,7 @@ export function createApp(store: Store = createDbStore()) {
   // Monitoring tab reads requests per second, error rate and response time from. Removing it,
   // or turning it off in production, empties those charts. Don't log bodies, cookies or
   // Authorization headers.
-  app.use(pinoHttp());
+  app.use(requestLogger());
   // Mounted ahead of the global JSON parser and limiter: it authenticates before parsing and has its own limit.
   app.use(
     "/mcp",
