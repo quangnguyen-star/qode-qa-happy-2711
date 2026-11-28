@@ -33,9 +33,11 @@ function isActive(href: string, location: string): boolean {
   return href === "/" ? location === "/" : location === href || location.startsWith(`${href}/`);
 }
 
-function pageTitle(location: string): string | null {
+const NOT_FOUND_TITLE = "Page not found";
+
+function pageTitle(location: string): string {
   const item = NAV_ITEMS.find((i) => isActive(i.href, location));
-  return item ? item.label : (EXTRA_TITLES[location] ?? null);
+  return item ? item.label : (EXTRA_TITLES[location] ?? NOT_FOUND_TITLE);
 }
 
 export function AppShell({ user, onSignOut, signingOut = false, children }: AppShellProps) {

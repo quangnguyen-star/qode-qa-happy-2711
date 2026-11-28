@@ -19,6 +19,7 @@ const IDS = [
   "help-comments-activity",
   "help-dark-mode",
   "help-api-keys",
+  "help-shortcuts",
 ];
 
 function renderPage() {

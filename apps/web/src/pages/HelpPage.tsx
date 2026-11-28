@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { requestTour } from "@/lib/tour";
+import { useShortcutsEnabled } from "@/lib/useShortcuts";
 
 interface HelpSection {
   id: string;
@@ -85,7 +86,7 @@ const SECTIONS: HelpSection[] = [
     title: "Workflow stages",
     summary: "Stages describe where a todo is in your process.",
     steps: [
-      "Open Workflow from the Board page to see your stages.",
+      "Open Settings and choose Edit workflow stages to see your stages.",
       "Create a stage with a name, a category and a colour.",
       "Change a todo's Stage in its details, or move it on the Board.",
     ],
@@ -144,6 +145,7 @@ const SECTIONS: HelpSection[] = [
 
 export default function HelpPage() {
   const [, navigate] = useLocation();
+  const [shortcuts, setShortcuts] = useShortcutsEnabled();
 
   function retakeTour() {
     requestTour();
@@ -170,8 +172,27 @@ export default function HelpPage() {
               </a>
             </li>
           ))}
+          <li>
+            <a href="#help-shortcuts" className="inline-flex min-h-11 items-center underline underline-offset-4">
+              Keyboard shortcuts
+            </a>
+          </li>
         </ul>
       </nav>
+      <section data-testid="help-shortcuts" aria-labelledby="help-shortcuts" className="flex flex-col gap-2">
+        <h2 id="help-shortcuts" className="scroll-mt-4 text-lg font-semibold">
+          Keyboard shortcuts
+        </h2>
+        <ul className="list-disc space-y-1 pl-6">
+          <li>Press n to start a new todo.</li>
+          <li>Press / to search your todos.</li>
+          <li>Press ? to open this Help page.</li>
+        </ul>
+        <label className="inline-flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={shortcuts} onChange={(e) => setShortcuts(e.target.checked)} />
+          Enable keyboard shortcuts
+        </label>
+      </section>
       {SECTIONS.map((s) => (
         <section key={s.id} data-testid={s.id} aria-labelledby={s.id} className="flex flex-col gap-2">
           <h2 id={s.id} className="scroll-mt-4 text-lg font-semibold">
@@ -183,6 +204,14 @@ export default function HelpPage() {
               <li key={step}>{step}</li>
             ))}
           </ol>
+          {s.id === "help-stages" && (
+            <p>
+              <Link href="/workflow" className="underline underline-offset-4">
+                Edit workflow stages
+              </Link>{" "}
+              (also under <Link href="/settings" className="underline underline-offset-4">Settings</Link>)
+            </p>
+          )}
           {s.id === "help-api-keys" && (
             <p>
               <Link href="/settings" className="underline underline-offset-4">
