@@ -178,15 +178,25 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the credit links to Unsplash",
+          "intent": "the credit links to the photographer's Unsplash page",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "link",
-              "name": "Unsplash",
-              "nth": 0
+              "name": "Aldebaran S",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the photo credits list",
+          "target": {
+            "by": "text",
+            "name": "Photo credits",
+            "nth": 0
           }
         },
         {
@@ -199,6 +209,20 @@
               "by": "role",
               "role": "list",
               "name": "Photo credits"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the credits list names the Alpine photographer",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Tino Rischawy",
+              "exact": true
             }
           }
         }
@@ -291,7 +315,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "theme",
-            "value": "dusk"
+            "value": "dusk-solid"
           }
         },
         {
@@ -307,11 +331,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "pick the Neon city theme",
+          "intent": "pick the Neon Glass theme",
           "target": {
             "by": "role",
-            "role": "radio",
-            "name": "Neon city",
+            "role": "button",
+            "name": "Neon Glass",
             "exact": true
           }
         },
@@ -335,7 +359,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "theme",
-            "value": "neon-city"
+            "value": "neon-glass"
           }
         },
         {
@@ -474,7 +498,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "wallpaper",
-            "value": "alpine-snow"
+            "value": "alpine"
           }
         },
         {

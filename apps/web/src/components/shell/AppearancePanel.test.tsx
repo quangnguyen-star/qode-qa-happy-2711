@@ -88,6 +88,7 @@ test("credits link to the Unsplash page of the active preset and list all 8", ()
   const link = screen.getByTestId("appearance-credit").querySelector("a") as HTMLAnchorElement;
   expect(link.href).toContain("https://unsplash.com/photos/silhouette-of-trees");
   expect(screen.getAllByTestId(/^appearance-credit-/)).toHaveLength(8);
+  expect(screen.getByRole("list", { name: "Photo credits", hidden: true })).toBeTruthy();
 });
 
 test("the seed swatch shows the hex", () => {

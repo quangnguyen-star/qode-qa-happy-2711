@@ -144,7 +144,7 @@ export function AppearancePanel() {
         )}
         <details className="text-xs text-muted-foreground" data-testid="appearance-credits">
           <summary className="min-h-11 cursor-pointer py-3">Photo credits</summary>
-          <ul className="flex flex-col gap-1">
+          <ul aria-label="Photo credits" className="flex flex-col gap-1">
             {WALLPAPERS.map((w) => (
               <li key={w.key}>
                 {w.label}:{" "}
