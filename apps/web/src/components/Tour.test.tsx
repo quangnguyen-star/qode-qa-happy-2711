@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Tour } from "./Tour";
@@ -76,8 +76,14 @@ test("renders nothing when no anchor exists", async () => {
 const rectOf = (top: number, height: number) =>
   ({ top, bottom: top + height, left: 100, right: 300, width: 200, height, x: 100, y: top, toJSON: () => ({}) }) as DOMRect;
 
+const originalHeight = window.innerHeight;
+afterEach(() => {
+  vi.restoreAllMocks();
+  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: originalHeight });
+});
+
 test("visits anchors in page order and the card never overlaps the anchor", async () => {
-  vi.stubGlobal("innerHeight", 800);
+  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 800 });
   const tops: Record<string, number> = { "lists-panel": 700, "add-todo": 100, filters: 500 };
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     const tour = this.getAttribute("data-tour");
@@ -96,12 +102,13 @@ test("visits anchors in page order and the card never overlaps the anchor", asyn
       `[data-tour="${["lists-panel", "add-todo", "filters"][i]}"]`,
     )!;
     const a = anchor.getBoundingClientRect();
-    const c = dialog.getBoundingClientRect();
-    expect(c.bottom <= a.top || c.top >= a.bottom).toBe(true);
+    await waitFor(() => {
+      const c = dialog.getBoundingClientRect();
+      expect(c.bottom <= a.top || c.top >= a.bottom).toBe(true);
+    });
     if (i < 2) await userEvent.click(screen.getByRole("button", { name: "Next" }));
   }
   expect(seen).toEqual(["Organise with lists", "Add a todo", "Find things fast"]);
-  vi.restoreAllMocks();
 });
 
 test("Skip closes the tour and records skipped", async () => {

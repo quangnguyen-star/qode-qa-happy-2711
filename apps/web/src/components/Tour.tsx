@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/lib/tour";
 
 const AUTO_START_DELAY_MS = 600;
+const CARD_MARGIN = 16;
 
 export function Tour() {
   const me = useMe();
@@ -18,6 +19,7 @@ export function Tour() {
   const [steps, setSteps] = useState<TourStep[] | null>(null);
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [placeTop, setPlaceTop] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -53,7 +55,7 @@ export function Tour() {
 
   const step = steps ? steps[index] : null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!step) return;
     const el = findAnchor(step.anchor);
     if (!el) {
@@ -71,6 +73,19 @@ export function Tour() {
     };
   }, [step]);
 
+  useLayoutEffect(() => {
+    if (!rect) {
+      setPlaceTop(false);
+      return;
+    }
+    const viewport = window.innerHeight || document.documentElement.clientHeight;
+    const cardHeight = cardRef.current?.getBoundingClientRect().height ?? 0;
+    const overlapsTop = CARD_MARGIN + cardHeight > rect.top;
+    const overlapsBottom = viewport - CARD_MARGIN - cardHeight < rect.bottom;
+    const preferTop = rect.top + rect.height / 2 > viewport / 2;
+    setPlaceTop(preferTop ? !overlapsTop || overlapsBottom : overlapsBottom && !overlapsTop);
+  }, [rect, step]);
+
   useEffect(() => {
     if (step) cardRef.current?.focus();
   }, [step]);
@@ -85,7 +100,6 @@ export function Tour() {
   }, [steps, close]);
 
   if (!steps || !step) return null;
-  const placeTop = rect ? rect.top + rect.height / 2 > window.innerHeight / 2 : false;
   const last = index === steps.length - 1;
 
   return (
