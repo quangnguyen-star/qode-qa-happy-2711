@@ -22,7 +22,7 @@ const CATEGORIES: { value: StageCategory; label: string }[] = [
 
 const DUE_OPTIONS: { value: DueFilter; label: string }[] = [
   { value: "overdue", label: "Overdue" },
-  { value: "today", label: "Due today" },
+  { value: "today", label: "Expected end today" },
 ];
 
 const chipClass = (on: boolean) =>
