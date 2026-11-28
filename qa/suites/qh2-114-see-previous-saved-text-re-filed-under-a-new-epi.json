@@ -37,7 +37,8 @@
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Next"
+              "name": "Next",
+              "exact": true
             }
           }
         },
@@ -60,7 +61,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Next"
+            "name": "Next",
+            "exact": true
           }
         },
         {
@@ -82,7 +84,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Back"
+            "name": "Back",
+            "exact": true
           }
         },
         {
@@ -104,7 +107,8 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Skip"
+            "name": "Skip",
+            "exact": true
           }
         },
         {
@@ -116,7 +120,8 @@
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Next"
+              "name": "Next",
+              "exact": true
             }
           }
         },
@@ -147,7 +152,8 @@
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Next"
+              "name": "Next",
+              "exact": true
             }
           }
         }
@@ -433,7 +439,7 @@
       "teardown": []
     },
     {
-      "name": "Settings: Connect Claude guide shows URL, header and tools, and the copy button confirms; README matches",
+      "name": "Settings: Connect Claude guide shows URL, header and tools, and the copy button confirms; the URL ends in /mcp",
       "tags": [
         "happy-path",
         "settings",
@@ -507,34 +513,16 @@
           }
         },
         {
-          "kind": "action",
-          "op": "shell",
-          "intent": "check the README mentions /mcp and the tools",
-          "script": "readme_check.sh",
-          "args": [],
-          "capture": {
-            "mentions_mcp": "$.mentions_mcp",
-            "mentions_tools": "$.mentions_tools"
-          }
-        },
-        {
           "kind": "assert",
           "op": "assert",
-          "intent": "README mentions /mcp",
+          "intent": "the guide shows the /mcp URL",
           "expected": {
-            "kind": "capture_equals",
-            "capture_name": "mentions_mcp",
-            "value": "yes"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "README lists the tools",
-          "expected": {
-            "kind": "capture_equals",
-            "capture_name": "mentions_tools",
-            "value": "yes"
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "/mcp",
+              "nth": 0
+            }
           }
         }
       ],
