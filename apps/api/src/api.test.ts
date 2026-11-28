@@ -737,6 +737,17 @@ describe("todos", () => {
     expect((await request(app).delete(`/api/todos/${first.body.id}`).set("Cookie", cookie)).status).toBe(204);
   });
 
+  it("renames a todo through PATCH and rejects a blank or over-long title", async () => {
+    const app = createApp(memoryStore().store);
+    const { cookie } = await signup(app, "a@example.com");
+    const todo = await request(app).post("/api/todos").set("Cookie", cookie).send({ title: "before" });
+    const renamed = await request(app).patch(`/api/todos/${todo.body.id}`).set("Cookie", cookie).send({ title: "  after  " });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.title).toBe("after");
+    expect((await request(app).patch(`/api/todos/${todo.body.id}`).set("Cookie", cookie).send({ title: "   " })).status).toBe(400);
+    expect((await request(app).patch(`/api/todos/${todo.body.id}`).set("Cookie", cookie).send({ title: "x".repeat(201) })).status).toBe(400);
+  });
+
   it("isolates users: another user's todo is 404 and never listed", async () => {
     const app = createApp(memoryStore().store);
     const a = await signup(app, "a@example.com");

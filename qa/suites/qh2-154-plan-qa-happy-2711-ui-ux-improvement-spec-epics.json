@@ -118,7 +118,7 @@
           "intent": "set Expected end to yesterday",
           "target": {
             "by": "testid",
-            "name": "planning-end"
+            "name": "planning-end-details"
           },
           "value": "{{yday}}"
         },
@@ -952,13 +952,15 @@
           "url": "/profile"
         },
         {
-          "kind": "action",
-          "op": "click",
-          "intent": "start deleting the account",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "Delete account"
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the delete account zone is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "danger-zone"
+            }
           }
         },
         {
@@ -967,7 +969,7 @@
           "intent": "type our email to confirm",
           "target": {
             "by": "label",
-            "name": "Type your email to confirm"
+            "name": "Confirm your email"
           },
           "value": "qa+{{run_id}}-prof@gomu.ai"
         },
@@ -1078,7 +1080,7 @@
           "intent": "Expected end yesterday",
           "target": {
             "by": "testid",
-            "name": "planning-end"
+            "name": "planning-end-details"
           },
           "value": "{{yday}}"
         },
@@ -1292,6 +1294,17 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "open the list actions menu for Share",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "open Share",
           "target": {
             "by": "testid",
@@ -1320,11 +1333,12 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "open the list menu",
+          "intent": "open the list actions menu",
           "target": {
-            "by": "testid",
-            "name": "list-menu",
-            "nth": 0
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
           }
         },
         {

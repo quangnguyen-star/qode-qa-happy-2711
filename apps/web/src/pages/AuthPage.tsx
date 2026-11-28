@@ -154,7 +154,7 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
   if (isLogin && forgot) return <ForgotForm onBack={() => setForgot(false)} />;
 
   return (
-    <Card className="mx-auto w-full max-w-[400px]">
+    <Card data-testid="auth-card" className="mx-auto w-full max-w-[400px]">
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">{isLogin ? "Log in" : "Sign up"}</h1>
         <form onSubmit={onSubmit} noValidate className="space-y-3">
@@ -232,7 +232,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <Card className="mx-auto w-full max-w-[400px]">
+    <Card data-testid="auth-card" className="mx-auto w-full max-w-[400px]">
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
         {sent ? (

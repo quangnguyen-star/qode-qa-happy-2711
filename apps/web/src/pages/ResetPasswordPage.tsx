@@ -39,7 +39,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <Card className="mx-auto w-full max-w-[400px]">
+    <Card data-testid="auth-card" className="mx-auto w-full max-w-[400px]">
       <CardContent className="space-y-4 py-6">
         <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
         {reset.isSuccess ? (

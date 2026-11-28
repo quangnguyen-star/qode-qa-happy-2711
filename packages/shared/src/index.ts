@@ -262,6 +262,7 @@ export type CreateTodo = z.infer<typeof CreateTodoSchema>;
 
 export const UpdateTodoSchema = z
   .object({
+    title: z.string().trim().min(1).max(200).optional(),
     done: z.boolean().optional(),
     dueDate: DueDate.nullable().optional(),
     startDate: DueDate.nullable().optional(),
@@ -273,8 +274,8 @@ export const UpdateTodoSchema = z
     priority: PrioritySchema.optional(),
   })
   .refine(
-    (v) => v.done !== undefined || v.priority !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.stageId !== undefined,
-    "Provide done, priority, dueDate, startDate, effortHours, listId, note, tags and/or stageId",
+    (v) => v.title !== undefined || v.done !== undefined || v.priority !== undefined || v.dueDate !== undefined || v.startDate !== undefined || v.effortHours !== undefined || v.listId !== undefined || v.note !== undefined || v.tags !== undefined || v.stageId !== undefined,
+    "Provide title, done, priority, dueDate, startDate, effortHours, listId, note, tags and/or stageId",
   )
   .refine(startNotAfterDue, START_AFTER_DUE);
 export type UpdateTodo = z.infer<typeof UpdateTodoSchema>;

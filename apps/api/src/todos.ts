@@ -215,10 +215,11 @@ export function todosRouter(store: Store): Router {
         res.status(400).json({ error: START_AFTER_DUE });
         return;
       }
-      res.status(400).json({ error: "Provide done (boolean), stageId (string), priority (urgent, high, medium, low or none), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), effortHours (0 to 999 or null), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
+      res.status(400).json({ error: "Provide title (1 to 200 characters), done (boolean), stageId (string), priority (urgent, high, medium, low or none), dueDate (YYYY-MM-DD or null), startDate (YYYY-MM-DD or null, not after dueDate), effortHours (0 to 999 or null), listId (string or null) note (string up to 2000 characters or null) and/or tags (at most 10 strings of 1 to 30 characters)" });
       return;
     }
     const todo = await store.updateTodo(userId(res.locals), req.params.id, {
+      title: parsed.data.title,
       done: parsed.data.done,
       dueDate: parsed.data.dueDate,
       startDate: parsed.data.startDate,
