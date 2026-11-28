@@ -50,7 +50,7 @@ On Fleet Control the app runs from `compose.yaml` via `fleet.conf`/`bin/run` and
 `POST /mcp` is a stateless JSON-RPC 2.0 server (`apps/api/src/mcp/index.ts`) supporting `initialize`,
 `ping`, `tools/list` and `tools/call`. Other HTTP methods get 405. Authenticate with
 `Authorization: Bearer tdk_...`, an API key created under **Settings** (the page shows the MCP URL);
-a missing or bad key gets 401. Rate limit: 1000 requests per 15 minutes. Every tool acts only on the key
+a missing or bad key gets 401. Requests are rate limited per API key; over the limit returns 429 with `Retry-After`. Every tool acts only on the key
 owner's data. Signed-in users can list the same tools at `GET /api/mcp-tools`.
 
 ```bash
