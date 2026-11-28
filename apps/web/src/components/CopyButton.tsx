@@ -36,7 +36,7 @@ export function CopyButton({ text, label, testId }: { text: string; label: strin
   return (
     <span className="inline-flex items-center gap-2">
       <Button type="button" variant="secondary" size="sm" data-testid={testId} onClick={() => void onClick()}>
-        {label}
+        {state === "copied" ? "Copied" : label}
       </Button>
       <span aria-live="polite" role="status" data-testid={`${testId}-status`} className="text-xs text-[var(--color-muted-foreground)]">
         {state === "copied" ? "Copied" : state === "failed" ? "Copy failed. Select the text and copy it manually." : ""}

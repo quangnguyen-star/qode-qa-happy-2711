@@ -172,7 +172,7 @@ export default function HelpPage() {
         </ul>
       </nav>
       {SECTIONS.map((s) => (
-        <section key={s.id} aria-labelledby={s.id} className="flex flex-col gap-2">
+        <section key={s.id} data-testid={s.id} aria-labelledby={s.id} className="flex flex-col gap-2">
           <h2 id={s.id} className="scroll-mt-4 text-lg font-semibold">
             {s.title}
           </h2>
