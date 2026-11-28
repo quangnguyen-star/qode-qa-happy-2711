@@ -100,3 +100,29 @@ test("ticking the last open subtask never completes the todo", async () => {
   expect(mocks.setTodoDone).not.toHaveBeenCalled();
   expect(mocks.setTodoStage).not.toHaveBeenCalled();
 });
+
+test("dragging a subtask reorders through the existing update once, with the new position", async () => {
+  setup();
+  await screen.findByLabelText('Rename subtask "One" of "Plan"');
+  const handles = screen.getAllByTestId("subtask-drag-handle");
+  fireEvent.dragStart(handles[0]);
+  fireEvent.drop(screen.getByTestId("subtask-s2"));
+  await waitFor(() => expect(mocks.updateSubtask).toHaveBeenCalledTimes(1));
+  expect(mocks.updateSubtask).toHaveBeenCalledWith("t1", "s1", { position: 1 });
+  expect(screen.getByTestId("subtask-live").textContent).toContain("position 2 of 2");
+});
+
+test("dropping a subtask on its own position sends no request", async () => {
+  setup();
+  await screen.findByLabelText('Rename subtask "One" of "Plan"');
+  fireEvent.dragStart(screen.getAllByTestId("subtask-drag-handle")[0]);
+  fireEvent.drop(screen.getByTestId("subtask-s1"));
+  expect(mocks.updateSubtask).not.toHaveBeenCalled();
+});
+
+test("keyboard Down still reorders and announces it", async () => {
+  setup();
+  fireEvent.click(await screen.findByLabelText('Move subtask "One" of "Plan" down'));
+  await waitFor(() => expect(mocks.updateSubtask).toHaveBeenCalledWith("t1", "s1", { position: 1 }));
+  expect(screen.getByTestId("subtask-live").textContent).toContain('Moved subtask "One"');
+});

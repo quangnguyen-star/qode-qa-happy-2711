@@ -77,6 +77,8 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const newInput = useRef<HTMLInputElement>(null);
   const renameInput = useRef<HTMLInputElement>(null);
@@ -141,8 +143,12 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
 
   function move(id: string, delta: -1 | 1) {
     const from = items.findIndex((s) => s.id === id);
-    const to = from + delta;
-    if (from < 0 || to < 0 || to >= items.length) return;
+    moveTo(id, from + delta);
+  }
+
+  function moveTo(id: string, to: number) {
+    const from = items.findIndex((s) => s.id === id);
+    if (from < 0 || to < 0 || to >= items.length || to === from) return;
     const next = [...items];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
@@ -151,6 +157,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
       next.map((s, i) => ({ ...s, position: i })),
     );
     update.mutate({ id, patch: { position: to } });
+    setAnnouncement(`Moved subtask "${moved.title}" to position ${to + 1} of ${items.length}`);
   }
 
   function saveRename(s: Subtask) {
@@ -185,6 +192,9 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
           action={{ label: "Add a subtask", onClick: () => newInput.current?.focus() }}
         />
       )}
+      <p role="status" aria-live="polite" data-testid="subtask-live" className="sr-only">
+        {announcement}
+      </p>
       <ul className="space-y-1">
         {items.map((s, i) => (
           <li
@@ -192,7 +202,29 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
             data-testid={`subtask-${s.id}`}
             hidden={hidden.has(s.id)}
             className="flex flex-wrap items-center gap-1"
+            onDragOver={(e) => {
+              if (dragId) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragId) moveTo(dragId, i);
+              setDragId(null);
+            }}
           >
+            <button
+              type="button"
+              draggable
+              data-testid="subtask-drag-handle"
+              aria-label={`Drag subtask "${s.title}" of "${todoTitle}" to reorder`}
+              className="cursor-grab px-1 text-[var(--color-muted-foreground)]"
+              onDragStart={(e) => {
+                e.dataTransfer?.setData("text/plain", s.id);
+                setDragId(s.id);
+              }}
+              onDragEnd={() => setDragId(null)}
+            >
+              ::
+            </button>
             <input
               type="checkbox"
               className="size-5 accent-[var(--color-primary)] pointer-coarse:size-6"
