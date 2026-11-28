@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Tour } from "./Tour";
-import { TOUR_EVENT } from "@/lib/tour";
+import { TOUR_EVENT, requestTour } from "@/lib/tour";
 
 const KEY = "tour:v1:u1";
 
@@ -27,7 +27,10 @@ function setup(anchors = ["add-todo", "filters", "lists-panel"]) {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 test("auto-starts on first visit, skips missing anchors, and Finish persists done", async () => {
@@ -117,4 +120,21 @@ test("Skip closes the tour and records skipped", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Skip" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(window.localStorage.getItem(KEY)).toBe("skipped");
+});
+
+test("a Help request starts the tour on mount even when the flag is skipped, and is consumed once", async () => {
+  window.localStorage.setItem(KEY, "skipped");
+  requestTour();
+  setup();
+  expect(await screen.findByRole("button", { name: "Skip" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Skip" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(window.sessionStorage.getItem("tour:v1:pending")).toBeNull();
+});
+
+test("without a request a skipped flag keeps the tour closed on mount", async () => {
+  window.localStorage.setItem(KEY, "skipped");
+  setup();
+  await act(() => wait(900));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

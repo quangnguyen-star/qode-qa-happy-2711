@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import {
   TOUR_EVENT,
+  consumeTourRequest,
   availableSteps,
   findAnchor,
   getTourStatus,
@@ -48,8 +49,11 @@ export function Tour() {
   }, [start]);
 
   useEffect(() => {
-    if (!userId || getTourStatus(userId)) return;
-    const timer = window.setTimeout(start, AUTO_START_DELAY_MS);
+    if (!userId) return;
+    const timer = window.setTimeout(() => {
+      const requested = consumeTourRequest();
+      if (requested || !getTourStatus(userId)) start();
+    }, AUTO_START_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [userId, start]);
 

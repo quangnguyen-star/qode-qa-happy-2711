@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
+import { requestTour } from "@/lib/tour";
 
 interface HelpSection {
   id: string;
@@ -145,7 +146,7 @@ export default function HelpPage() {
   const [, navigate] = useLocation();
 
   function retakeTour() {
-    window.dispatchEvent(new CustomEvent("app:start-tour"));
+    requestTour();
     navigate("/");
   }
 

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import HelpPage from "./HelpPage";
 
 const IDS = [
@@ -53,11 +53,9 @@ describe("HelpPage", () => {
 
   it("restarts the tour and goes home", async () => {
     const loc = renderPage();
-    const handler = vi.fn();
-    window.addEventListener("app:start-tour", handler);
+    window.sessionStorage.clear();
     await userEvent.click(screen.getByRole("button", { name: "Take the tour again" }));
-    window.removeEventListener("app:start-tour", handler);
-    expect(handler).toHaveBeenCalledOnce();
+    expect(window.sessionStorage.getItem("tour:v1:pending")).toBe("1");
     expect(loc.history?.at(-1)).toBe("/");
   });
 });

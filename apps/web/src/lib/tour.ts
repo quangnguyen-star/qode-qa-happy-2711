@@ -12,6 +12,28 @@ export const TOUR_STEPS: TourStep[] = [
   { anchor: "todo-item", title: "Open a todo", body: "Open a todo to see its details, subtasks and activity." },
 ];
 
+const PENDING_KEY = "tour:v1:pending";
+
+// Help runs on a different route from the Tour, so the start request is parked in sessionStorage
+// and consumed once by the Tour when it mounts.
+export function requestTour(): void {
+  try {
+    window.sessionStorage.setItem(PENDING_KEY, "1");
+  } catch {
+    // Storage unavailable: the request is lost, the user can retry.
+  }
+}
+
+export function consumeTourRequest(): boolean {
+  try {
+    const pending = window.sessionStorage.getItem(PENDING_KEY) === "1";
+    if (pending) window.sessionStorage.removeItem(PENDING_KEY);
+    return pending;
+  } catch {
+    return false;
+  }
+}
+
 const storageKey = (userId: string) => `tour:v1:${userId}`;
 
 export function getTourStatus(userId: string): TourStatus | null {
