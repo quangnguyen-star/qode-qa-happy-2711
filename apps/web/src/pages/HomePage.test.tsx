@@ -1,16 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import type { ShellPrefs } from "@/components/shell/Drawer";
 import { ShellListProvider, useShellList } from "@/components/shell/ShellContext";
 import { ToastProvider } from "@/components/ui/toast";
-import { clearDrafts, setDraft } from "@/lib/drafts";
-import { PALETTE_EVENT, takePendingPaletteQuery } from "@/lib/useShortcuts";
+import { clearDrafts, getDraft } from "@/lib/drafts";
+import { openNewTodo, resetNewTodoForTests } from "@/lib/newTodo";
 import HomePage from "./HomePage";
 
 afterEach(() => {
   clearDrafts();
+  resetNewTodoForTests();
   vi.unstubAllGlobals();
   window.history.replaceState({}, "", "/");
 });
@@ -43,19 +45,29 @@ function stubFetch(todos: unknown[], lists: unknown[] = [], tags: string[] = [])
   return fetchMock;
 }
 
-function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
+const HIDE_DONE: ShellPrefs = { hideDone: true, focus: false, compact: false };
+const SHOW_DONE: ShellPrefs = { hideDone: false, focus: false, compact: false };
+
+function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = [], prefs?: ShellPrefs) {
   const fetchMock = stubFetch(todos, lists, tags);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <HomePage />
+        <ShellListProvider prefs={prefs}>
+          <HomePage />
+        </ShellListProvider>
       </ToastProvider>
     </QueryClientProvider>,
   );
   return fetchMock;
 }
 
-const openMore = async () => userEvent.click(await screen.findByRole("button", { name: "More options" }));
+const newTodoButton = async () => screen.findByRole("button", { name: "New todo" });
+const openModal = async () => {
+  await userEvent.click(await newTodoButton());
+  return screen.findByRole("dialog", { name: "New todo" });
+};
+const manyTodos = (n: number) => Array.from({ length: n }, (_, i) => todo({ id: `t${i + 1}`, title: `Todo ${i + 1}` }));
 
 test("list rows show priority and the subtask count only when subtasks exist", async () => {
   setup([
@@ -80,9 +92,11 @@ test("choosing a priority from the menu sends a PATCH with priority", async () =
 
 test("an undone todo with a past date is marked overdue", async () => {
   setup([todo({ dueDate: "2000-01-01" })]);
-  expect(await screen.findByTestId("due-chip")).toBeTruthy();
-  expect(within(screen.getByTestId("todo-overdue")).getByTestId("due-chip").textContent).toMatch(/d overdue$/);
-  expect(screen.getByTestId("todo-row-end-chip").textContent).toContain("Expected end");
+  const chip = await screen.findByTestId("due-chip");
+  expect(within(screen.getByTestId("todo-overdue")).getByTestId("due-chip")).toBe(chip);
+  expect(chip.textContent).toMatch(/d overdue$/);
+  expect(chip).toHaveClass("pill", "k-overdue");
+  expect(screen.queryByTestId("todo-row-end-chip")).toBeNull();
 });
 
 test("future, undated and done todos are not overdue", async () => {
@@ -97,14 +111,15 @@ test("future, undated and done todos are not overdue", async () => {
   expect(chips[0].getAttribute("data-due-kind")).toBe("upcoming");
   expect(screen.queryByText(/d overdue$/)).toBeNull();
   expect(screen.queryByTestId("todo-overdue")).toBeNull();
-  expect(screen.getByTestId("quick-overdue").textContent).toBe("Overdue 0");
+  expect(screen.getByTestId("quick-overdue").textContent).toBe("Overdue (0)");
 });
 
-test("the add form sends the date, and works without one", async () => {
+test("a todo is added through the New todo modal, with a date and without one", async () => {
   const fetchMock = setup([]);
   await screen.findByText("No todos yet");
+  expect(screen.queryByTestId("todo-input")).toBeNull();
+  await openModal();
   await userEvent.type(screen.getByTestId("todo-input"), "A");
-  await openMore();
   await userEvent.type(screen.getByTestId("new-todo-due-date"), "2030-05-06");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   await vi.waitFor(() =>
@@ -113,8 +128,9 @@ test("the add form sends the date, and works without one", async () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "A", dueDate: "2030-05-06" }) }),
     ),
   );
-  await userEvent.type(screen.getByTestId("todo-input"), "B");
-  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "New todo" })).toBeNull());
+  await openModal();
+  await userEvent.type(screen.getByTestId("todo-input"), "B{Enter}");
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/todos",
@@ -151,17 +167,21 @@ test("a todo with no note shows no note block", async () => {
   expect(screen.queryByTestId("todo-note")).toBeNull();
 });
 
-test("the add form sends the note when given", async () => {
+test("the modal sends the note and the tags when given", async () => {
   const fetchMock = setup([]);
   await screen.findByText("No todos yet");
+  await openModal();
   await userEvent.type(screen.getByTestId("todo-input"), "A");
-  await openMore();
   await userEvent.type(screen.getByTestId("new-todo-note"), "hello");
+  await userEvent.type(screen.getByTestId("new-todo-tags"), "Home,work{Enter}");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   await vi.waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/todos",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "A", note: "hello" }) }),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ title: "A", note: "hello", tags: ["home", "work"] }),
+      }),
     ),
   );
 });
@@ -187,16 +207,6 @@ test("search is debounced into the request", async () => {
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByTestId("todo-search"), "milk");
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/todos?q=milk", expect.anything()));
-});
-
-test("the add form validates effort client-side", async () => {
-  const fetchMock = setup([]);
-  await userEvent.type(await screen.findByLabelText("New todo"), "X");
-  await openMore();
-  await userEvent.type(screen.getByLabelText("Planned effort (h)"), "1000");
-  await userEvent.click(screen.getByRole("button", { name: "Add" }));
-  expect((await screen.findByText("Effort must be between 0 and 999 hours")).id).toBe("new-todo-effort-error");
-  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
 });
 
 test("the checkbox is ticked only for Done-category stages and ticking moves to the first Done stage", async () => {
@@ -226,29 +236,10 @@ test("a refused tick shows the server message", async () => {
       : base(path, init),
   );
   await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
-  expect((await screen.findByTestId("toast-message")).textContent).toContain("is not allowed");
+  expect((await screen.findByRole("alert")).textContent).toContain("is not allowed");
   expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.queryByText('Marked "Open" done')).toBeNull();
 });
-
-test("the add form shows every error at once, focuses the first invalid field and clears as fixed", async () => {
-  const fetchMock = setup([]);
-  await openMore();
-  await userEvent.type(await screen.findByLabelText("Start date"), "2026-05-10");
-  await userEvent.type(screen.getByLabelText("New todo expected end"), "2026-05-01");
-  await userEvent.type(screen.getByLabelText("Planned effort (h)"), "1000");
-  await userEvent.click(screen.getByRole("button", { name: "Add" }));
-  expect(await screen.findByText("Title is required")).toBeTruthy();
-  expect(screen.getByText("Start date must not be after Expected end")).toBeTruthy();
-  expect(screen.getByText("Effort must be between 0 and 999 hours")).toBeTruthy();
-  expect(document.activeElement?.id).toBe("new-todo-title");
-  expect(screen.getByTestId("todo-input").getAttribute("aria-invalid")).toBe("true");
-  await userEvent.type(screen.getByTestId("todo-input"), "X");
-  expect(screen.queryByText("Title is required")).toBeNull();
-  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
-});
-
-const subtaskTodo = (over: Record<string, unknown> = {}) =>
-  todo({ id: "a", title: "Open", stageId: "s-new", stage: { id: "s-new", name: "Queued", color: "#999999", category: "not_started" }, ...over });
 
 test("ticking done with open subtasks asks once and Cancel leaves the todo unchanged", async () => {
   const fetchMock = setup([subtaskTodo({ subtaskCount: 3, subtasksDone: 1 })]);
@@ -271,40 +262,66 @@ test("confirming done with one open subtask moves the todo to Done", async () =>
   });
 });
 
-test("deleting a todo hides it with only the Undo toast, no confirm step", async () => {
+test("deleting a todo asks first, then hides it with an Undo toast", async () => {
   setup([todo({ id: "a", title: "Gone" })]);
   await userEvent.click(await screen.findByRole("button", { name: 'Delete "Gone"' }));
-  expect(screen.queryByRole("group", { name: "Confirm action" })).toBeNull();
+  const ask = await screen.findByRole("alertdialog");
+  expect(within(ask).getByText('Delete "Gone"?')).toBeTruthy();
+  await userEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByTestId("todo-item")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: 'Delete "Gone"' }));
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(screen.queryByTestId("todo-item")).toBeNull());
   expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
 });
 
-test("a row shows checkbox, priority, title, end chip, tag chips and progress, with no inline editors", async () => {
+test("a row shows checkbox, flag, title, due pill, tags without a hash, progress, move and delete", async () => {
   setup([
     todo({ id: "a", title: "Alpha", priority: "high", dueDate: "2030-05-06", tags: ["home", "work"], subtaskCount: 5, subtasksDone: 2 }),
   ]);
   const row = await screen.findByTestId("todo-row");
-  expect(within(row).getByLabelText('Mark "Alpha" as done')).toBeTruthy();
-  expect(within(row).getByLabelText('Priority of "Alpha": High')).toBeTruthy();
+  const order = Array.from(row.children).map((el) =>
+    el.matches('[data-testid="todo-done"]')
+      ? "checkbox"
+      : el.querySelector('[data-testid="priority-icon-a"]')
+        ? "flag"
+        : el.matches('[data-testid="todo-row-open"]')
+          ? "body"
+          : el.matches('[data-testid="todo-move"]')
+            ? "move"
+            : el.matches('[data-testid="todo-delete"]')
+              ? "delete"
+              : "other",
+  );
+  expect(order).toEqual(["checkbox", "flag", "body", "move", "delete"]);
+  expect(within(row).getByLabelText('Mark "Alpha" as done')).toHaveClass("ck");
+  expect(within(row).getByLabelText('Priority of "Alpha": High')).toHaveClass("flag", "p-high");
   expect(within(row).getByTestId("open-todo-a").className).toContain("lh-ttl");
-  expect(within(row).getByTestId("todo-row-end-chip").textContent).toContain("May 6, 2030");
-  expect(within(row).getByTestId("todo-row-tag-a-home")).toBeTruthy();
-  expect(within(row).getByTestId("todo-row-tag-a-work")).toBeTruthy();
+  expect(within(row).getByTestId("due-chip").textContent).toBe("Due May 6, 2030");
+  expect(within(row).getByTestId("todo-row-tag-a-home").textContent).toBe("home");
+  expect(within(row).getByTestId("todo-row-tag-a-work")).toHaveClass("tag");
   expect(within(row).getByTestId("todo-row-progress").textContent).toBe("2/5");
+  expect(within(row).getByRole("button", { name: 'Delete "Alpha"' })).toHaveAttribute("title", "Delete");
   expect(screen.queryByTestId("todo-due-date")).toBeNull();
   expect(screen.queryByTestId("todo-start-date")).toBeNull();
   expect(screen.queryByLabelText('Planned effort (h) for "Alpha"')).toBeNull();
 });
 
-test("an overdue end chip is marked overdue and a done row gets the done styling on its title", async () => {
+test("a done row dims and strikes its title, and an open one does not", async () => {
   setup([
     todo({ id: "a", title: "Late", dueDate: "2000-01-01" }),
     todo({ id: "b", title: "Finished", done: true }),
   ]);
-  expect((await screen.findByTestId("todo-row-end-chip")).className).toContain("lh-over");
-  const rows = screen.getAllByTestId("todo-row");
-  expect(within(rows.find((r) => r.dataset.rowId === "b")!).getByTestId("open-todo-b").className).toContain("todo-done");
-  expect(within(rows.find((r) => r.dataset.rowId === "a")!).getByTestId("open-todo-a").className).not.toContain("todo-done");
+  await screen.findAllByTestId("todo-row");
+  const items = screen.getAllByTestId("todo-item");
+  const byId = (id: string) => items.find((li) => li.querySelector(`[data-row-id="${id}"]`))!;
+  expect(byId("b")).toHaveClass("item", "done");
+  expect(byId("a")).not.toHaveClass("done");
+  expect(within(byId("b")).getByTestId("open-todo-b").className).toContain("todo-done");
+  expect(within(byId("a")).getByTestId("open-todo-a").className).not.toContain("todo-done");
+  expect(within(byId("a")).getByTestId("todo-overdue")).toBeTruthy();
 });
 
 test("clicking the row opens the panel but clicking the checkbox does not", async () => {
@@ -355,108 +372,6 @@ test("the saved filter name input appears only after Save current filters", asyn
   expect(screen.getByTestId("saved-filter-name")).toBeTruthy();
 });
 
-test("the empty state button focuses the existing add field and renders no second form", async () => {
-  setup([]);
-  await userEvent.click(await screen.findByRole("button", { name: "Add a todo" }));
-  expect(document.activeElement?.id).toBe("new-todo-title");
-  expect(document.querySelectorAll("form[data-tour='add-todo']")).toHaveLength(1);
-});
-
-test("the mobile actions toggle reveals Move and Delete for its row only", async () => {
-  setup([todo({ id: "t1", title: "One" }), todo({ id: "t2", title: "Two" })]);
-  const items = await screen.findAllByTestId("todo-item");
-  const first = within(items[0]!);
-  const toggle = first.getByRole("button", { name: 'Actions for "One"' });
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(first.getByTestId("todo-actions")).toHaveClass("hidden");
-  await userEvent.click(toggle);
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  expect(first.getByTestId("todo-actions")).toHaveClass("flex");
-  expect(within(items[1]!).getByTestId("todo-actions")).toHaveClass("hidden");
-});
-
-test("typing in the input pill narrows the rows by title, ignoring case, without a server search", async () => {
-  const fetchMock = setup([todo({ id: "a", title: "Pay rent" }), todo({ id: "b", title: "Buy milk" })]);
-  expect(await screen.findAllByTestId("todo-item")).toHaveLength(2);
-  await userEvent.type(screen.getByTestId("todo-input"), "MILK");
-  expect(screen.getAllByTestId("todo-item")).toHaveLength(1);
-  expect(screen.getByLabelText('Mark "Buy milk" as done')).toBeTruthy();
-  expect(screen.queryByLabelText('Mark "Pay rent" as done')).toBeNull();
-  await userEvent.clear(screen.getByTestId("todo-input"));
-  expect(screen.getAllByTestId("todo-item")).toHaveLength(2);
-  expect(fetchMock.mock.calls.some(([path]) => String(path).includes("q="))).toBe(false);
-});
-
-test("a title that matches nothing shows No todos match, and Clear filters empties the pill", async () => {
-  setup([todo({ id: "a", title: "Pay rent" })]);
-  const input = (await screen.findByTestId("todo-input")) as HTMLInputElement;
-  await userEvent.type(input, "zzz");
-  expect(await screen.findByText("No todos match")).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-  expect(input.value).toBe("");
-  expect(await screen.findByLabelText('Mark "Pay rent" as done')).toBeTruthy();
-});
-
-test("Enter adds the todo and clears the pill along with the filter", async () => {
-  const fetchMock = setup([todo({ id: "a", title: "Pay rent" })]);
-  const input = (await screen.findByTestId("todo-input")) as HTMLInputElement;
-  await userEvent.type(input, "Brand new{Enter}");
-  await vi.waitFor(() =>
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/todos",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "Brand new" }) }),
-    ),
-  );
-  await waitFor(() => expect(input.value).toBe(""));
-  expect(await screen.findByLabelText('Mark "Pay rent" as done')).toBeTruthy();
-});
-
-test("a leading > hands the whole text to the command palette and empties the pill", async () => {
-  setup([]);
-  const opened = vi.fn();
-  window.addEventListener(PALETTE_EVENT, opened);
-  const input = (await screen.findByTestId("todo-input")) as HTMLInputElement;
-  expect(input.placeholder).toBe('Add a todo, search, or type ">" for commands');
-  await userEvent.type(input, "a>b");
-  expect(opened).not.toHaveBeenCalled();
-  await userEvent.clear(input);
-  await userEvent.paste(">theme");
-  expect(opened).toHaveBeenCalledTimes(1);
-  expect(takePendingPaletteQuery()).toBe(">theme");
-  expect(input.value).toBe("");
-  window.removeEventListener(PALETTE_EVENT, opened);
-});
-
-test("the Ctrl K button opens the palette with no query", async () => {
-  setup([]);
-  const opened = vi.fn();
-  window.addEventListener(PALETTE_EVENT, opened);
-  await userEvent.click(await screen.findByRole("button", { name: "Open command palette (Ctrl K)" }));
-  expect(opened).toHaveBeenCalledTimes(1);
-  expect(takePendingPaletteQuery()).toBe("");
-  window.removeEventListener(PALETTE_EVENT, opened);
-});
-
-test("More options toggles the planning fields", async () => {
-  setup([]);
-  await screen.findByText("No todos yet");
-  expect(screen.queryByTestId("new-todo-due-date")).toBeNull();
-  const more = screen.getByRole("button", { name: "More options" });
-  expect(more).toHaveAttribute("aria-expanded", "false");
-  await userEvent.click(more);
-  expect(more).toHaveAttribute("aria-expanded", "true");
-  for (const id of ["new-todo-start-date", "new-todo-due-date", "new-todo-effort", "new-todo-note", "new-todo-tags"]) {
-    expect(screen.getByTestId(id)).toBeTruthy();
-  }
-});
-
-test("a draft planning field opens More options on load", async () => {
-  setDraft("add-todo:due", "2030-01-01");
-  setup([]);
-  expect(((await screen.findByTestId("new-todo-due-date")) as HTMLInputElement).value).toBe("2030-01-01");
-  expect(screen.getByRole("button", { name: "More options" })).toHaveAttribute("aria-expanded", "true");
-});
-
 test("the Overdue chip counts overdue rows and toggles a filter on them", async () => {
   setup([
     todo({ id: "a", title: "Late", dueDate: "2000-01-01" }),
@@ -464,7 +379,7 @@ test("the Overdue chip counts overdue rows and toggles a filter on them", async 
   ]);
   const chip = await screen.findByTestId("quick-overdue");
   await screen.findAllByTestId("todo-item");
-  expect(chip.textContent).toBe("Overdue 1");
+  expect(chip.textContent).toBe("Overdue (1)");
   expect(chip).toHaveAttribute("aria-pressed", "false");
   await userEvent.click(chip);
   expect(chip).toHaveAttribute("aria-pressed", "true");
@@ -472,18 +387,200 @@ test("the Overdue chip counts overdue rows and toggles a filter on them", async 
   expect(screen.getByLabelText('Mark "Late" as done')).toBeTruthy();
 });
 
-test("the todo-search box sits in the Filters popover and opens it when focused", async () => {
-  setup([]);
-  const search = await screen.findByTestId("todo-search");
-  expect(screen.queryByTestId("filters-popover")).toBeNull();
-  await userEvent.click(search);
-  expect(await screen.findByTestId("filters-popover")).toContainElement(search);
+test("the page has no input pill, command handoff, More options card or Ctrl K chip", async () => {
+  setup([todo({})]);
+  await screen.findByTestId("todo-item");
+  expect(screen.queryByTestId("todo-input")).toBeNull();
+  expect(screen.queryByRole("button", { name: "More options" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Ctrl K/ })).toBeNull();
+  expect(screen.queryByPlaceholderText(/commands/)).toBeNull();
+  expect(screen.getByText("Press N or use New todo to add one.")).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: "Todos" })).toBeTruthy();
 });
 
-function ShellProbe() {
-  const { selected } = useShellList();
-  return <p data-testid="shell-list">{selected?.name ?? "none"}</p>;
-}
+test("the New todo button carries the tour anchor and opens the modal with the title focused", async () => {
+  setup([]);
+  const button = await newTodoButton();
+  expect(button).toHaveAttribute("data-tour", "add-todo");
+  expect(button).toHaveAttribute("aria-haspopup", "dialog");
+  const dialog = await openModal();
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  const input = screen.getByTestId("todo-input");
+  expect(input.id).toBe("todo-input");
+  expect(input).toHaveFocus();
+});
+
+test("openNewTodo() opens the modal, also when it was requested before the page mounted", async () => {
+  openNewTodo();
+  setup([]);
+  expect(await screen.findByRole("dialog", { name: "New todo" })).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "New todo" })).toBeNull();
+  act(() => openNewTodo());
+  expect(await screen.findByRole("dialog", { name: "New todo" })).toBeTruthy();
+});
+
+test("Esc closes the modal and focus goes back to the button; what was typed is kept as a draft", async () => {
+  setup([]);
+  const button = await newTodoButton();
+  await openModal();
+  await userEvent.type(screen.getByTestId("todo-input"), "Half typed");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "New todo" })).toBeNull();
+  expect(button).toHaveFocus();
+  expect(getDraft("add-todo:title")).toBe("Half typed");
+  await openModal();
+  expect((screen.getByTestId("todo-input") as HTMLInputElement).value).toBe("Half typed");
+});
+
+test("the empty state's Add a todo button opens the modal", async () => {
+  setup([]);
+  await userEvent.click(await screen.findByRole("button", { name: "Add a todo" }));
+  expect(await screen.findByRole("dialog", { name: "New todo" })).toBeTruthy();
+});
+
+test("Move and Delete are always visible on every row, with no actions toggle", async () => {
+  setup([todo({ id: "t1", title: "One" }), todo({ id: "t2", title: "Two" })]);
+  const items = await screen.findAllByTestId("todo-item");
+  for (const [i, title] of ["One", "Two"].entries()) {
+    expect(within(items[i]!).getByLabelText(`Move to list for "${title}"`)).toBeVisible();
+    expect(within(items[i]!).getByRole("button", { name: `Delete "${title}"` })).toBeVisible();
+  }
+  expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
+});
+
+test("done todos are hidden in the list when Hide done is on, and shown when it is off", async () => {
+  setup([todo({ id: "a", title: "Open" }), todo({ id: "b", title: "Closed", done: true })], [], [], HIDE_DONE);
+  expect(await screen.findByLabelText('Mark "Open" as done')).toBeTruthy();
+  expect(screen.queryByLabelText('Mark "Closed" as done')).toBeNull();
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(1);
+});
+
+test("with Hide done off every todo shows", async () => {
+  setup([todo({ id: "a", title: "Open" }), todo({ id: "b", title: "Closed", done: true })], [], [], SHOW_DONE);
+  expect(await screen.findAllByTestId("todo-item")).toHaveLength(2);
+  expect(screen.getByLabelText('Mark "Closed" as done')).toBeTruthy();
+});
+
+test("filtering for a Done stage shows done todos even while Hide done is on", async () => {
+  const stage = { id: "s-fin", name: "Shipped", color: "#000000", category: "done" };
+  setup([todo({ id: "b", title: "Closed", stageId: "s-fin", stage, done: true })], [], [], HIDE_DONE);
+  expect(await screen.findByText("All caught up")).toBeTruthy();
+  await userEvent.click(await screen.findByTestId("filters-popover-toggle"));
+  await screen.findByRole("option", { name: "Shipped" });
+  await userEvent.selectOptions(screen.getByTestId("stage-filter"), "s-fin");
+  expect(await screen.findByLabelText('Mark "Closed" as done')).toBeTruthy();
+});
+
+test("a list with no todos and no filters says No todos yet", async () => {
+  setup([]);
+  expect(await screen.findByText("No todos yet")).toBeTruthy();
+  expect(screen.getByText("Add your first todo to start planning.")).toBeTruthy();
+});
+
+test("All caught up names how many done todos are hidden and offers Add a todo", async () => {
+  setup([todo({ id: "a", done: true }), todo({ id: "b", done: true })], [], [], HIDE_DONE);
+  expect(await screen.findByRole("heading", { name: "All caught up" })).toBeTruthy();
+  expect(screen.getByText("2 done todos are hidden. Use Show done to see them.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Add a todo" }));
+  expect(await screen.findByRole("dialog", { name: "New todo" })).toBeTruthy();
+  expect(screen.queryByRole("navigation", { name: "Todo pages" })).toBeNull();
+});
+
+test("All caught up uses a singular for one hidden done todo", async () => {
+  setup([todo({ id: "a", done: true })], [], [], HIDE_DONE);
+  expect(await screen.findByText("1 done todo is hidden. Use Show done to see it.")).toBeTruthy();
+});
+
+test("the pager shows the first ten of 25, pages forward and back, and resizes", async () => {
+  setup(manyTodos(25));
+  await screen.findByText("Todo 1");
+  const pager = screen.getByRole("navigation", { name: "Todo pages" });
+  expect(within(pager).getByText("1\u201310 of 25")).toBeTruthy();
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(10);
+  expect(within(pager).getByRole("button", { name: "Previous page" })).toBeDisabled();
+  expect(within(pager).getByRole("button", { name: "1" })).toHaveAttribute("aria-current", "page");
+  await userEvent.click(within(pager).getByRole("button", { name: "Next page" }));
+  expect(within(pager).getByText("11\u201320 of 25")).toBeTruthy();
+  expect(screen.getByText("Todo 11")).toBeTruthy();
+  expect(screen.queryByText("Todo 1")).toBeNull();
+  expect(within(pager).getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+  await userEvent.click(within(pager).getByRole("button", { name: "3" }));
+  expect(within(pager).getByText("21\u201325 of 25")).toBeTruthy();
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(5);
+  expect(within(pager).getByRole("button", { name: "Next page" })).toBeDisabled();
+  await userEvent.selectOptions(within(pager).getByLabelText("Todos per page"), "50");
+  expect(within(pager).getByText("1\u201325 of 25")).toBeTruthy();
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(25);
+  expect(within(pager).queryByRole("button", { name: "Next page" })).toBeNull();
+});
+
+test("the pager offers 10, 20 and 50 per page, starting at 10", async () => {
+  setup(manyTodos(3));
+  await screen.findByText("Todo 1");
+  const select = screen.getByLabelText("Todos per page") as HTMLSelectElement;
+  expect(select.value).toBe("10");
+  expect(Array.from(select.options).map((o) => o.value)).toEqual(["10", "20", "50"]);
+  expect(screen.getByText("1\u20133 of 3")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+});
+
+test("the pager counts only the visible todos and says how many done ones are hidden", async () => {
+  setup(
+    [todo({ id: "a", title: "Open" }), todo({ id: "b", done: true }), todo({ id: "c", done: true })],
+    [],
+    [],
+    HIDE_DONE,
+  );
+  await screen.findByText("Open");
+  expect(within(screen.getByRole("navigation", { name: "Todo pages" })).getByText("1\u20131 of 1, 2 done hidden")).toBeTruthy();
+});
+
+test("changing a filter returns to the first page", async () => {
+  setup(manyTodos(25));
+  await screen.findByText("Todo 1");
+  await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+  expect(await screen.findByText("Todo 11")).toBeTruthy();
+  await userEvent.click(screen.getByTestId("quick-overdue"));
+  expect(await screen.findByText("No todos match")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(await screen.findByText("Todo 1")).toBeTruthy();
+  expect(screen.getByText("1\u201310 of 25")).toBeTruthy();
+});
+
+test("ticking a todo done toasts Marked done with Undo; unticking toasts Reopened", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Open" }), todo({ id: "b", title: "Closed", done: true })]);
+  await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
+  expect(await screen.findByText('Marked "Open" done')).toBeTruthy();
+  const undo = screen.getByRole("button", { name: "Undo" });
+  await userEvent.click(undo);
+  await waitFor(() => expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH").length).toBeGreaterThanOrEqual(2));
+  await userEvent.click(screen.getByLabelText('Mark "Closed" as done'));
+  expect(await screen.findByText('Reopened "Closed"')).toBeTruthy();
+});
+
+test("a ticked todo stays in a Hide done list while it settles, then leaves it", async () => {
+  const stage = (id: string, name: string, category: string) => ({ id, name, color: "#000000", category });
+  const fetchMock = setup([], [], [], HIDE_DONE);
+  let ticked = false;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/lists" || path === "/api/tags" || path === "/api/saved-filters") return new Response("[]", { status: 200 });
+    if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
+    const row = ticked
+      ? todo({ id: "a", title: "Open", done: true, stageId: "s-fin", stage: stage("s-fin", "Shipped", "done") })
+      : todo({ id: "a", title: "Open", stageId: "s-new", stage: stage("s-new", "Queued", "not_started") });
+    if (init?.method === "PATCH") {
+      ticked = true;
+      return new Response(JSON.stringify(row), { status: 200 });
+    }
+    return new Response(JSON.stringify([row]), { status: 200 });
+  });
+  await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
+  await waitFor(() => expect(ticked).toBe(true));
+  expect(screen.getByTestId("todo-item")).toHaveClass("just");
+  await waitFor(() => expect(screen.queryByTestId("todo-item")).toBeNull(), { timeout: 3000 });
+  expect(await screen.findByText("All caught up")).toBeTruthy();
+});
 
 test("the selected list is told to the shell and forgotten when the page unmounts", async () => {
   stubFetch([todo({})], [{ id: "l1", name: "Work", createdAt: "x", shareCount: 0 }]);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Priority, SavedFilter, SortDir, SortKey, StageCategory, TodoFilters } from "@/lib/api";
+import type { Priority, SavedFilter, SortDir, SortKey, Stage, StageCategory, TodoFilters } from "@/lib/api";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -7,6 +7,16 @@ export type DueFilter = "overdue" | "today";
 
 function toggled<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+/**
+ * True while a Done-category stage is being filtered for. Done todos are then what the user asked to see, so the
+ * list shows them whatever Hide done says.
+ */
+export function filtersDone(stageIds: string[], stageCategory: StageCategory[], stages: Stage[]): boolean {
+  return (
+    stageCategory.includes("done") || stageIds.some((id) => stages.find((s) => s.id === id)?.category === "done")
+  );
 }
 
 // Filter and sort state shared by the list and the board. A null sortBy means no sort was

@@ -1,13 +1,24 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { confirmDoneMessage, markedDoneMessage, useConfirmDone } from "./confirm-done";
+import {
+  confirmDoneMessage,
+  markedDoneMessage,
+  markedTitleDoneMessage,
+  reopenedMessage,
+  useConfirmDone,
+} from "./confirm-done";
 
 test("messages handle singular and plural", () => {
   expect(confirmDoneMessage(1)).toBe("1 subtask is still open. Mark done anyway?");
   expect(confirmDoneMessage(3)).toBe("3 subtasks are still open. Mark done anyway?");
   expect(markedDoneMessage(1)).toBe("Marked done with 1 open subtask");
   expect(markedDoneMessage(2)).toBe("Marked done with 2 open subtasks");
+});
+
+test("the done and reopened toasts quote the title", () => {
+  expect(markedTitleDoneMessage("Pay rent")).toBe('Marked "Pay rent" done');
+  expect(reopenedMessage("Pay rent")).toBe('Reopened "Pay rent"');
 });
 
 function Harness({ onResult }: { onResult: (ok: boolean) => void }) {
