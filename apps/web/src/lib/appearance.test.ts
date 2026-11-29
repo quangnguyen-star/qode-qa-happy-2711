@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
   applyAppearance,
@@ -8,17 +8,23 @@ import {
   effectiveMode,
   extractSeed,
   GLASS_ALPHA,
+  GLASS_ALPHA_LIGHT,
   hexToHsl,
   hslToHex,
   over,
   PRESET_SEEDS,
   readCache,
+  SCRIM_DARK,
+  SCRIM_LIGHT,
+  SHELL_VARS,
   STYLES,
+  upgradeCache,
   validateImage,
   WORST_BACKDROPS,
   writeCache,
   type Mode,
   type Style,
+  type Vars,
 } from "./appearance";
 import { THEMES, WALLPAPERS } from "./wallpapers";
 
@@ -27,18 +33,41 @@ const SEEDS = [...Object.values(PRESET_SEEDS), ...EXTREME_SEEDS];
 
 const combos: [Style, Mode][] = STYLES.flatMap((s) => [[s, "dark"] as [Style, Mode], [s, "light"] as [Style, Mode]]);
 const AA = 4.5;
+const FLOORS = { text: 7, muted: 4.6, accent: 4.6 };
+const HEX = /^#[0-9a-f]{6}$/;
+
+/** Reads an emitted token: a hex, or the reference's `hsl(H S% L%)` with an optional alpha. */
+function parseColor(value: string): { hex: string; alpha: number } {
+  if (HEX.test(value)) return { hex: value, alpha: 1 };
+  const m = /^hsl\((\d+) (\d+)% (\d+)%(?: \/ ([\d.]+))?\)$/.exec(value);
+  if (!m) throw new Error(`unreadable colour ${value}`);
+  return { hex: hslToHex(Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100), alpha: m[4] ? Number(m[4]) : 1 };
+}
+
+/** What text can sit on: the opaque frame, the frame over the worst wallpaper, the card over both, and the opaque surface. */
+function backdrops(v: Vars, mode: Mode): string[] {
+  const worst = WORST_BACKDROPS[mode];
+  const frame = parseColor(v["--frame"]);
+  const card = parseColor(v["--card"]);
+  const frames = [parseColor(v["--background"]).hex, over(frame.hex, frame.alpha, worst)];
+  return [...frames, ...frames.map((f) => over(card.hex, card.alpha, f)), v["--secondary"]];
+}
+
+const worstContrast = (fg: string, backs: string[]) => Math.min(...backs.map((bg) => contrastRatio(fg, bg)));
+
+/** The most contrast any colour can have on all the backdrops: pure white or pure black. */
+const ceiling = (backs: string[]) =>
+  Math.min(...backs.map((bg) => Math.max(contrastRatio("#ffffff", bg), contrastRatio("#000000", bg))));
 
 function checkAA(seed: string, style: Style, mode: Mode) {
   const v = derive(seed, style, mode);
-  const worst = WORST_BACKDROPS[effectiveMode(style, mode)];
-  const backs = [v["--background"], v["--card"], v["--secondary"]];
-  for (const layer of [v["--background"], v["--card"], v["--secondary"]]) backs.push(over(layer, GLASS_ALPHA, worst));
+  const backs = backdrops(v, effectiveMode(style, mode));
   for (const bg of backs) {
     for (const name of ["--foreground", "--muted-foreground", "--primary", "--due-over", "--due-today", "--due-soon"]) {
-      expect(contrastRatio(v[name], bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(AA);
+      expect(contrastRatio(parseColor(v[name]).hex, bg), `${name} on ${bg}`).toBeGreaterThanOrEqual(AA);
     }
   }
-  expect(contrastRatio(v["--primary-foreground"], v["--primary"])).toBeGreaterThanOrEqual(AA);
+  expect(contrastRatio(parseColor(v["--primary-foreground"]).hex, parseColor(v["--primary"]).hex)).toBeGreaterThanOrEqual(AA);
   expect(contrastRatio(v["--chip-foreground"], v["--chip"])).toBeGreaterThanOrEqual(AA);
 }
 
@@ -48,6 +77,40 @@ describe("derive AA matrix", () => {
       it(`${seed} ${style} ${mode}`, () => checkAA(seed, style, mode));
     }
   }
+});
+
+describe("derive contrast floors", () => {
+  it("reaches 7:1 text and 4.6:1 muted and accent on the worst backdrops wherever any colour can", () => {
+    const unreachable = new Set<string>();
+    for (const seed of SEEDS) {
+      for (const [style, mode] of combos) {
+        const v = derive(seed, style, mode);
+        const m = effectiveMode(style, mode);
+        const backs = backdrops(v, m);
+        const best = ceiling(backs);
+        const tokens = { text: v["--text"], muted: v["--muted-foreground"], accent: v["--accent"] };
+        for (const [name, floor] of Object.entries(FLOORS)) {
+          const got = worstContrast(parseColor(tokens[name as keyof typeof tokens]).hex, backs);
+          expect(got, `${seed} ${style} ${m} ${name}`).toBeGreaterThanOrEqual(Math.min(floor, best));
+          if (best < floor) unreachable.add(`${style}/${m} ${name}`);
+        }
+      }
+    }
+    expect([...unreachable]).toEqual(["glass/dark text"]);
+  });
+
+  it("falls back to pure white text where Glass dark cannot reach 7:1", () => {
+    for (const seed of Object.values(PRESET_SEEDS)) {
+      const v = derive(seed, "glass", "dark");
+      expect(v["--text"]).toBe("#ffffff");
+      expect(worstContrast("#ffffff", backdrops(v, "dark"))).toBeLessThan(FLOORS.text);
+    }
+  });
+
+  it("uses the new scrims and glass opacity for the worst-case backdrops", () => {
+    expect([SCRIM_DARK, SCRIM_LIGHT, GLASS_ALPHA, GLASS_ALPHA_LIGHT]).toEqual([0.12, 0.08, 0.6, 0.62]);
+    expect(WORST_BACKDROPS).toEqual({ dark: "#e0e0e0", light: "#141414" });
+  });
 });
 
 describe("registry", () => {
@@ -80,6 +143,145 @@ describe("registry", () => {
     );
     expect(readCache()?.wallpaper).toBe("mist");
     window.localStorage.removeItem(CACHE_KEY);
+  });
+});
+
+const SHELL_TOKENS = ["--accent", "--ink", "--text", "--muted-foreground", "--line", "--frame-solid", "--frame", "--card", "--border"];
+
+function pick(v: Vars, names: string[]): Vars {
+  return Object.fromEntries(names.map((n) => [n, v[n]]));
+}
+
+describe("derive design tokens", () => {
+  it("equals the spec formula for Dusk, Solid, Dark", () => {
+    expect(pick(derive(PRESET_SEEDS.dusk, "solid", "dark"), SHELL_TOKENS)).toEqual({
+      "--accent": "hsl(21 51% 76%)",
+      "--ink": "hsl(21 45% 11%)",
+      "--text": "hsl(21 18% 93%)",
+      "--muted-foreground": "hsl(21 12% 70%)",
+      "--line": "hsl(21 30% 90% / 0.09)",
+      "--frame-solid": "hsl(21 14% 9%)",
+      "--frame": "hsl(21 14% 9%)",
+      "--card": "hsl(21 14% 14%)",
+      "--border": "transparent",
+    });
+  });
+
+  it("equals the spec formula for Blush, Material, Light except the two tokens a floor moves", () => {
+    const v = derive(PRESET_SEEDS.blush, "material", "light");
+    expect(pick(v, ["--ink", "--text", "--line", "--frame-solid", "--frame", "--card", "--border"])).toEqual({
+      "--ink": "#ffffff",
+      "--text": "hsl(13 25% 13%)",
+      "--line": "hsl(13 30% 20% / 0.1)",
+      "--frame-solid": "hsl(13 17% 95%)",
+      "--frame": "hsl(13 34% 93%)",
+      "--card": "hsl(13 41% 86%)",
+      "--border": "transparent",
+    });
+    const card = parseColor(v["--card"]).hex;
+    const designAccent = hslToHex(13, 0.69, 0.38);
+    const designMuted = hslToHex(13, 0.12, 0.38);
+    expect(contrastRatio(designAccent, card)).toBeLessThan(4.7);
+    expect(contrastRatio(designMuted, card)).toBeLessThan(FLOORS.muted);
+    expect(v["--accent"]).toBe("#9f391d");
+    expect(v["--muted-foreground"]).toBe("#6a5853");
+  });
+
+  it("keeps the design text, muted, accent and ink where they already pass", () => {
+    const kept = (key: string) => {
+      const t = THEMES.find((x) => x.key === key)!;
+      return pick(derive(PRESET_SEEDS[t.wall], t.style, t.mode), ["--text", "--muted-foreground", "--accent", "--ink"]);
+    };
+    expect(kept("mist-material")).toEqual({
+      "--text": "hsl(202 18% 93%)",
+      "--muted-foreground": "hsl(202 12% 70%)",
+      "--accent": "hsl(202 14% 76%)",
+      "--ink": "hsl(202 45% 11%)",
+    });
+    expect(kept("nebula-terminal")).toEqual({
+      "--text": "hsl(200 18% 93%)",
+      "--muted-foreground": "hsl(200 12% 70%)",
+      "--accent": "hsl(200 81% 76%)",
+      "--ink": "hsl(200 45% 11%)",
+    });
+    expect(kept("dunes-light")).toEqual({
+      "--text": "hsl(22 25% 13%)",
+      "--muted-foreground": "hsl(22 12% 38%)",
+      "--accent": "hsl(22 45% 38%)",
+      "--ink": "#ffffff",
+    });
+  });
+
+  it("keeps the Glass frame, card and line formulas even where text, muted and accent move", () => {
+    expect(pick(derive(PRESET_SEEDS.dusk, "glass", "dark"), ["--frame-solid", "--frame", "--card", "--line"])).toEqual({
+      "--frame-solid": "hsl(21 14% 9%)",
+      "--frame": "hsl(21 19% 7% / 0.6)",
+      "--card": "hsl(21 40% 90% / 0.07)",
+      "--line": "hsl(21 30% 90% / 0.09)",
+    });
+    expect(pick(derive(PRESET_SEEDS.alpine, "glass", "light"), ["--frame-solid", "--frame", "--card", "--line"])).toEqual({
+      "--frame-solid": "hsl(212 9% 95%)",
+      "--frame": "hsl(212 11% 96% / 0.62)",
+      "--card": "hsl(212 30% 30% / 0.07)",
+      "--line": "hsl(212 30% 20% / 0.1)",
+    });
+  });
+
+  it("takes the grey branch under 12% saturation", () => {
+    const mist = derive(PRESET_SEEDS.mist, "solid", "dark");
+    expect(mist["--accent"]).toBe("hsl(202 14% 76%)");
+    expect(mist["--frame-solid"]).toBe("hsl(202 2% 9%)");
+    expect(mist["--card"]).toBe("hsl(202 2% 14%)");
+    const grey = derive("#808080", "solid", "light");
+    expect(grey["--accent"]).toBe("hsl(0 15% 38%)");
+    expect(grey["--frame-solid"]).toBe("hsl(0 2% 95%)");
+    expect(grey["--card"]).toBe("hsl(0 2% 90%)");
+    expect(derive("#808080", "material", "dark")["--card"]).toBe("hsl(0 4% 16%)");
+  });
+
+  it("clamps a dull but not grey seed up to 35% saturation", () => {
+    const v = derive("#b09090", "solid", "dark");
+    expect(v["--accent"]).toBe("hsl(0 45% 76%)");
+    expect(v["--frame-solid"]).toBe("hsl(0 11% 9%)");
+    expect(v["--card"]).toBe("hsl(0 10% 14%)");
+  });
+
+  it("forces Terminal dark and draws its border from the seed", () => {
+    const dark = derive(PRESET_SEEDS.nebula, "terminal", "dark");
+    expect(derive(PRESET_SEEDS.nebula, "terminal", "light")).toEqual(dark);
+    expect(dark["--scheme"]).toBe("dark");
+    expect(dark["--border"]).toBe("hsl(200 77% 65% / 0.45)");
+    expect(dark["--frame"]).toBe("hsl(200 31% 4%)");
+    expect(dark["--card"]).toBe("hsl(200 40% 60% / 0.04)");
+  });
+
+  it("maps the design tokens onto the names the pages already read", () => {
+    for (const seed of SEEDS) {
+      for (const [style, mode] of combos) {
+        const v = derive(seed, style, mode);
+        expect(v["--primary"]).toBe(v["--accent"]);
+        expect(v["--ring"]).toBe(v["--accent"]);
+        expect(v["--primary-foreground"]).toBe(v["--ink"]);
+        for (const name of ["--foreground", "--card-foreground", "--secondary-foreground"]) expect(v[name]).toBe(v["--text"]);
+        expect(v["--done-foreground"]).toBe(v["--muted-foreground"]);
+        expect(v["--background"]).toBe(v["--frame-solid"]);
+        expect(v["--c-over"]).toBe(v["--due-over"]);
+        expect(v["--c-today"]).toBe(v["--due-today"]);
+        for (const name of SHELL_VARS) expect(typeof v[name]).toBe("string");
+      }
+    }
+  });
+
+  it("leaves --muted, --secondary and --chip as opaque surfaces, apart from the muted text", () => {
+    for (const seed of SEEDS) {
+      for (const [style, mode] of combos) {
+        const v = derive(seed, style, mode);
+        expect(v["--muted"]).toMatch(HEX);
+        expect(v["--secondary"]).toBe(v["--muted"]);
+        expect(v["--chip"]).toMatch(HEX);
+        expect(v["--muted"]).not.toBe(v["--muted-foreground"]);
+      }
+    }
   });
 });
 
@@ -125,6 +327,70 @@ describe("applyAppearance and cache", () => {
     window.localStorage.setItem(CACHE_KEY, "{not json");
     expect(readCache()).toBeNull();
     window.localStorage.removeItem(CACHE_KEY);
+  });
+});
+
+describe("a cache written before the shell tokens", () => {
+  const OLD_VARS = {
+    "--background": "#1a1613",
+    "--card": "#231d19",
+    "--primary": "#e0a07a",
+    "--primary-foreground": "#140d0a",
+    "--border": "#40342d",
+    "--scheme": "dark",
+  };
+  const oldCache = {
+    style: "glass",
+    wallpaper: "dusk",
+    blur: true,
+    seed: null,
+    customVersion: null,
+    mode: "dark",
+    theme: null,
+    vars: OLD_VARS,
+  };
+
+  afterEach(() => {
+    window.localStorage.removeItem(CACHE_KEY);
+    document.documentElement.removeAttribute("style");
+  });
+
+  it("still reads, with the vars it had", () => {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(oldCache));
+    const c = readCache();
+    expect(c?.style).toBe("glass");
+    expect(c?.vars).toEqual(OLD_VARS);
+  });
+
+  it("is re-derived and rewritten so the shell tokens exist", () => {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(oldCache));
+    upgradeCache();
+    const root = document.documentElement;
+    const fresh = readCache()!;
+    for (const name of SHELL_VARS) {
+      expect(fresh.vars[name], name).toEqual(expect.any(String));
+      expect(root.style.getPropertyValue(name), name).toBe(fresh.vars[name]);
+    }
+    expect(fresh.vars["--frame"]).toBe(derive(PRESET_SEEDS.dusk, "glass", "dark")["--frame"]);
+    expect(fresh.vars["--card"]).not.toBe(OLD_VARS["--card"]);
+    expect(fresh.style).toBe("glass");
+    expect(fresh.mode).toBe("dark");
+    expect(root.dataset.style).toBe("glass");
+  });
+
+  it("leaves a current cache alone", () => {
+    document.documentElement.removeAttribute("style");
+    const a = { style: "solid" as const, wallpaper: "dusk" as const, blur: true, seed: null, customVersion: null, mode: "dark" as const, theme: null };
+    writeCache(a, derive(PRESET_SEEDS.dusk, "solid", "dark"));
+    const before = window.localStorage.getItem(CACHE_KEY);
+    upgradeCache();
+    expect(window.localStorage.getItem(CACHE_KEY)).toBe(before);
+    expect(document.documentElement.style.getPropertyValue("--frame")).toBe("");
+  });
+
+  it("does nothing without a cache", () => {
+    upgradeCache();
+    expect(window.localStorage.getItem(CACHE_KEY)).toBeNull();
   });
 });
 
