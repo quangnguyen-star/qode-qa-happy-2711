@@ -6,7 +6,7 @@ import { useAppearance } from "@/hooks/useAppearance";
 import { api } from "@/lib/api";
 import { MODES, PRESETS, STYLES, type ModePref, type Style } from "@/lib/appearance";
 import { THEMES } from "@/lib/wallpapers";
-import { PALETTE_EVENT, focusField } from "@/lib/useShortcuts";
+import { PALETTE_EVENT, focusField, takePendingPaletteQuery } from "@/lib/useShortcuts";
 
 const MODE_LABELS: Record<ModePref, string> = { dark: "Dark", light: "Light", auto: "Auto" };
 
@@ -32,7 +32,7 @@ export function CommandPalette() {
 
   const show = useCallback(() => {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setQuery("");
+    setQuery(takePendingPaletteQuery());
     setActive(0);
     setOpen(true);
   }, []);

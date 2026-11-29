@@ -1,0 +1,258 @@
+/* Rail: 52px column, view pill, dots, secondary links, clock, bell, sign out. Reference: docs/design/caelestia-replica.html .rail */
+
+aside.rail {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 52px;
+  flex: none;
+  padding: 12px 0 14px;
+  border-right: 0;
+  background: var(--frame, var(--panel));
+  box-sizing: border-box;
+}
+
+/* Every control keeps its 30/36px look and gets a transparent 44x44 hit area. */
+.rail .rail-home,
+.rail .rail-pill-btn,
+.rail .rail-ctl {
+  position: relative;
+}
+.rail .rail-home::before,
+.rail .rail-pill-btn::before,
+.rail .rail-ctl::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+.rail :focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+
+.rail .rail-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--accent, var(--primary));
+}
+
+.rail .rail-views {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.rail .rail-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--card);
+}
+.rail .rail-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.rail .rail-pill-btn:hover {
+  color: var(--text, var(--foreground));
+}
+.rail .rail-pill-btn[aria-current="page"] {
+  background: var(--accent, var(--primary));
+  color: var(--ink, var(--primary-foreground));
+}
+.s-terminal .rail .rail-pill {
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.s-terminal .rail .rail-pill-btn {
+  border-radius: 2px;
+}
+
+.rail .rail-overdue {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ff6b6b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.rail .rail-dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.rail .rail-dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--muted-foreground);
+  opacity: 0.45;
+}
+.rail .rail-dots i.on {
+  height: 18px;
+  background: var(--accent, var(--primary));
+  opacity: 1;
+}
+
+.rail .rail-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.rail .rail-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.rail .rail-ctl:hover {
+  color: var(--text, var(--foreground));
+}
+.rail .rail-ctl:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rail .rail-ctl[aria-current="page"],
+.rail .rail-ctl-on {
+  color: var(--accent, var(--primary));
+}
+.rail .rail-signout,
+.rail .rail-signout:hover {
+  color: #ff8f8f;
+}
+.rail .rail-menu-toggle {
+  display: none;
+}
+
+.rail .rail-unread {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: #ff6b6b;
+  box-shadow: 0 0 0 2px var(--frame-solid, var(--background));
+}
+
+.rail .rail-vt {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+}
+.rail .rail-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+
+.rail .rail-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text, var(--foreground));
+}
+.rail .rail-clock svg {
+  margin-bottom: 4px;
+  color: var(--muted-foreground);
+}
+.rail .rail-clock-min {
+  color: var(--accent, var(--primary));
+}
+
+:root[data-focus] .rail .rail-label {
+  display: none;
+}
+
+/* Under 900px: the rail is a top row, the pill goes horizontal and the menu toggle reveals the secondary links. */
+@media (max-width: 899px) {
+  aside.rail {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 0;
+  }
+  .rail .rail-menu-toggle {
+    display: inline-flex;
+  }
+  .rail .rail-views {
+    flex: 1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    min-width: 0;
+    gap: 8px;
+  }
+  .rail .rail-pill {
+    flex-direction: row;
+  }
+  .rail .rail-dots,
+  .rail .rail-vt,
+  .rail .rail-clock {
+    display: none;
+  }
+  .rail .rail-more {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .rail .rail-more[data-open="true"] {
+    display: flex;
+  }
+}
