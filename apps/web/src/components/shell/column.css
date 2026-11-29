@@ -1,11 +1,11 @@
 /* The right column: Notifications, Quick toggles and Appearance cards. Where the column sits on the desk belongs to shell.css. */
 
+/* No align-self: the column stretches to the desk's height, so in Glass the frame and its blur reach the window bottom. */
 .side {
   position: sticky;
   top: 0;
   z-index: 2;
   flex: none;
-  align-self: flex-start;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -328,7 +328,7 @@
 }
 
 /* Under 900px the column sits below the screen at full width, and every control grows to a touch target. */
-@media (max-width: 900px) {
+@media (max-width: 899px) {
   .side {
     position: static;
     align-self: auto;
