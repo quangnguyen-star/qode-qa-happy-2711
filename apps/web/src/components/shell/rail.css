@@ -32,6 +32,14 @@ aside.rail {
   height: 44px;
   transform: translate(-50%, -50%);
 }
+/* The ::before above is the touch target, so these opt out of the base 44px floor (index.css, narrow or coarse):
+   at 390px four 44px pill buttons plus the other controls need 430px and the row would overrun the bell. */
+.rail .rail-home,
+.rail .rail-pill-btn,
+.rail .rail-ctl {
+  min-width: 0;
+  min-height: 0;
+}
 .rail :focus-visible {
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: 2px;
@@ -81,11 +89,11 @@ aside.rail {
   background: var(--accent, var(--primary));
   color: var(--ink, var(--primary-foreground));
 }
-.s-terminal .rail .rail-pill {
+:root[data-style="terminal"] .rail .rail-pill {
   border: 1px solid var(--border);
   border-radius: 3px;
 }
-.s-terminal .rail .rail-pill-btn {
+:root[data-style="terminal"] .rail .rail-pill-btn {
   border-radius: 2px;
 }
 
