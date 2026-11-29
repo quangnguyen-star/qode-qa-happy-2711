@@ -1,10 +1,12 @@
-import { AlignJustify, Droplet, EyeOff, Target, X, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import "@/components/shell/column.css";
-import { useAppearance } from "@/hooks/useAppearance";
+import type { DrawerTab } from "@/components/shell/Rail";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import type { DueTodo } from "@/lib/api";
 import { dueState } from "@/lib/due";
+import { useTodoPanel } from "@/lib/useTodoPanel";
 
 export interface Notification {
   id: string;
@@ -13,19 +15,13 @@ export interface Notification {
   title: string;
   /** Whole days past the due date; 0 when due today. */
   days: number;
-  /** The title plus what is wrong with it: "Pay rent is 2 days overdue". */
+  /** The title plus what is wrong with it: "Pay rent is overdue". */
   text: string;
 }
 
-/** What follows the title in a notification: "is 2 days overdue", "is 1 day overdue" or "is due today". */
-export function notificationPhrase(kind: Notification["kind"], days: number): string {
-  if (kind === "today") return "is due today";
-  return `is ${days} ${days === 1 ? "day" : "days"} overdue`;
-}
-
-/** The short right-hand marker of a notification row: "2d" or "Today". */
-export function notificationMeta(n: Pick<Notification, "kind" | "days">): string {
-  return n.kind === "today" ? "Today" : `${n.days}d`;
+/** What follows the title in a notification: "is overdue" or "is due today". */
+export function notificationPhrase(kind: Notification["kind"]): string {
+  return kind === "today" ? "is due today" : "is overdue";
 }
 
 interface NotificationState {
@@ -56,7 +52,7 @@ export function deriveNotifications(todos: DueTodo[], now: Date = new Date()): N
       todoId: t.id,
       title: t.title,
       days,
-      text: `${t.title} ${notificationPhrase(kind, days)}`,
+      text: `${t.title} ${notificationPhrase(kind)}`,
     });
   }
   return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "overdue" ? -1 : 1));
@@ -129,35 +125,37 @@ export interface DrawerProps {
   onClear: () => void;
   prefs: ShellPrefs;
   onTogglePref: (key: keyof ShellPrefs) => void;
-  tab?: "notes" | "appearance";
+  /** "notes" shows Notifications and Quick toggles; "appearance" shows only the children. */
+  tab?: DrawerTab;
   /** Mount point for the Appearance panel. */
   children?: ReactNode;
 }
 
+const DrawerCloseContext = createContext<(() => void) | null>(null);
+
+/** The close handler of the drawer a card sits in, or null when the card is rendered on its own. */
+export const useDrawerClose = () => useContext(DrawerCloseContext);
+
+/** Both contain "settings", so a locator on that word finds the drawer on either tab. */
+const DRAWER_LABELS: Record<DrawerTab, string> = {
+  notes: "Notifications and quick settings",
+  appearance: "Appearance settings",
+};
+
+/** The Appearance card's heading: the drawer puts focus here when that tab opens. */
+export const APPEARANCE_HEADING_ID = "appearance-heading";
+
 interface QuickToggleProps {
   label: string;
-  Icon: LucideIcon;
   testId: string;
   on: boolean;
-  /** A two-state setting rather than a pressed filter: exposed as a switch. */
-  isSwitch?: boolean;
   onToggle: () => void;
 }
 
-function QuickToggle({ label, Icon, testId, on, isSwitch = false, onToggle }: QuickToggleProps) {
+function QuickToggle({ label, testId, on, onToggle }: QuickToggleProps) {
   return (
-    <button
-      type="button"
-      className="side-toggle"
-      role={isSwitch ? "switch" : undefined}
-      aria-checked={isSwitch ? on : undefined}
-      aria-pressed={isSwitch ? undefined : on}
-      aria-label={label}
-      title={label}
-      data-testid={testId}
-      onClick={onToggle}
-    >
-      <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+    <button type="button" className="side-toggle" aria-pressed={on} data-testid={testId} onClick={onToggle}>
+      {label}
     </button>
   );
 }
@@ -166,14 +164,15 @@ const bellButton = () => document.querySelector<HTMLElement>('[aria-controls="sh
 
 type ColumnProps = Omit<DrawerProps, "open">;
 
-function Column({ onClose, notifications, onRead, onClear, prefs, onTogglePref, children }: ColumnProps) {
+function Column({ tab = "notes", onClose, notifications, onRead, onClear, prefs, onTogglePref, children }: ColumnProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const { appearance, setBlur } = useAppearance();
+  const panel = useTodoPanel();
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
 
   useEffect(() => {
     const node = ref.current;
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-    node?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
@@ -186,60 +185,67 @@ function Column({ onClose, notifications, onRead, onClear, prefs, onTogglePref, 
     };
   }, [onClose]);
 
+  // Each time a tab opens: the Todo details panel makes room, and focus moves into the column. This runs after the
+  // effect above, so the opener it remembers is still the element that had focus before the move.
+  useEffect(() => {
+    const node = ref.current;
+    const focusColumn = () => {
+      const heading = tab === "appearance" ? node?.querySelector<HTMLElement>(`#${APPEARANCE_HEADING_ID}`) : null;
+      (heading ?? node)?.focus();
+    };
+    const hadPanel = Boolean(panelRef.current.openId);
+    if (hadPanel) panelRef.current.close();
+    focusColumn();
+    if (!hadPanel) return;
+    // Closing the panel hands focus back to its todo on the next frame; the column was opened on purpose and keeps it.
+    const frame = requestAnimationFrame(focusColumn);
+    return () => cancelAnimationFrame(frame);
+  }, [tab]);
+
   return (
-    <div
-      ref={ref}
-      id="shell-drawer"
-      role="dialog"
-      aria-modal="false"
-      aria-label="Notifications and settings"
-      tabIndex={-1}
-      data-testid="drawer"
-      className="side frame"
-    >
-      <section aria-label="Notifications" className="side-card">
-        <div className="side-head">
-          <h2 className="side-h">Notifications</h2>
-          <div className="side-head-actions">
-            <button type="button" className="side-text-btn" data-testid="notifications-clear" disabled={notifications.length === 0} onClick={onClear}>
-              Clear
-            </button>
-            <button type="button" className="side-close" aria-label="Close drawer" onClick={onClose}>
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        {notifications.length === 0 ? (
-          <p className="side-empty">You are all caught up. Overdue and due-today tasks show up here.</p>
+    <DrawerCloseContext.Provider value={onClose}>
+      <div ref={ref} id="shell-drawer" role="dialog" aria-modal="false" aria-label={DRAWER_LABELS[tab]} tabIndex={-1} data-testid="drawer" className="side">
+        {tab === "notes" ? (
+          <>
+            <div className="dsec">
+              <div className="side-head">
+                <h2 className="h side-h">Notifications</h2>
+                <div className="side-head-actions">
+                  <Button variant="outline" size="sm" data-testid="notifications-clear" disabled={notifications.length === 0} onClick={onClear}>
+                    Clear
+                  </Button>
+                  <Button variant="outline" size="tall" className="side-close" aria-label="Close drawer" onClick={onClose}>
+                    <Icon name="close" size={16} />
+                  </Button>
+                </div>
+              </div>
+              <section aria-label="Notifications">
+                {notifications.length === 0 ? (
+                  <p className="side-empty">You are all caught up. Overdue and due-today tasks show up here.</p>
+                ) : (
+                  <ul className="side-notes" data-testid="notifications">
+                    {notifications.map((n) => (
+                      <li key={n.id}>
+                        <Link href="/" className="side-note" data-testid={`notification-${n.id}`} onClick={() => onRead(n.id)}>
+                          {n.text}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+            <div className="dsec side-toggles" role="group" aria-label="Quick toggles">
+              <QuickToggle label="Hide done" testId="toggle-hideDone" on={prefs.hideDone} onToggle={() => onTogglePref("hideDone")} />
+              <QuickToggle label="Focus" testId="toggle-focus" on={prefs.focus} onToggle={() => onTogglePref("focus")} />
+              <QuickToggle label="Compact" testId="toggle-compact" on={prefs.compact} onToggle={() => onTogglePref("compact")} />
+            </div>
+          </>
         ) : (
-          <ul className="side-notes" data-testid="notifications">
-            {notifications.map((n) => (
-              <li key={n.id}>
-                <Link href="/" className="side-note" data-testid={`notification-${n.id}`} onClick={() => onRead(n.id)}>
-                  <span className="side-flag" data-kind={n.kind} aria-hidden="true" />
-                  <span className="side-note-text">
-                    <strong>{n.title}</strong> {notificationPhrase(n.kind, n.days)}
-                  </span>
-                  <span className="side-note-meta" aria-hidden="true">
-                    {notificationMeta(n)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          children
         )}
-      </section>
-      <section className="side-card" role="group" aria-label="Quick toggles">
-        <h2 className="side-h">Quick toggles</h2>
-        <div className="side-toggles">
-          <QuickToggle label="Hide done" Icon={EyeOff} testId="toggle-hideDone" on={prefs.hideDone} onToggle={() => onTogglePref("hideDone")} />
-          <QuickToggle label="Focus mode" Icon={Target} testId="toggle-focus" on={prefs.focus} onToggle={() => onTogglePref("focus")} />
-          <QuickToggle label="Blur" Icon={Droplet} testId="toggle-blur" on={appearance.blur} isSwitch onToggle={() => setBlur(!appearance.blur)} />
-          <QuickToggle label="Compact" Icon={AlignJustify} testId="toggle-compact" on={prefs.compact} onToggle={() => onTogglePref("compact")} />
-        </div>
-      </section>
-      {children}
-    </div>
+      </div>
+    </DrawerCloseContext.Provider>
   );
 }
 

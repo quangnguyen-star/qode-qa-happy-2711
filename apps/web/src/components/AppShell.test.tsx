@@ -116,7 +116,7 @@ describe("AppShell", () => {
     bell.focus();
     await userEvent.click(bell);
     expect(bell).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("dialog", { name: "Notifications and settings" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Notifications and quick settings" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByTestId("drawer")).toBeNull();
     expect(bell).toHaveFocus();
@@ -159,9 +159,9 @@ describe("AppShell", () => {
     renderShell("/", vi.fn(), [{ id: "a", title: "Late", done: false, dueDate: "2000-01-01", position: 1 }]);
     expect(await screen.findByTestId("bell-dot")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("bell"));
-    expect(screen.getByRole("link", { name: /^Late is \d+ days overdue$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Late is overdue" })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("notifications-clear"));
-    expect(screen.queryByRole("link", { name: /^Late is \d+ days overdue$/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Late is overdue" })).toBeNull();
     expect(screen.queryByTestId("bell-dot")).toBeNull();
   });
 

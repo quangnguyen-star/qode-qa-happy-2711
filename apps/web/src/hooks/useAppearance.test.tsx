@@ -97,6 +97,34 @@ describe("useAppearance shared store", () => {
     expect(api.putAppearance).toHaveBeenLastCalledWith({ blur: true });
   });
 
+  it("keeps Blur off across a reload from the cached look, even when the server cannot be reached", async () => {
+    const first = await mount();
+    act(() => first.result.current.setBlur(false));
+    await flushWrites();
+    first.unmount();
+    root.removeAttribute("data-noblur");
+    vi.mocked(api.getAppearance).mockRejectedValue(new Error("offline"));
+    resetAppearanceStoreForTests();
+    const second = await mount();
+    expect(second.result.current.appearance.blur).toBe(false);
+    expect(root).toHaveAttribute("data-noblur");
+  });
+
+  it("keeps Blur off across a reload on a device with no cached look, from what the server saved", async () => {
+    const first = await mount();
+    act(() => first.result.current.setBlur(false));
+    await flushWrites();
+    expect(api.putAppearance).toHaveBeenCalledWith({ blur: false });
+    first.unmount();
+    localStorage.clear();
+    root.removeAttribute("data-noblur");
+    vi.mocked(api.getAppearance).mockResolvedValue({ ...server, blur: false });
+    resetAppearanceStoreForTests();
+    const second = await mount();
+    expect(second.result.current.appearance.blur).toBe(false);
+    expect(root).toHaveAttribute("data-noblur");
+  });
+
   it("does not let a server answer that was already on its way overwrite a newer local change", async () => {
     let answer: (a: AppearanceState) => void = () => {};
     vi.mocked(api.getAppearance).mockReturnValue(new Promise<AppearanceState>((resolve) => (answer = resolve)));

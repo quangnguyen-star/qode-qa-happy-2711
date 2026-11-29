@@ -1,35 +1,27 @@
-/* The right column: Notifications, Quick toggles and Appearance cards. Where the column sits on the desk belongs to shell.css. */
+/* The right column: the Notifications tab (Notifications and Quick toggles cards) and the Appearance tab. Where the column
+   sits on the desk belongs to shell.css; the cards are the .dsec block of blocks.css.
+   Reference: docs/design/whole-app/Main.dc.html (CSS lines 266-282, 309). */
 
 /* No align-self: the column stretches to the desk's height, so in Glass the frame and its blur reach the window bottom. */
 .side {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 3;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 320px;
   max-height: 100dvh;
-  padding: 12px;
+  padding: 10px;
   overflow-y: auto;
   box-sizing: border-box;
   color: var(--text);
-  font-size: 13px;
+  scrollbar-width: thin;
 }
 /* The dialog itself takes focus when it opens; it is not a control, so it carries no ring. */
 .side:focus {
   outline: none;
-}
-
-.side-card {
-  padding: 14px;
-  border-radius: var(--r-card);
-  background: var(--card);
-  box-sizing: border-box;
-}
-:root[data-style="terminal"] .side-card {
-  border: 1px solid var(--border);
 }
 
 .side-head {
@@ -45,322 +37,195 @@
 }
 .side-h {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-}
-:root[data-style="terminal"] .side-h {
-  text-transform: lowercase;
 }
 .side-status {
   font-size: 11px;
   color: var(--muted-foreground);
 }
+.side-empty,
+.side-small {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
 .side-empty {
-  margin: 10px 0 0;
-  font-size: 12.5px;
-  color: var(--muted-foreground);
+  font-size: 14px;
 }
-
-.side-text-btn {
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground);
-  font: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
+.side-small a {
+  text-decoration: underline;
 }
-.side-text-btn:hover:not(:disabled) {
-  color: var(--text);
-}
-.side-text-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
+/* Close drawer: the design's outlined 44px square. */
 .side-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
   padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-}
-.side-close:hover {
-  color: var(--text);
-}
-:root[data-style="terminal"] .side-close {
-  border-radius: 2px;
+  flex: none;
 }
 
-/* Notifications */
+/* Notifications: plain rows of text, no flag, no day count. */
 .side-notes {
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.side-notes li + li {
-  border-top: 1px solid var(--line);
-}
 .side-note {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 9px 0;
-  color: inherit;
-  line-height: 1.45;
-  text-decoration: none;
-}
-.side-note:hover .side-note-text {
-  text-decoration: underline;
-}
-.side-flag {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-top: 5px;
-  border-radius: 4px;
-}
-.side-flag[data-kind="overdue"] {
-  background: #ff6b6b;
-}
-.side-flag[data-kind="today"] {
-  background: #f0a830;
-}
-.side-note-text {
-  flex: 1;
-  min-width: 0;
-}
-.side-note-text strong {
-  font-weight: 600;
-}
-.side-note-meta {
-  flex: none;
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
-
-/* Quick toggles */
-.side-toggles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-.side-toggle {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--line);
-  color: var(--muted-foreground);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
-.side-toggle[aria-pressed="true"],
-.side-toggle[aria-checked="true"] {
-  background: var(--accent);
-  color: var(--ink);
+.side-note:hover {
+  background: var(--muted);
 }
-:root[data-style="terminal"] .side-toggle {
-  border-radius: 2px;
+
+/* Quick toggles: two columns of text buttons. */
+.side-toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.side-toggle {
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--muted);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.side-toggle[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 /* Appearance */
-.side-lbl {
-  margin: 12px 0 6px;
-  font-size: 11px;
-  color: var(--muted-foreground);
+.side-appearance {
+  gap: 18px;
 }
-.side-note-line {
-  margin: 6px 0 0;
-  font-size: 11.5px;
-  color: var(--muted-foreground);
+.side-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.side-sec h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
 }
 .side-themes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .side-theme {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 3px 3px 5px;
-  border: 2px solid transparent;
-  border-radius: 12px;
+  min-height: 44px;
+  padding: 4px;
+  border: 2px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
   background: transparent;
-  color: var(--muted-foreground);
+  color: inherit;
   font: inherit;
-  font-size: 10.5px;
-  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
   cursor: pointer;
-}
-.side-theme[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--text);
 }
 .side-theme img {
   display: block;
   width: 100%;
-  height: 38px;
-  border-radius: 9px;
+  height: 48px;
+  border-radius: 4px;
   object-fit: cover;
 }
-.side-seg {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--line);
-}
-.side-seg button {
-  flex: 1;
-  height: 30px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted-foreground);
-  font: inherit;
-  font-size: 11.5px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.side-seg button[aria-checked="true"] {
-  background: var(--accent);
-  color: var(--ink);
-  font-weight: 600;
-}
-.side-seg button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-:root[data-style="terminal"] .side-seg,
-:root[data-style="terminal"] .side-seg button {
-  border-radius: 2px;
-}
-.side-walls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.side-swatch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
+.side-wall {
+  height: 40px;
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 9px;
+  border: 2px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
   background-position: center;
   background-size: cover;
-  color: var(--muted-foreground);
-  box-sizing: border-box;
   cursor: pointer;
 }
-.side-swatch[aria-checked="true"] {
-  border-color: var(--accent);
-}
-.side-swatch-add {
-  border-style: dashed;
-  border-color: var(--line);
-  background: transparent;
-}
-.side-swatch-add[data-current="true"] {
-  border-color: var(--accent);
-}
-.side-seed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 11.5px;
-}
-.side-seed-dot {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 7px;
-  box-shadow: 0 0 0 2px var(--line);
-}
-.side-seed-name {
-  color: var(--muted-foreground);
-}
-.side-seed-hex {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-}
-.side-seed-reset {
-  margin-left: auto;
-}
-.side-credit {
-  margin: 8px 0 0;
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
-.side-credits {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--muted-foreground);
+.side-theme[aria-pressed="true"],
+.side-wall[aria-checked="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 .side-credits summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 0;
   cursor: pointer;
 }
 .side-credits ul {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.side-credit a,
-.side-credits a {
-  text-decoration: underline;
+  margin: 0;
+  padding-left: 16px;
 }
 
-/* Under 900px the column sits below the screen at full width, and every control grows to a touch target. */
+/* One-line settings: Accent colour on the left with its value on the right, and the Glass blur row. */
+.side-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.side-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-row-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.side-seed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.side-seed code {
+  font-size: 12px;
+}
+.side-seed-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+/* Under 900px the column is a bottom sheet over the page, and the wallpaper tiles grow to a touch target. */
 @media (max-width: 899px) {
   .side {
-    position: static;
-    align-self: auto;
-    width: 100%;
-    max-height: none;
-    overflow-y: visible;
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: auto;
+    max-height: 80%;
+    border-radius: 16px 16px 0 0;
+    background: var(--background);
   }
-  .side-note,
-  .side-text-btn {
-    min-height: 44px;
-  }
-  .side-note {
-    box-sizing: border-box;
-  }
-  .side-text-btn {
-    display: inline-flex;
-    align-items: center;
-  }
-  .side-credits summary {
-    min-height: 44px;
-    padding: 14px 0;
-    box-sizing: border-box;
-  }
-  .side-close {
-    width: 44px;
-    height: 44px;
-  }
-  .side-seg button {
-    height: 44px;
-  }
-  .side-swatch {
-    width: 44px;
+  .side-wall {
     height: 44px;
   }
 }
