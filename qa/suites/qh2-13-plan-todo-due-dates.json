@@ -53,6 +53,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open More options to reach the planning fields",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "More options",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "set a past due date while adding",
           "target": {
@@ -353,6 +364,17 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} user A todo"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open More options to reach the planning fields",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "More options",
+            "exact": true
+          }
         },
         {
           "kind": "action",

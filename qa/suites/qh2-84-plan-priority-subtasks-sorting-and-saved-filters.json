@@ -894,6 +894,15 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the Sort menu",
+          "target": {
+            "by": "testid",
+            "name": "sort-menu-toggle"
+          }
+        },
+        {
+          "kind": "action",
           "op": "select",
           "intent": "sort the list by priority",
           "target": {

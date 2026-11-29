@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -21,9 +22,12 @@ function messageOf(err: Error): string {
 export function SavedFilters({
   current,
   onApply,
+  compact = false,
 }: {
   current: SavedFilterInput;
   onApply: (filter: SavedFilter) => void;
+  /** An icon button whose popover opens to the left (the List page header). */
+  compact?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -108,22 +112,40 @@ export function SavedFilters({
 
   return (
     <div ref={wrapRef} className="relative" data-testid="saved-filters">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        data-testid="saved-menu-toggle"
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen((v) => !v)}
-      >
-        Saved
-      </Button>
+      {compact ? (
+        <button
+          type="button"
+          className="lh-ib"
+          data-testid="saved-menu-toggle"
+          aria-label="Saved"
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Bookmark aria-hidden="true" />
+        </button>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          data-testid="saved-menu-toggle"
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpen((v) => !v)}
+        >
+          Saved
+        </Button>
+      )}
       {open && (
     <div
       role="group"
       aria-label="Saved filters"
-      className="absolute left-0 z-20 mt-1 w-80 max-w-[90vw] space-y-2 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md"
+      className={
+        compact
+          ? "lh-pop lh-pop-wide card space-y-2"
+          : "absolute left-0 z-20 mt-1 w-80 max-w-[90vw] space-y-2 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md"
+      }
     >
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="saved-filter-pick" className="sr-only">

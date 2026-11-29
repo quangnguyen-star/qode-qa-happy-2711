@@ -31,6 +31,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open More options to reach the planning fields",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "More options",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "new-todo tags input is ready",
@@ -648,6 +659,17 @@
               "by": "testid",
               "name": "todo-input"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open More options to reach the planning fields",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "More options",
+            "exact": true
           }
         },
         {

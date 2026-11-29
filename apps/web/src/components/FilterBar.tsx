@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,7 @@ export function FilterBar({
   due = null,
   onDue,
   overdueCount,
+  compact = false,
   children,
 }: {
   tags: string[];
@@ -86,10 +88,21 @@ export function FilterBar({
   due?: DueFilter | null;
   onDue?: (due: DueFilter) => void;
   overdueCount?: number;
+  /**
+   * The List page header: Filters becomes an icon button, the quick Overdue chip is left to the page and the search
+   * box lives in the popover. It stays mounted (visually hidden) while the popover is closed, so focusing it, which
+   * the `/` shortcut does, opens the popover.
+   */
+  compact?: boolean;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const wrapRef = useDismiss(open, () => setOpen(false));
+  const searchRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const wrapRef = useDismiss(open, () => {
+    setOpen(false);
+    if (compact && document.activeElement === searchRef.current) toggleRef.current?.focus();
+  });
 
   const chips: ActiveChip[] = [];
   if (search.trim() !== "") chips.push({ key: "search", label: `Search: ${search.trim()}`, remove: () => onSearch("") });
@@ -112,51 +125,75 @@ export function FilterBar({
   }
   const active = chips.length > 0;
 
-  return (
-    <div className="space-y-2" data-tour="filters">
-      <div className="flex flex-wrap items-center gap-2">
-        {onDue && (
-          <button
-            type="button"
-            data-testid="quick-overdue"
-            aria-pressed={due === "overdue"}
-            className={chipClass(due === "overdue")}
-            onClick={() => onDue("overdue")}
-          >
-            Overdue{overdueCount === undefined ? "" : ` (${overdueCount})`}
-          </button>
-        )}
-        <label htmlFor="todo-search" className="sr-only">
-          Search todos
-        </label>
-        <Input
-          id="todo-search"
-          type="search"
-          data-testid="todo-search"
-          className="w-56 max-w-full pointer-coarse:min-h-11"
-          placeholder="Search by title"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-        />
-        <div ref={wrapRef} className="relative">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            data-testid="filters-popover-toggle"
-            aria-expanded={open}
-            aria-haspopup="true"
-            onClick={() => setOpen((v) => !v)}
-          >
-            Filters{active ? ` (${chips.length})` : ""}
-          </Button>
+  const searchInput = (
+    <>
+      <label htmlFor="todo-search" className={compact && open ? "text-xs font-medium" : "sr-only"}>
+        Search todos
+      </label>
+      <Input
+        ref={searchRef}
+        id="todo-search"
+        type="search"
+        data-testid="todo-search"
+        className={compact ? "w-full pointer-coarse:min-h-11" : "w-56 max-w-full pointer-coarse:min-h-11"}
+        placeholder="Search by title"
+        value={search}
+        tabIndex={compact && !open ? -1 : undefined}
+        onFocus={compact ? () => setOpen(true) : undefined}
+        onChange={(e) => onSearch(e.target.value)}
+      />
+    </>
+  );
+
+  const filtersControl = (
+    <div ref={wrapRef} className="relative">
+      {compact ? (
+        <button
+          ref={toggleRef}
+          type="button"
+          className="lh-ib"
+          data-testid="filters-popover-toggle"
+          aria-label={`Filters${active ? ` (${chips.length})` : ""}`}
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+          {active && (
+            <span aria-hidden="true" className="lh-badge">
+              {chips.length}
+            </span>
+          )}
+        </button>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          data-testid="filters-popover-toggle"
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpen((v) => !v)}
+        >
+          Filters{active ? ` (${chips.length})` : ""}
+        </Button>
+      )}
+      {(open || compact) && (
+        <div
+          role={open ? "group" : undefined}
+          aria-label={open ? "Filters" : undefined}
+          data-testid={open ? "filters-popover" : undefined}
+          className={
+            !open
+              ? "sr-only"
+              : compact
+                ? "lh-pop card space-y-3"
+                : "absolute left-0 z-20 mt-1 w-72 max-w-[90vw] space-y-3 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md"
+          }
+        >
+          {compact && <div className="space-y-1">{searchInput}</div>}
           {open && (
-            <div
-              role="group"
-              aria-label="Filters"
-              data-testid="filters-popover"
-              className="absolute left-0 z-20 mt-1 w-72 max-w-[90vw] space-y-3 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md"
-            >
+            <>
               {onPriority && (
                 <div className="space-y-1">
                   <p className="text-xs font-medium">Priority</p>
@@ -277,32 +314,66 @@ export function FilterBar({
                   Clear filters
                 </Button>
               )}
-            </div>
+            </>
           )}
         </div>
+      )}
+    </div>
+  );
+
+  const activeRow = active && (
+    <div className={compact ? "lh-active" : "flex flex-wrap items-center gap-2"} aria-label="Active filters" role="group">
+      {chips.map((c) => (
+        <button
+          key={c.key}
+          type="button"
+          data-testid="filter-chip"
+          data-filter-key={c.key}
+          aria-label={`Remove filter ${c.label}`}
+          className={`${chipClass(true)} gap-1`}
+          onClick={c.remove}
+        >
+          <span>{c.label}</span>
+          <span aria-hidden="true">x</span>
+        </button>
+      ))}
+      <Button type="button" variant="ghost" size="sm" data-testid="filters-clear-all" onClick={onClear}>
+        Clear all
+      </Button>
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <>
+        <div className="lh-tools" data-tour="filters">
+          {filtersControl}
+          {children}
+        </div>
+        {activeRow}
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-2" data-tour="filters">
+      <div className="flex flex-wrap items-center gap-2">
+        {onDue && (
+          <button
+            type="button"
+            data-testid="quick-overdue"
+            aria-pressed={due === "overdue"}
+            className={chipClass(due === "overdue")}
+            onClick={() => onDue("overdue")}
+          >
+            Overdue{overdueCount === undefined ? "" : ` (${overdueCount})`}
+          </button>
+        )}
+        {searchInput}
+        {filtersControl}
         {children}
       </div>
-      {active && (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Active filters" role="group">
-          {chips.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              data-testid="filter-chip"
-              data-filter-key={c.key}
-              aria-label={`Remove filter ${c.label}`}
-              className={`${chipClass(true)} gap-1`}
-              onClick={c.remove}
-            >
-              <span>{c.label}</span>
-              <span aria-hidden="true">x</span>
-            </button>
-          ))}
-          <Button type="button" variant="ghost" size="sm" data-testid="filters-clear-all" onClick={onClear}>
-            Clear all
-          </Button>
-        </div>
-      )}
+      {activeRow}
     </div>
   );
 }

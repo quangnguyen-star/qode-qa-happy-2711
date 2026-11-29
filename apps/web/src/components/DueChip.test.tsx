@@ -17,6 +17,14 @@ it("shows Overdue · 1d for an Expected end of yesterday", () => {
   expect(screen.getByTestId("due-chip")).toHaveAttribute("data-due-kind", "overdue");
 });
 
+it("plain drops the pill but keeps the kind for the List sub-line", () => {
+  render(<DueChip plain todo={todo({ dueDate: "2026-11-27" })} />);
+  const chip = screen.getByTestId("due-chip");
+  expect(chip).toHaveTextContent("Overdue · 1d");
+  expect(chip).toHaveAttribute("data-due-kind", "overdue");
+  expect(chip.className).not.toContain("border");
+});
+
 it("renders nothing without an Expected end", () => {
   render(<DueChip todo={todo({})} />);
   expect(screen.queryByTestId("due-chip")).toBeNull();
