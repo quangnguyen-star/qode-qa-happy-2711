@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -14,9 +15,17 @@ import { useSaveFailed } from "@/lib/use-save-failed";
 
 export const LISTS_KEY = ["lists"] as const;
 
-type Props = { selected: string | null; onSelect: (id: string | null) => void };
+// Matches the menu's w-36 plus the screen margin, so a menu opened near the right edge stays on screen.
+const MENU_WIDTH = 152;
 
-export function ListsPanel({ selected, onSelect }: Props) {
+type Props = {
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  /** Extra chips after the lists (the page's Overdue toggle). */
+  children?: ReactNode;
+};
+
+export function ListsPanel({ selected, onSelect, children }: Props) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -108,23 +117,21 @@ export function ListsPanel({ selected, onSelect }: Props) {
   }
 
   return (
-    <nav aria-label="Lists" data-tour="lists-panel" className="space-y-3">
-      <ul className="flex flex-wrap items-center gap-2">
+    <nav aria-label="Lists" data-tour="lists-panel" className="lh-lists">
+      <ul className="lh-chips">
         <li>
-          <Button
+          <button
             type="button"
-            variant={selected === null ? "outline" : "ghost"}
-            size="sm"
+            className={`lh-chip${selected === null ? " is-on" : ""}`}
             aria-pressed={selected === null}
             data-testid={selected === null ? "list-chip-selected" : undefined}
-            className={selected === null ? "border-[var(--color-primary)] font-semibold" : ""}
             onClick={() => onSelect(null)}
           >
             All
-          </Button>
+          </button>
         </li>
         {items.map((l) => (
-          <li key={l.id} data-testid="list-item" className="relative flex flex-wrap items-center gap-2">
+          <li key={l.id} data-testid="list-item">
             {renaming === l.id ? (
               <form onSubmit={(e) => onRename(e, l.id)} noValidate className="flex flex-wrap items-end gap-2">
                 <Field id={`rename-list-${l.id}`} label="List name" error={renameError ?? undefined}>
@@ -150,17 +157,15 @@ export function ListsPanel({ selected, onSelect }: Props) {
               </form>
             ) : (
               <>
-                <Button
+                <button
                   type="button"
-                  variant={selected === l.id ? "outline" : "ghost"}
-                  size="sm"
+                  className={`lh-chip${selected === l.id ? " is-on" : ""}`}
                   aria-pressed={selected === l.id}
                   data-testid={selected === l.id ? "list-chip-selected" : undefined}
-                  className={selected === l.id ? "border-[var(--color-primary)] font-semibold" : ""}
                   onClick={() => onSelect(l.id)}
                 >
                   {l.name}
-                </Button>
+                </button>
                 <ListMenu
                   list={l}
                   onRename={() => {
@@ -173,12 +178,15 @@ export function ListsPanel({ selected, onSelect }: Props) {
                 />
               </>
             )}
-            {sharing === l.id && <SharePopover list={l} onClose={closeShare} />}
           </li>
         ))}
+        {children && <li>{children}</li>}
       </ul>
+      {sharing && items.some((l) => l.id === sharing) && (
+        <SharePopover list={items.find((l) => l.id === sharing)!} onClose={closeShare} />
+      )}
       {lists.isLoading && <Skeleton className="h-8 w-48" />}
-      <form onSubmit={onCreate} noValidate className="flex flex-wrap items-end gap-2">
+      <form onSubmit={onCreate} noValidate className="lh-newlist">
         <Field id="new-list-name" label="New list" error={nameError ?? undefined}>
           <Input
             ref={nameRef}
@@ -224,6 +232,7 @@ function ListMenu({
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const ref = useDismiss(open, () => setOpen(false));
   const toggleRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -235,6 +244,12 @@ function ListMenu({
   useEffect(() => {
     if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
   }, [open]);
+
+  // The chip row scrolls sideways, which would clip an absolutely positioned menu, so the menu is fixed to the screen.
+  function place() {
+    const r = toggleRef.current?.getBoundingClientRect();
+    if (r) setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - MENU_WIDTH)) });
+  }
 
   function onMenuKeyDown(e: React.KeyboardEvent) {
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
@@ -255,25 +270,28 @@ function ListMenu({
   }
   return (
     <div ref={ref} className="relative">
-      <Button
+      <button
         ref={toggleRef}
         type="button"
-        variant="ghost"
-        size="sm"
+        className="lh-chip lh-chip-more"
         aria-expanded={open}
         aria-haspopup="menu"
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
             e.preventDefault();
+            place();
             setOpen(true);
           }
         }}
         aria-label={`Actions for list "${list.name}"`}
         data-testid={`list-menu-toggle-${list.id}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) place();
+          setOpen((v) => !v);
+        }}
       >
-        More
-      </Button>
+        <MoreHorizontal aria-hidden="true" />
+      </button>
       {open && (
         <div
           ref={menuRef}
@@ -281,7 +299,8 @@ function ListMenu({
           aria-label={`Actions for list "${list.name}"`}
           onKeyDown={onMenuKeyDown}
           data-testid="list-menu"
-          className="absolute left-0 z-20 mt-1 flex w-36 flex-col gap-1 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
+          style={pos ?? undefined}
+          className="lh-menu flex w-36 flex-col gap-1 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
         >
           <Button
             type="button"

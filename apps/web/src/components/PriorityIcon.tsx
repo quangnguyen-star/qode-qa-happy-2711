@@ -28,12 +28,15 @@ export function PriorityIcon({
   priority,
   scope,
   showLabel = false,
+  variant = "flag",
 }: {
   todoId: string;
   title: string;
   priority: Priority | undefined;
   scope?: string;
   showLabel?: boolean;
+  /** "dot" is the List page's 8px priority dot (styled in pages/launcher.css). */
+  variant?: "flag" | "dot";
 }) {
   const sfx = scope ? ` in ${scope}` : "";
   const tid = scope ? `-${scope}` : "";
@@ -79,14 +82,23 @@ export function PriorityIcon({
         aria-label={`Priority of "${title}"${sfx}: ${PRIORITY_LABEL[level]}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`inline-flex h-6 w-6 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] pointer-coarse:h-11 pointer-coarse:w-11 ${COLOR[level]}`}
+        data-hit-area={variant === "dot" ? true : undefined}
+        className={
+          variant === "dot"
+            ? "lh-prio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+            : `inline-flex h-6 w-6 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] pointer-coarse:h-11 pointer-coarse:w-11 ${COLOR[level]}`
+        }
         onClick={() => setOpen((o) => !o)}
       >
-        <Flag
-          aria-hidden="true"
-          className="h-4 w-4"
-          fill={level === "none" ? "none" : "currentColor"}
-        />
+        {variant === "dot" ? (
+          <span aria-hidden="true" className="lh-flag" data-priority={level} />
+        ) : (
+          <Flag
+            aria-hidden="true"
+            className="h-4 w-4"
+            fill={level === "none" ? "none" : "currentColor"}
+          />
+        )}
       </button>
       {showLabel && (
         <span aria-hidden="true" className="text-sm text-[var(--color-foreground)]">
@@ -97,7 +109,7 @@ export function PriorityIcon({
         <span
           role="menu"
           aria-label={`Set priority of "${title}"${sfx}`}
-          className="absolute left-0 top-7 z-30 flex w-28 flex-col rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 text-sm text-[var(--color-foreground)] shadow"
+          className={`absolute ${variant === "dot" ? "right-0" : "left-0"} top-7 z-30 flex w-28 flex-col rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 text-sm text-[var(--color-foreground)] shadow`}
         >
           {LEVELS.map((l) => (
             <button

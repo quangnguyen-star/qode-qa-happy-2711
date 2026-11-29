@@ -70,6 +70,26 @@ test("Clear all and a chip per active filter appear outside the popover", async 
   expect(props.onClear).toHaveBeenCalled();
 });
 
+test("compact: an icon toggle opens a popover that holds the search box, and the quick Overdue chip is left out", async () => {
+  const props = setup({ compact: true, onDue: vi.fn(), overdueCount: 2 });
+  expect(screen.queryByTestId("quick-overdue")).toBeNull();
+  expect(screen.queryByTestId("filters-popover")).toBeNull();
+  const toggle = screen.getByTestId("filters-popover-toggle");
+  expect(toggle).toHaveAccessibleName("Filters");
+  await userEvent.click(toggle);
+  expect(screen.getByTestId("filters-popover")).toContainElement(screen.getByLabelText("Search todos"));
+  await userEvent.type(screen.getByLabelText("Search todos"), "a");
+  expect(props.onSearch).toHaveBeenCalledWith("a");
+});
+
+test("compact: focusing the hidden search box opens the popover, and the toggle shows the active count", async () => {
+  setup({ compact: true, search: "milk", selected: ["home"] });
+  expect(screen.getByTestId("filters-popover-toggle")).toHaveAccessibleName("Filters (2)");
+  expect(screen.queryByTestId("filters-popover")).toBeNull();
+  await userEvent.click(screen.getByTestId("todo-search"));
+  expect(screen.getByTestId("filters-popover")).toBeTruthy();
+});
+
 test("removing a tag chip toggles that tag", async () => {
   const props = setup({ selected: ["home"] });
   await userEvent.click(screen.getByTestId("filter-chip"));

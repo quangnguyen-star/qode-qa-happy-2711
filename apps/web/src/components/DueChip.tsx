@@ -11,7 +11,14 @@ const KIND_CLASS: Record<DueKind, string> = {
 };
 
 // The one due indicator for List, Board, Timeline and the drawer. Renders nothing without an Expected end.
-export function DueChip({ todo }: { todo: Pick<DueTodo, "dueDate" | "endDate" | "done" | "stage"> }) {
+// `plain` drops the pill for the List page's sub-line, where pages/launcher.css colours the text by data-due-kind.
+export function DueChip({
+  todo,
+  plain = false,
+}: {
+  todo: Pick<DueTodo, "dueDate" | "endDate" | "done" | "stage">;
+  plain?: boolean;
+}) {
   useDayTick();
   const state = dueState(todo);
   if (state.kind === "none") return null;
@@ -19,7 +26,7 @@ export function DueChip({ todo }: { todo: Pick<DueTodo, "dueDate" | "endDate" | 
     <span
       data-testid="due-chip"
       data-due-kind={state.kind}
-      className={`inline-flex shrink-0 items-center rounded-full border px-2 text-xs ${KIND_CLASS[state.kind]}`}
+      className={plain ? "shrink-0" : `inline-flex shrink-0 items-center rounded-full border px-2 text-xs ${KIND_CLASS[state.kind]}`}
     >
       {state.label}
     </span>

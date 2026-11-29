@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { ShellListProvider, useShellList } from "@/components/shell/ShellContext";
 import { ToastProvider } from "@/components/ui/toast";
-import { clearDrafts } from "@/lib/drafts";
+import { clearDrafts, setDraft } from "@/lib/drafts";
+import { PALETTE_EVENT, takePendingPaletteQuery } from "@/lib/useShortcuts";
 import HomePage from "./HomePage";
 
 afterEach(() => {
@@ -27,7 +30,7 @@ const STAGES = [
   { id: "s-fin", name: "Shipped", color: "#00aa00", position: 1, category: "done", allowedNext: null },
 ];
 
-function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
+function stubFetch(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
   const fetchMock = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === "/api/lists") return new Response(JSON.stringify(lists), { status: 200 });
     if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
@@ -37,6 +40,11 @@ function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
     return new Response(JSON.stringify(body), { status: 200 });
   });
   vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
+  const fetchMock = stubFetch(todos, lists, tags);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
@@ -46,6 +54,8 @@ function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
   );
   return fetchMock;
 }
+
+const openMore = async () => userEvent.click(await screen.findByRole("button", { name: "More options" }));
 
 test("list rows show priority and the subtask count only when subtasks exist", async () => {
   setup([
@@ -85,13 +95,14 @@ test("future, undated and done todos are not overdue", async () => {
   expect(chips).toHaveLength(1);
   expect(chips[0].getAttribute("data-due-kind")).toBe("upcoming");
   expect(screen.queryByText(/^Overdue ·/)).toBeNull();
-  expect(screen.getByTestId("quick-overdue").textContent).toBe("Overdue (0)");
+  expect(screen.getByTestId("quick-overdue").textContent).toBe("Overdue 0");
 });
 
 test("the add form sends the date, and works without one", async () => {
   const fetchMock = setup([]);
   await screen.findByText("No todos yet");
   await userEvent.type(screen.getByTestId("todo-input"), "A");
+  await openMore();
   await userEvent.type(screen.getByTestId("new-todo-due-date"), "2030-05-06");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   await vi.waitFor(() =>
@@ -142,6 +153,7 @@ test("the add form sends the note when given", async () => {
   const fetchMock = setup([]);
   await screen.findByText("No todos yet");
   await userEvent.type(screen.getByTestId("todo-input"), "A");
+  await openMore();
   await userEvent.type(screen.getByTestId("new-todo-note"), "hello");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   await vi.waitFor(() =>
@@ -178,6 +190,7 @@ test("search is debounced into the request", async () => {
 test("the add form validates effort client-side", async () => {
   const fetchMock = setup([]);
   await userEvent.type(await screen.findByLabelText("New todo"), "X");
+  await openMore();
   await userEvent.type(screen.getByLabelText("Planned effort (h)"), "1000");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   expect((await screen.findByText("Effort must be between 0 and 999 hours")).id).toBe("new-todo-effort-error");
@@ -217,6 +230,7 @@ test("a refused tick shows the server message", async () => {
 
 test("the add form shows every error at once, focuses the first invalid field and clears as fixed", async () => {
   const fetchMock = setup([]);
+  await openMore();
   await userEvent.type(await screen.findByLabelText("Start date"), "2026-05-10");
   await userEvent.type(screen.getByLabelText("New todo expected end"), "2026-05-01");
   await userEvent.type(screen.getByLabelText("Planned effort (h)"), "1000");
@@ -270,7 +284,7 @@ test("a row shows checkbox, priority, title, end chip, tag chips and progress, w
   const row = await screen.findByTestId("todo-row");
   expect(within(row).getByLabelText('Mark "Alpha" as done')).toBeTruthy();
   expect(within(row).getByLabelText('Priority of "Alpha": High')).toBeTruthy();
-  expect(within(row).getByTestId("open-todo-a").className).toContain("line-clamp-2");
+  expect(within(row).getByTestId("open-todo-a").className).toContain("lh-ttl");
   expect(within(row).getByTestId("todo-row-end-chip").textContent).toContain("May 6, 2030");
   expect(within(row).getByTestId("todo-row-tag-a-home")).toBeTruthy();
   expect(within(row).getByTestId("todo-row-tag-a-work")).toBeTruthy();
@@ -280,15 +294,15 @@ test("a row shows checkbox, priority, title, end chip, tag chips and progress, w
   expect(screen.queryByLabelText('Planned effort (h) for "Alpha"')).toBeNull();
 });
 
-test("an overdue end chip keeps the destructive styling and done rows are dimmed", async () => {
+test("an overdue end chip is marked overdue and a done row gets the done styling on its title", async () => {
   setup([
     todo({ id: "a", title: "Late", dueDate: "2000-01-01" }),
     todo({ id: "b", title: "Finished", done: true }),
   ]);
-  expect((await screen.findByTestId("todo-row-end-chip")).className).toContain("text-[var(--color-destructive)]");
+  expect((await screen.findByTestId("todo-row-end-chip")).className).toContain("lh-over");
   const rows = screen.getAllByTestId("todo-row");
-  expect(rows.find((r) => r.dataset.rowId === "b")?.className).toContain("opacity-60");
-  expect(rows.find((r) => r.dataset.rowId === "a")?.className).not.toContain("opacity-60");
+  expect(within(rows.find((r) => r.dataset.rowId === "b")!).getByTestId("open-todo-b").className).toContain("todo-done");
+  expect(within(rows.find((r) => r.dataset.rowId === "a")!).getByTestId("open-todo-a").className).not.toContain("todo-done");
 });
 
 test("clicking the row opens the panel but clicking the checkbox does not", async () => {
@@ -357,4 +371,144 @@ test("the mobile actions toggle reveals Move and Delete for its row only", async
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(first.getByTestId("todo-actions")).toHaveClass("flex");
   expect(within(items[1]!).getByTestId("todo-actions")).toHaveClass("hidden");
+});
+
+test("typing in the input pill narrows the rows by title, ignoring case, without a server search", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Pay rent" }), todo({ id: "b", title: "Buy milk" })]);
+  expect(await screen.findAllByTestId("todo-item")).toHaveLength(2);
+  await userEvent.type(screen.getByTestId("todo-input"), "MILK");
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(1);
+  expect(screen.getByLabelText('Mark "Buy milk" as done')).toBeTruthy();
+  expect(screen.queryByLabelText('Mark "Pay rent" as done')).toBeNull();
+  await userEvent.clear(screen.getByTestId("todo-input"));
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(2);
+  expect(fetchMock.mock.calls.some(([path]) => String(path).includes("q="))).toBe(false);
+});
+
+test("a title that matches nothing shows No todos match, and Clear filters empties the pill", async () => {
+  setup([todo({ id: "a", title: "Pay rent" })]);
+  const input = (await screen.findByTestId("todo-input")) as HTMLInputElement;
+  await userEvent.type(input, "zzz");
+  expect(await screen.findByText("No todos match")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(input.value).toBe("");
+  expect(await screen.findByLabelText('Mark "Pay rent" as done')).toBeTruthy();
+});
+
+test("Enter adds the todo and clears the pill along with the filter", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Pay rent" })]);
+  const input = (await screen.findByTestId("todo-input")) as HTMLInputElement;
+  await userEvent.type(input, "Brand new{Enter}");
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/todos",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ title: "Brand new" }) }),
+    ),
+  );
+  await waitFor(() => expect(input.value).toBe(""));
+  expect(await screen.findByLabelText('Mark "Pay rent" as done')).toBeTruthy();
+});
+
+test("a leading > hands the whole text to the command palette and empties the pill", async () => {
+  setup([]);
+  const opened = vi.fn();
+  window.addEventListener(PALETTE_EVENT, opened);
+  const input = (await screen.findByTestId("todo-input")) as HTMLInputElement;
+  expect(input.placeholder).toBe('Add a todo, search, or type ">" for commands');
+  await userEvent.type(input, "a>b");
+  expect(opened).not.toHaveBeenCalled();
+  await userEvent.clear(input);
+  await userEvent.paste(">theme");
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(takePendingPaletteQuery()).toBe(">theme");
+  expect(input.value).toBe("");
+  window.removeEventListener(PALETTE_EVENT, opened);
+});
+
+test("the Ctrl K button opens the palette with no query", async () => {
+  setup([]);
+  const opened = vi.fn();
+  window.addEventListener(PALETTE_EVENT, opened);
+  await userEvent.click(await screen.findByRole("button", { name: "Open command palette (Ctrl K)" }));
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(takePendingPaletteQuery()).toBe("");
+  window.removeEventListener(PALETTE_EVENT, opened);
+});
+
+test("More options toggles the planning fields", async () => {
+  setup([]);
+  await screen.findByText("No todos yet");
+  expect(screen.queryByTestId("new-todo-due-date")).toBeNull();
+  const more = screen.getByRole("button", { name: "More options" });
+  expect(more).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(more);
+  expect(more).toHaveAttribute("aria-expanded", "true");
+  for (const id of ["new-todo-start-date", "new-todo-due-date", "new-todo-effort", "new-todo-note", "new-todo-tags"]) {
+    expect(screen.getByTestId(id)).toBeTruthy();
+  }
+});
+
+test("a draft planning field opens More options on load", async () => {
+  setDraft("add-todo:due", "2030-01-01");
+  setup([]);
+  expect(((await screen.findByTestId("new-todo-due-date")) as HTMLInputElement).value).toBe("2030-01-01");
+  expect(screen.getByRole("button", { name: "More options" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("the Overdue chip counts overdue rows and toggles a filter on them", async () => {
+  setup([
+    todo({ id: "a", title: "Late", dueDate: "2000-01-01" }),
+    todo({ id: "b", title: "Later", dueDate: "2999-01-01" }),
+  ]);
+  const chip = await screen.findByTestId("quick-overdue");
+  await screen.findAllByTestId("todo-item");
+  expect(chip.textContent).toBe("Overdue 1");
+  expect(chip).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(chip);
+  expect(chip).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getAllByTestId("todo-item")).toHaveLength(1);
+  expect(screen.getByLabelText('Mark "Late" as done')).toBeTruthy();
+});
+
+test("the todo-search box sits in the Filters popover and opens it when focused", async () => {
+  setup([]);
+  const search = await screen.findByTestId("todo-search");
+  expect(screen.queryByTestId("filters-popover")).toBeNull();
+  await userEvent.click(search);
+  expect(await screen.findByTestId("filters-popover")).toContainElement(search);
+});
+
+function ShellProbe() {
+  const { selected } = useShellList();
+  return <p data-testid="shell-list">{selected?.name ?? "none"}</p>;
+}
+
+test("the selected list is told to the shell and forgotten when the page unmounts", async () => {
+  stubFetch([todo({})], [{ id: "l1", name: "Work", createdAt: "x", shareCount: 0 }]);
+  function Harness() {
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        {shown && <HomePage />}
+        <button type="button" onClick={() => setShown(false)}>
+          Leave
+        </button>
+        <ShellProbe />
+      </>
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider>
+        <ShellListProvider>
+          <Harness />
+        </ShellListProvider>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByTestId("shell-list").textContent).toBe("none");
+  await userEvent.click(await screen.findByRole("button", { name: "Work" }));
+  await waitFor(() => expect(screen.getByTestId("shell-list").textContent).toBe("Work"));
+  await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(screen.getByTestId("shell-list").textContent).toBe("none");
 });

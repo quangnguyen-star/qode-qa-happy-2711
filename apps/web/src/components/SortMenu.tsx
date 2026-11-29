@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { ArrowUpDown } from "lucide-react";
+import { useDismiss } from "@/components/FilterBar";
 import { FIELD_LABELS } from "@/lib/format";
 import type { SortDir, SortKey } from "@/lib/api";
 
@@ -15,12 +18,17 @@ export function SortMenu({
   sortBy,
   sortDir,
   onChange,
+  compact = false,
 }: {
   sortBy: SortKey | null;
   sortDir: SortDir;
   onChange: (key: SortKey | null, dir: SortDir) => void;
+  /** An icon button that opens the two selects in a popover (the List page header). */
+  compact?: boolean;
 }) {
-  return (
+  const [open, setOpen] = useState(false);
+  const wrapRef = useDismiss(open, () => setOpen(false));
+  const group = (
     <div role="group" aria-label="Sort todos" className="flex flex-wrap items-center gap-2">
       <label htmlFor="sort-key" className="sr-only">
         Sort by
@@ -53,6 +61,23 @@ export function SortMenu({
         <option value="asc">Ascending</option>
         <option value="desc">Descending</option>
       </select>
+    </div>
+  );
+  if (!compact) return group;
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        className="lh-ib"
+        data-testid="sort-menu-toggle"
+        aria-label="Sort"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <ArrowUpDown aria-hidden="true" />
+      </button>
+      {open && <div className="lh-pop card">{group}</div>}
     </div>
   );
 }

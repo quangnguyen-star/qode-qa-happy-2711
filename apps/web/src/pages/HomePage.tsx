@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DONE_CLASS } from "@/lib/done";
-import { MoreHorizontal } from "lucide-react";
+import { Check, ChevronUp, MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -32,6 +31,9 @@ import { useTodoPanel } from "@/lib/useTodoPanel";
 import { dueState } from "@/lib/due";
 import { DueChip } from "@/components/DueChip";
 import { Tour } from "@/components/Tour";
+import { useShellList } from "@/components/shell/ShellContext";
+import { openCommandPalette } from "@/lib/useShortcuts";
+import "./launcher.css";
 
 const TODOS_KEY = ["todos"] as const;
 const TAGS_KEY = ["tags"] as const;
@@ -57,6 +59,9 @@ export default function HomePage() {
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
 
+  const [moreOpen, setMoreOpen] = useState(() => !!(dueDate || startDate || effort || note || newTags));
+  const { select: selectShellList } = useShellList();
+
   const [selectedList, setSelectedList] = useState<string | null>(null);
   const f = useTodoFilters();
   const { selectedTags, setSelectedTags, searchInput, setSearchInput, search } = f;
@@ -76,6 +81,13 @@ export default function HomePage() {
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
   const stagesQuery = useQuery({ queryKey: ["stages"], queryFn: () => api.listStages() });
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
+
+  // The Today band names the selected list; it reads it from the shell, so tell the shell on every change.
+  const selectedListName = (Array.isArray(lists.data) ? lists.data : []).find((l) => l.id === selectedList)?.name;
+  useEffect(() => {
+    selectShellList(selectedList && selectedListName ? { id: selectedList, name: selectedListName } : null);
+  }, [selectedList, selectedListName, selectShellList]);
+  useEffect(() => () => selectShellList(null), [selectShellList]);
 
   const saveFailed = useSaveFailed();
   const refresh = () =>
@@ -192,6 +204,7 @@ export default function HomePage() {
     const effortText = effortInput && effortInput.validity?.badInput ? "invalid" : effort;
     const found = validate(title, startDate, dueDate, effortText);
     setErrors(found);
+    if ((found.start || found.effort) && !moreOpen) setMoreOpen(true);
     const firstInvalid = (
       [
         [found.title, "new-todo-title"],
@@ -200,7 +213,10 @@ export default function HomePage() {
       ] as const
     ).find(([msg]) => msg);
     if (firstInvalid) {
-      document.getElementById(firstInvalid[1])?.focus();
+      const focusInvalid = () => document.getElementById(firstInvalid[1])?.focus();
+      // A field inside the closed More options card exists only after the next render.
+      if (document.getElementById(firstInvalid[1])) focusInvalid();
+      else window.setTimeout(focusInvalid, 0);
       return;
     }
     const trimmed = title.trim();
@@ -217,111 +233,49 @@ export default function HomePage() {
   }
 
   const today = localToday();
-  const items = (todos.data ?? []).filter(
+  const listed = (todos.data ?? []).filter(
     (t) =>
       !hiddenIds.includes(t.id) &&
       (f.stageIds.length === 0 || f.stageIds.includes(stageIdOf(t) ?? "")) &&
       (f.due === null ||
         (f.due === "overdue" ? !isDoneTodo(t) && !!t.dueDate && t.dueDate < today : t.dueDate === today)),
   );
+  // The input pill doubles as a quick filter: rows narrow to titles containing what is typed.
+  const titleQuery = title.trim().toLowerCase();
+  const items = titleQuery ? listed.filter((t) => t.title.toLowerCase().includes(titleQuery)) : listed;
+  const overdueCount = listed.filter((t) => dueState(t).kind === "overdue").length;
   const filtersActive = f.active;
   const clearFilters = f.clear;
+  const narrowed = filtersActive || titleQuery !== "";
+
+  function onTitleChange(value: string) {
+    // A leading ">" is a command: hand what was typed to the palette and leave the pill empty.
+    if (value.startsWith(">")) {
+      setTitle("");
+      openCommandPalette(value);
+      return;
+    }
+    setTitle(value);
+    revalidate(value, startDate, dueDate, effort);
+  }
 
   return (
-    <Card>
-      <CardContent className="space-y-4 py-6">
-        <div className="flex items-baseline justify-between">
-          <h1 className="text-2xl font-semibold tracking-tight">Todos</h1>
-        </div>
-        <ListsPanel selected={selectedList} onSelect={setSelectedList} />
-        <form onSubmit={onSubmit} noValidate data-tour="add-todo" className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1 basis-60">
-            <Field id="new-todo-title" label="New todo" error={errors.title}>
-              <Input
-                data-testid="todo-input"
-                aria-label="New todo"
-                placeholder="What needs doing?"
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  revalidate(e.target.value, startDate, dueDate, effort);
-                }}
-              />
-            </Field>
-          </div>
-          <Field id="new-todo-start" label={FIELD_LABELS.startDate} error={errors.start}>
-            <Input
-              type="date"
-              className="w-auto max-w-full pointer-coarse:min-h-11"
-              data-testid="new-todo-start-date"
-              aria-label="New todo start date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                revalidate(title, e.target.value, dueDate, effort);
-              }}
-            />
-          </Field>
-          <Field id="new-todo-due" label={FIELD_LABELS.dueDate}>
-            <Input
-              type="date"
-              className="w-auto max-w-full pointer-coarse:min-h-11"
-              data-testid="new-todo-due-date"
-              aria-label="New todo expected end"
-              value={dueDate}
-              onChange={(e) => {
-                setDueDate(e.target.value);
-                revalidate(title, startDate, e.target.value, effort);
-              }}
-            />
-          </Field>
-          <Field id="new-todo-effort" label={FIELD_LABELS.effortHours} error={errors.effort}>
-            <Input
-              type="number"
-              min={0}
-              max={999}
-              step={0.1}
-              className="w-28 pointer-coarse:min-h-11"
-              data-testid="new-todo-effort"
-              aria-label="Planned effort (h)"
-              placeholder="Planned effort (h)"
-              value={effort}
-              onChange={(e) => {
-                setEffort(e.target.value);
-                revalidate(title, startDate, dueDate, e.target.value);
-              }}
-            />
-          </Field>
-          <div className="w-full">
-            <Field id="new-todo-note-field" label="Description">
-              <textarea
-                data-testid="new-todo-note"
-                aria-label="New todo description"
-                placeholder="Description (Markdown supported)"
-                className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
-                rows={2}
-                maxLength={NOTE_MAX}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="min-w-0 flex-1 basis-60">
-            <Field id="new-todo-tags-field" label="Tags" hint="Separate tags with commas">
-              <Input
-                data-testid="new-todo-tags"
-                aria-label="New todo tags"
-                placeholder="Tags (comma-separated)"
-                value={newTags}
-                onChange={(e) => setNewTags(e.target.value)}
-              />
-            </Field>
-          </div>
-          <Button type="submit" variant="primary" className="self-end" disabled={add.isPending}>
-            Add
-          </Button>
-        </form>
+    <div className="lh">
+      <div className="lh-hd">
+        <h1 className="lh-h">Todos</h1>
+        <ListsPanel selected={selectedList} onSelect={setSelectedList}>
+          <button
+            type="button"
+            className="lh-chip lh-chip-over"
+            data-testid="quick-overdue"
+            aria-pressed={f.due === "overdue"}
+            onClick={() => f.toggleDue("overdue")}
+          >
+            Overdue {overdueCount}
+          </button>
+        </ListsPanel>
         <FilterBar
+          compact
           tags={allTags}
           selected={selectedTags}
           search={searchInput}
@@ -334,11 +288,11 @@ export default function HomePage() {
           stageIds={f.stageIds}
           onStageId={f.toggleStageId}
           due={f.due}
-          overdueCount={items.filter((t) => dueState(t).kind === "overdue").length}
           onDue={f.toggleDue}
         >
-          <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
+          <SortMenu compact sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
           <SavedFilters
+            compact
             current={{
               name: "",
               tags: selectedTags,
@@ -351,21 +305,31 @@ export default function HomePage() {
             onApply={f.apply}
           />
         </FilterBar>
-        {confirmDialog}
-        {todos.isError && (
+      </div>
+      {confirmDialog}
+      {todos.isError && (
+        <div className="lh-state">
           <ErrorNotice
             message="We could not load your todos. Check your connection and try again."
             retry={() => void todos.refetch()}
           />
-        )}
-        {todos.isLoading ? (
-          <ListSkeleton rows={4} label="Loading todos" />
-        ) : items.length === 0 && !todos.isError ? (
-          filtersActive ? (
+        </div>
+      )}
+      {todos.isLoading ? (
+        <ListSkeleton rows={4} label="Loading todos" />
+      ) : items.length === 0 && !todos.isError ? (
+        <div className="lh-state">
+          {narrowed ? (
             <EmptyState
               title="No todos match"
               body="Nothing fits the current search and filters."
-              action={{ label: "Clear filters", onClick: clearFilters }}
+              action={{
+                label: "Clear filters",
+                onClick: () => {
+                  clearFilters();
+                  setTitle("");
+                },
+              }}
             />
           ) : (
             <EmptyState
@@ -376,67 +340,73 @@ export default function HomePage() {
                 onClick: () => document.getElementById("new-todo-title")?.focus(),
               }}
             />
-          )
-        ) : (
-          <ul className="space-y-2">
-            {items.map((item, index) => {
-              const t = item;
-              const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
-              return (
+          )}
+        </div>
+      ) : (
+        <ul className="lh-list">
+          {items.map((t, index) => {
+            const done = isDoneTodo(t);
+            const overdue = !done && !!t.dueDate && t.dueDate < today;
+            return (
               <li
                 key={t.id}
                 data-testid="todo-item"
                 data-tour={index === 0 ? "todo-item" : undefined}
                 data-todo-id={t.id}
-                className="rounded-md border border-[var(--color-input)] px-3 py-2"
+                className={`lh-item${panel.openId === t.id ? " is-open" : ""}`}
               >
-                <div data-testid="todo-row" data-row-id={t.id} className={`flex flex-wrap items-center gap-x-1 gap-y-1 sm:flex-nowrap sm:gap-3 ${isDoneTodo(t) ? "opacity-60" : ""}`}>
-                  <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center sm:size-auto">
+                <div
+                  data-testid="todo-row"
+                  data-row-id={t.id}
+                  data-done={done ? "true" : undefined}
+                  className="lh-row flex flex-wrap items-center sm:flex-nowrap"
+                >
+                  <label className="lh-tile">
                     <input
                       type="checkbox"
-                      className="size-6 shrink-0 sm:size-5"
+                      className="lh-tile-in"
+                      data-hit-area
                       data-testid="todo-done"
                       aria-label={`Mark "${t.title}" as done`}
-                      checked={isDoneTodo(t)}
+                      checked={done}
                       onChange={() => void onToggle(t)}
                     />
+                    <span aria-hidden="true" className="lh-tile-face">
+                      {done ? (
+                        <Check strokeWidth={3} />
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                          <path d="M12 12h.01" />
+                        </svg>
+                      )}
+                    </span>
                   </label>
-                  <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                  <div
-                    data-testid="todo-row-open"
-                    className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1"
-                    {...panel.rowProps(t.id)}
-                  >
-                    <OpenTodoButton
-                      todoId={t.id}
-                      title={t.title}
-                      className={`line-clamp-2 w-full min-w-0 break-words sm:w-auto sm:flex-1 sm:basis-48 ${isDoneTodo(t) ? DONE_CLASS : ""}`}
-                    />
-                    {t.dueDate && (
-                      <span
-                        data-testid="todo-row-end-chip"
-                        title={FIELD_LABELS.dueDate}
-                        className={`inline-flex shrink-0 items-center rounded-full border border-[var(--color-input)] px-2 text-xs ${overdue ? "border-[var(--color-destructive)] text-[var(--color-destructive)]" : ""}`}
-                      >
-                        {FIELD_LABELS.dueDate}: {formatDate(t.dueDate)}
-                      </span>
-                    )}
-                    <DueChip todo={t} />
-                    {(t.tags ?? []).map((tag) => (
-                      <span
-                        key={tag}
-                        data-testid={`todo-row-tag-${t.id}-${tag}`}
-                        className="inline-flex shrink-0 items-center rounded-full bg-[var(--color-muted)] px-2 text-xs"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                    {!!t.subtaskCount && (
-                      <span data-testid="todo-row-progress" data-progress-for={t.id}>
-                        <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
-                      </span>
-                    )}
+                  <div data-testid="todo-row-open" className="lh-body" {...panel.rowProps(t.id)}>
+                    <OpenTodoButton todoId={t.id} title={t.title} className={`lh-ttl ${done ? DONE_CLASS : ""}`} />
+                    <div className="lh-sub">
+                      {t.dueDate && (
+                        <span
+                          data-testid="todo-row-end-chip"
+                          title={FIELD_LABELS.dueDate}
+                          className={overdue ? "lh-over" : undefined}
+                        >
+                          {FIELD_LABELS.dueDate}: {formatDate(t.dueDate)}
+                        </span>
+                      )}
+                      <DueChip todo={t} plain />
+                      {(t.tags ?? []).map((tag) => (
+                        <span key={tag} data-testid={`todo-row-tag-${t.id}-${tag}`}>
+                          #{tag}
+                        </span>
+                      ))}
+                      {!!t.subtaskCount && (
+                        <span data-testid="todo-row-progress" data-progress-for={t.id}>
+                          <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} variant="dot" />
                   <Button
                     type="button"
                     variant="outline"
@@ -453,40 +423,153 @@ export default function HomePage() {
                     data-testid="todo-actions"
                     className={`${actionsFor === t.id ? "flex" : "hidden"} w-full items-center justify-end gap-2 sm:contents`}
                   >
-                  <select
-                    data-testid="todo-move"
-                    aria-label={`Move to list for "${t.title}"`}
-                    className="h-8 max-w-32 shrink-0 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-xs pointer-coarse:min-h-11"
-                    value={t.listId ?? ""}
-                    onChange={(e) => move.mutate({ id: t.id, listId: e.target.value || null })}
-                  >
-                    <option value="">No list</option>
-                    {(Array.isArray(lists.data) ? lists.data : []).map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    data-testid="todo-delete"
-                    aria-label={`Delete "${t.title}"`}
-                    onClick={() => setDeleting({ id: t.id, title: t.title })}
-                  >
-                    Delete
-                  </Button>
+                    <select
+                      data-testid="todo-move"
+                      aria-label={`Move to list for "${t.title}"`}
+                      className="lh-act h-8 max-w-24 shrink-0 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-xs pointer-coarse:min-h-11"
+                      value={t.listId ?? ""}
+                      onChange={(e) => move.mutate({ id: t.id, listId: e.target.value || null })}
+                    >
+                      <option value="">No list</option>
+                      {(Array.isArray(lists.data) ? lists.data : []).map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="lh-act"
+                      data-testid="todo-delete"
+                      aria-label={`Delete "${t.title}"`}
+                      onClick={() => setDeleting({ id: t.id, title: t.title })}
+                    >
+                      Delete
+                    </Button>
                   </div>
                 </div>
               </li>
-              );
-            })}
-          </ul>
+            );
+          })}
+        </ul>
+      )}
+      <form onSubmit={onSubmit} noValidate data-tour="add-todo" className="lh-compose">
+        {moreOpen && (
+          <div id="new-todo-more" className="card lh-more">
+            <Field id="new-todo-start" label={FIELD_LABELS.startDate} error={errors.start}>
+              <Input
+                type="date"
+                className="w-auto max-w-full pointer-coarse:min-h-11"
+                data-testid="new-todo-start-date"
+                aria-label="New todo start date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  revalidate(title, e.target.value, dueDate, effort);
+                }}
+              />
+            </Field>
+            <Field id="new-todo-due" label={FIELD_LABELS.dueDate}>
+              <Input
+                type="date"
+                className="w-auto max-w-full pointer-coarse:min-h-11"
+                data-testid="new-todo-due-date"
+                aria-label="New todo expected end"
+                value={dueDate}
+                onChange={(e) => {
+                  setDueDate(e.target.value);
+                  revalidate(title, startDate, e.target.value, effort);
+                }}
+              />
+            </Field>
+            <Field id="new-todo-effort" label={FIELD_LABELS.effortHours} error={errors.effort}>
+              <Input
+                type="number"
+                min={0}
+                max={999}
+                step={0.1}
+                className="w-28 pointer-coarse:min-h-11"
+                data-testid="new-todo-effort"
+                aria-label="Planned effort (h)"
+                placeholder="Planned effort (h)"
+                value={effort}
+                onChange={(e) => {
+                  setEffort(e.target.value);
+                  revalidate(title, startDate, dueDate, e.target.value);
+                }}
+              />
+            </Field>
+            <div className="w-full">
+              <Field id="new-todo-note-field" label="Description">
+                <textarea
+                  data-testid="new-todo-note"
+                  aria-label="New todo description"
+                  placeholder="Description (Markdown supported)"
+                  className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+                  rows={2}
+                  maxLength={NOTE_MAX}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="min-w-0 flex-1 basis-60">
+              <Field id="new-todo-tags-field" label="Tags" hint="Separate tags with commas">
+                <Input
+                  data-testid="new-todo-tags"
+                  aria-label="New todo tags"
+                  placeholder="Tags (comma-separated)"
+                  value={newTags}
+                  onChange={(e) => setNewTags(e.target.value)}
+                />
+              </Field>
+            </div>
+            <Button type="submit" variant="primary" disabled={add.isPending}>
+              Add
+            </Button>
+          </div>
         )}
-        <TodoPanel />
-        <Tour />
-      </CardContent>
-    </Card>
+        <div className="lh-pill">
+          <Search aria-hidden="true" />
+          <label htmlFor="new-todo-title" className="sr-only">
+            New todo
+          </label>
+          <input
+            id="new-todo-title"
+            className="lh-input"
+            data-testid="todo-input"
+            aria-label="New todo"
+            aria-invalid={errors.title ? true : undefined}
+            aria-describedby={errors.title ? "new-todo-title-error" : undefined}
+            autoComplete="off"
+            placeholder={'Add a todo, search, or type ">" for commands'}
+            value={title}
+            onChange={(e) => onTitleChange(e.target.value)}
+          />
+          <button
+            type="button"
+            className="lh-pill-btn"
+            aria-label="More options"
+            aria-expanded={moreOpen}
+            aria-controls={moreOpen ? "new-todo-more" : undefined}
+            onClick={() => setMoreOpen((v) => !v)}
+          >
+            <ChevronUp aria-hidden="true" />
+          </button>
+          <button type="button" className="lh-kbd" aria-label="Open command palette (Ctrl K)" onClick={() => openCommandPalette()}>
+            Ctrl K
+          </button>
+        </div>
+        {errors.title && (
+          <p id="new-todo-title-error" className="lh-err">
+            {errors.title}
+          </p>
+        )}
+      </form>
+      <TodoPanel />
+      <Tour />
+    </div>
   );
 }
