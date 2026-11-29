@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { ApiError, api } from "@/lib/api";
 import { PASSWORD_MIN, PASSWORD_REQUIRED } from "@/lib/messages";
 import { PasswordInput } from "./AuthPage";
+import "./account.css";
 
 // Route: /reset-password?token=... (registered in App.tsx by the route owner).
 export default function ResetPasswordPage() {
@@ -38,19 +39,19 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div data-testid="auth-card" className="mx-auto w-full max-w-[400px] space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
+    <div data-testid="auth-card" className="auth-form">
+      <h1 className="h h1">Choose a new password</h1>
       {reset.isSuccess ? (
-        <div className="space-y-3">
-          <p role="status" data-testid="reset-done" className="text-sm">
+        <>
+          <p role="status" data-testid="reset-done">
             Your password has been reset.
           </p>
-          <Link href="/login" className="inline-flex min-h-11 items-center underline">
+          <Link href="/login" className="link">
             Log in
           </Link>
-        </div>
+        </>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="space-y-3">
+        <form onSubmit={onSubmit} noValidate>
           <Field id="password" label="New password" error={fieldError} hint={PASSWORD_MIN}>
             <PasswordInput
               id="password"

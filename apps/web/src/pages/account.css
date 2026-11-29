@@ -1,0 +1,189 @@
+/* Profile and the signed-out forms of the whole-app design, ported from docs/design/whole-app/Main.dc.html (the .pf-*
+   rules at 172-187, .h1 and .small, and the auth markup at 828-850). The page surface (.plain, .card), the buttons,
+   inputs and fields are ui/blocks.css; the signed-out card itself is AppShell's, so the auth forms below render only
+   its content. .h1 and .small are scoped to the two roots because the design defines them globally and no other
+   stylesheet here does.
+   The layer order is restated so the file cannot lower itself below base if it is ever imported first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .pf .h1,
+  .auth-form .h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .pf .small {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  /* Profile: hero, the two boxes, and the delete zone */
+  .pf-hero {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 18px;
+    background: var(--muted);
+    border: 0;
+    border-radius: calc(var(--R) - 4px);
+  }
+  .pf-av {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 999px;
+    flex: none;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 26px;
+    font-weight: 600;
+  }
+  .pf-id {
+    flex: 1;
+    min-width: 180px;
+  }
+  .pf-id .small {
+    margin-top: 4px;
+  }
+  .pf-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .pf-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--muted);
+    border: 0;
+    border-radius: calc(var(--R) - 4px);
+  }
+  :root[data-style="terminal"] .pf-box {
+    border: 1px solid var(--border);
+  }
+  .pf-bh,
+  .pf-dh {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .pf-bh h2,
+  .pf-dh h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .pf-bh > div,
+  .pf-dh > div {
+    flex: 1;
+  }
+  .pf-ic {
+    display: inline-flex;
+    flex: none;
+    color: var(--primary);
+  }
+  .pf-ic.dz {
+    color: var(--due-over);
+  }
+  .pf-ro {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+  .pf-ro span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pf-pw {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .pf-act {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 2px;
+  }
+  .pf-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--primary);
+  }
+  .pf-danger {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--muted);
+    border: 0;
+    border-radius: calc(var(--R) - 4px);
+  }
+  .pf-danger h2 {
+    color: var(--due-over);
+  }
+  .pf-delf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    animation: m-up 0.18s ease-out;
+  }
+  .pf-delc {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  /* Auth: the form content of the signed-out card. The wrapper keeps its 400px cap on its own, so it holds whatever
+     the card around it is. */
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+  .auth-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .auth-form p {
+    margin: 0;
+  }
+  .auth-form > .link {
+    align-self: flex-start;
+    font-size: 14px;
+  }
+  .auth-form .muted {
+    color: var(--muted-foreground);
+  }
+  .pw-row {
+    display: flex;
+    gap: 6px;
+  }
+  .pw-row .inp {
+    flex: 1;
+  }
+}

@@ -2,6 +2,10 @@ export const EMAIL_REQUIRED = "Email is required";
 export const PASSWORD_REQUIRED = "Password is required";
 export const EMAIL_INVALID = "Enter a valid email address";
 export const PASSWORD_MIN = "At least 8 characters";
+export const PASSWORD_CONFIRM_REQUIRED = "Confirm your new password";
+export const PASSWORD_MISMATCH = "Passwords do not match";
+export const PASSWORD_SAME = "New password must be different from the current one";
+export const FORGOT_CONFIRMATION = "If that email has an account, we sent a link";
 
 export const TOAST_DISMISS = "Dismiss notification";
 export const TOAST_UNDO = "Undo";

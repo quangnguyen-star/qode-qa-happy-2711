@@ -9,7 +9,8 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import { ME_KEY } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
-import { EMAIL_INVALID, EMAIL_REQUIRED, PASSWORD_MIN, PASSWORD_REQUIRED } from "@/lib/messages";
+import { EMAIL_INVALID, EMAIL_REQUIRED, FORGOT_CONFIRMATION, PASSWORD_MIN, PASSWORD_REQUIRED } from "@/lib/messages";
+import "./account.css";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -25,8 +26,6 @@ function validatePassword(value: string, isLogin: boolean): string | undefined {
   if (!value) return PASSWORD_REQUIRED;
   return !isLogin && value.length < 8 ? PASSWORD_MIN : undefined;
 }
-
-export const FORGOT_CONFIRMATION = "If that email has an account, we sent a link";
 
 export function PasswordInput({
   id,
@@ -49,7 +48,7 @@ export function PasswordInput({
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="flex gap-2">
+    <div className="pw-row">
       <Input
         id={id}
         name={name}
@@ -153,9 +152,9 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
   if (isLogin && forgot) return <ForgotForm onBack={() => setForgot(false)} />;
 
   return (
-    <div data-testid="auth-card" className="mx-auto w-full max-w-[400px] space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{isLogin ? "Log in" : "Sign up"}</h1>
-      <form onSubmit={onSubmit} noValidate className="space-y-3">
+    <div data-testid="auth-card" className="auth-form">
+      <h1 className="h h1">{isLogin ? "Log in" : "Sign up"}</h1>
+      <form onSubmit={onSubmit} noValidate>
         <Field id="email" label="Email" error={fieldErrors.email}>
           <Input
             data-testid="email"
@@ -192,13 +191,13 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </Button>
       </form>
       {isLogin && (
-        <button type="button" className="min-h-11 text-sm underline" onClick={() => setForgot(true)}>
+        <button type="button" className="link" onClick={() => setForgot(true)}>
           Forgot password
         </button>
       )}
-      <p className="text-sm text-[var(--color-muted-foreground)]">
+      <p className="muted">
         {isLogin ? "No account yet? " : "Already have an account? "}
-        <Link href={isLogin ? "/signup" : "/login"} className="inline-flex min-h-11 items-center underline">
+        <Link href={isLogin ? "/signup" : "/login"} className="link">
           {isLogin ? "Sign up" : "Log in"}
         </Link>
       </p>
@@ -229,14 +228,14 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div data-testid="auth-card" className="mx-auto w-full max-w-[400px] space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
+    <div data-testid="auth-card" className="auth-form">
+      <h1 className="h h1">Reset your password</h1>
       {sent ? (
-        <p role="status" data-testid="forgot-sent" className="text-sm">
+        <p role="status" data-testid="forgot-sent">
           {FORGOT_CONFIRMATION}
         </p>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="space-y-3">
+        <form onSubmit={onSubmit} noValidate>
           <Field id="email" label="Email" error={emailError}>
             <Input
               data-testid="email"
@@ -252,7 +251,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
           </Button>
         </form>
       )}
-      <button type="button" className="min-h-11 text-sm underline" onClick={onBack}>
+      <button type="button" className="link" onClick={onBack}>
         Back to log in
       </button>
     </div>
