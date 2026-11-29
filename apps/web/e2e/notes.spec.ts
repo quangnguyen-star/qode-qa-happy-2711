@@ -8,22 +8,26 @@ test("add, edit, sanitize and clear a note", async ({ page }) => {
   await page.getByTestId("submit").click();
   await expect(page).toHaveURL(/\/$/);
 
+  await page.getByRole("button", { name: "New todo" }).click();
   await page.getByTestId("todo-input").fill("Plan trip");
   await page.getByTestId("new-todo-note").fill("**bold** and *italic*\n\n- one\n- two");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: 'Open details for "Plan trip"' }).click();
 
   const note = page.getByTestId("todo-note");
   await expect(note.locator("strong")).toHaveText("bold");
   await expect(note.locator("em")).toHaveText("italic");
   await expect(note.locator("li")).toHaveCount(2);
 
-  await page.getByTestId("todo-note-edit").click();
-  await page.getByTestId("todo-note-input").fill("<script>alert(1)</script>[x](javascript:alert(1))");
-  await page.getByTestId("todo-note-save").click();
+  // The details panel edits the note in place and saves when the field loses focus.
+  const input = page.getByTestId("todo-note-input-details");
+  await input.fill("<script>alert(1)</script>[x](javascript:alert(1))");
+  await input.blur();
   await expect(page.getByTestId("todo-note")).toBeVisible();
   await expect(page.locator("[data-testid=todo-note] script")).toHaveCount(0);
   await expect(page.locator("[data-testid=todo-note] a[href^='javascript:']")).toHaveCount(0);
 
-  await page.getByTestId("todo-note-clear").click();
+  await input.fill("");
+  await input.blur();
   await expect(page.getByTestId("todo-note")).toHaveCount(0);
 });

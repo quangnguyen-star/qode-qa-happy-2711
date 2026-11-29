@@ -32,8 +32,13 @@ const STAGES = [
   { id: "s-fin", name: "Shipped", color: "#00aa00", position: 1, category: "done", allowedNext: null },
 ];
 
-function stubFetch(todos: unknown[], lists: unknown[] = [], tags: string[] = []) {
+function stubFetch(todos: unknown[], lists: unknown[] = [], tags: string[] = [], annotations: unknown[] = []) {
   const fetchMock = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/annotations?view=list") return new Response(JSON.stringify(annotations), { status: 200 });
+    if (path.startsWith("/api/annotations/") && init?.method === "PUT") {
+      const saved = { id: "n1", todoId: path.split("/")[3], view: "list", body: JSON.parse(String(init.body)).body, createdAt: "x", updatedAt: "x" };
+      return new Response(JSON.stringify(saved), { status: 200 });
+    }
     if (path === "/api/lists") return new Response(JSON.stringify(lists), { status: 200 });
     if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
     if (path === "/api/tags") return new Response(JSON.stringify(tags), { status: 200 });
@@ -48,8 +53,8 @@ function stubFetch(todos: unknown[], lists: unknown[] = [], tags: string[] = [])
 const HIDE_DONE: ShellPrefs = { hideDone: true, focus: false, compact: false };
 const SHOW_DONE: ShellPrefs = { hideDone: false, focus: false, compact: false };
 
-function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = [], prefs?: ShellPrefs) {
-  const fetchMock = stubFetch(todos, lists, tags);
+function setup(todos: unknown[], lists: unknown[] = [], tags: string[] = [], prefs?: ShellPrefs, annotations: unknown[] = []) {
+  const fetchMock = stubFetch(todos, lists, tags, annotations);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
@@ -291,13 +296,15 @@ test("a row shows checkbox, flag, title, due pill, tags without a hash, progress
         ? "flag"
         : el.matches('[data-testid="todo-row-open"]')
           ? "body"
-          : el.matches('[data-testid="todo-move"]')
-            ? "move"
-            : el.matches('[data-testid="todo-delete"]')
-              ? "delete"
-              : "other",
+          : el.querySelector('[data-testid="annotate-button"]')
+            ? "annotate"
+            : el.matches('[data-testid="todo-move"]')
+              ? "move"
+              : el.matches('[data-testid="todo-delete"]')
+                ? "delete"
+                : "other",
   );
-  expect(order).toEqual(["checkbox", "flag", "body", "move", "delete"]);
+  expect(order).toEqual(["checkbox", "flag", "body", "annotate", "move", "delete"]);
   expect(within(row).getByLabelText('Mark "Alpha" as done')).toHaveClass("ck");
   expect(within(row).getByLabelText('Priority of "Alpha": High')).toHaveClass("flag", "p-high");
   expect(within(row).getByTestId("open-todo-a").className).toContain("lh-ttl");
@@ -309,6 +316,37 @@ test("a row shows checkbox, flag, title, due pill, tags without a hash, progress
   expect(screen.queryByTestId("todo-due-date")).toBeNull();
   expect(screen.queryByTestId("todo-start-date")).toBeNull();
   expect(screen.queryByLabelText('Planned effort (h) for "Alpha"')).toBeNull();
+});
+
+test("each row has an Annotate control that stays in the DOM, and a list note marks only its row", async () => {
+  const fetchMock = setup(
+    [todo({ id: "a", title: "Alpha" }), todo({ id: "b", title: "Beta" })],
+    [],
+    [],
+    undefined,
+    [{ id: "n1", todoId: "a", view: "list", body: "list note", createdAt: "x", updatedAt: "x" }],
+  );
+  const alpha = await screen.findByRole("button", { name: 'Annotate "Alpha"' });
+  const beta = screen.getByRole("button", { name: 'Annotate "Beta"' });
+  expect(screen.getAllByTestId("annotate-button")).toHaveLength(2);
+  expect(fetchMock.mock.calls.some(([path]) => path === "/api/annotations?view=list")).toBe(true);
+  expect(await screen.findAllByTestId("annotation-marker")).toHaveLength(1);
+  expect(screen.getByLabelText('Annotation for "Alpha"')).toBeTruthy();
+  expect(alpha.closest("[data-no-panel]")).toHaveAttribute("data-annotated");
+  expect(beta.closest("[data-no-panel]")).not.toHaveAttribute("data-annotated");
+});
+
+test("Annotate on a row saves a list annotation and does not open the panel", async () => {
+  const fetchMock = setup([todo({ id: "a", title: "Alpha" })]);
+  await userEvent.click(await screen.findByRole("button", { name: 'Annotate "Alpha"' }));
+  await userEvent.type(screen.getByLabelText('Annotation text for "Alpha"'), "first thought");
+  await userEvent.click(screen.getByRole("button", { name: 'Save annotation for "Alpha"' }));
+  await waitFor(() => {
+    const put = fetchMock.mock.calls.find(([path, init]) => path === "/api/annotations/a/list" && init?.method === "PUT");
+    expect(JSON.parse(put?.[1].body)).toEqual({ body: "first thought" });
+  });
+  expect(await screen.findByLabelText('Annotation for "Alpha"')).toBeTruthy();
+  expect(window.location.search).not.toContain("todo=");
 });
 
 test("a done row dims and strikes its title, and an open one does not", async () => {

@@ -7,7 +7,7 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Icon } from "@/components/ui/icon";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Tag } from "@/components/ui/tag";
-import { api, type DueTodo } from "@/lib/api";
+import { api, type DueTodo, type Stage } from "@/lib/api";
 import { dayInZone, useDayTick } from "@/lib/due";
 import { browserTimeZone, formatDate } from "@/lib/format";
 import {
@@ -167,12 +167,15 @@ interface BodyProps {
   /** Names of the user's lists in their order; null while they load or when they could not be loaded. */
   listNames: ReadonlyMap<string, string> | null;
   listsFailed: boolean;
+  /** The user's stages; null while they load or when they could not be loaded. */
+  stages: readonly Stage[] | null;
+  stagesFailed: boolean;
   onOpen: (todo: DueTodo, from: HTMLElement) => void;
 }
 
-function Body({ todos, today, listNames, listsFailed, onOpen }: BodyProps) {
+function Body({ todos, today, listNames, listsFailed, stages, stagesFailed, onOpen }: BodyProps) {
   const k = kpis(todos, today);
-  const stages = pipeline(todos);
+  const stageRows = pipeline(todos, stages ?? []);
   const lists = listNames ? byList(todos, listNames) : [];
   const priorities = openByPriority(todos);
   const upcoming = dueThisWeek(todos, today);
@@ -193,21 +196,29 @@ function Body({ todos, today, listNames, listsFailed, onOpen }: BodyProps) {
           <div className="pg-sh">
             <h2>Pipeline</h2>
           </div>
-          <div className="pg-seg" role="img" aria-label={stages.map((s) => `${s.name} ${s.count}`).join(", ")}>
-            {stages.map((s) => (
-              <span key={s.id} style={{ width: `${s.percent}%`, background: s.tone }} />
-            ))}
-          </div>
-          <div className="pg-rows">
-            {stages.map((s) => (
-              <div key={s.id} className="pg-row" data-testid={`progress-stage-${s.id}`}>
-                <i className="dot2" style={{ background: s.tone }} />
-                <span className="pg-name">{s.name}</span>
-                <span className="muted">{s.hours} h</span>
-                <b>{s.count}</b>
+          {stagesFailed && <p className="pg-note">Stages with no todos could not be listed.</p>}
+          {!stages && !stagesFailed && <Skeleton className="h-16 w-full" />}
+          {(stages || stagesFailed) && (
+            <>
+              <div className="pg-seg" role="img" aria-label={stageRows.map((s) => `${s.name} ${s.count}`).join(", ")}>
+                {stageRows
+                  .filter((s) => s.count > 0)
+                  .map((s) => (
+                    <span key={s.id} style={{ width: `${s.percent}%`, background: s.tone }} />
+                  ))}
               </div>
-            ))}
-          </div>
+              <div className="pg-rows">
+                {stageRows.map((s) => (
+                  <div key={s.id} className="pg-row" data-testid={`progress-stage-${s.id}`}>
+                    <i className="dot2" style={{ background: s.tone }} />
+                    <span className="pg-name">{s.name}</span>
+                    <span className="muted">{s.hours} h</span>
+                    <b>{s.count}</b>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </section>
         <section className="pg-box">
           <div className="pg-sh">
@@ -339,6 +350,7 @@ export default function ProgressPage() {
     refetchInterval: 15_000,
   });
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
+  const stages = useQuery({ queryKey: ["stages"], queryFn: () => api.listStages() });
   const panel = useTodoPanel();
 
   // The figures are relative to today, so they recompute when the day turns over.
@@ -399,6 +411,8 @@ export default function ProgressPage() {
             today={today}
             listNames={listNames}
             listsFailed={lists.isError}
+            stages={stages.data ?? null}
+            stagesFailed={stages.isError && !stages.data}
             onOpen={(todo, from) => panel.open(todo.id, from)}
           />
         )}

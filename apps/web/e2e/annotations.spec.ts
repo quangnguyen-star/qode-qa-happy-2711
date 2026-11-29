@@ -8,11 +8,16 @@ async function signUp(page: Page, email: string) {
   await expect(page).toHaveURL(/\/$/);
 }
 
+async function addTodo(page: Page, title: string) {
+  await page.getByRole("button", { name: "New todo" }).click();
+  await page.getByTestId("todo-input").fill(title);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+}
+
 test("create, reload, edit and delete a list annotation", async ({ page }) => {
   const title = `Annotate me ${Date.now()}`;
   await signUp(page, `qa+${Date.now()}@example.com`);
-  await page.getByTestId("todo-input").fill(title);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await addTodo(page, title);
 
   await page.getByRole("button", { name: `Annotate "${title}"` }).click();
   await page.getByLabel(`Annotation text for "${title}"`).fill("first thought");
@@ -47,8 +52,7 @@ test("a second user does not see the first user's annotation", async ({ browser 
   const title = `Private ${Date.now()}`;
   const first = await (await browser.newContext()).newPage();
   await signUp(first, `qa+a${Date.now()}@example.com`);
-  await first.getByTestId("todo-input").fill(title);
-  await first.getByRole("button", { name: "Add", exact: true }).click();
+  await addTodo(first, title);
   await first.getByRole("button", { name: `Annotate "${title}"` }).click();
   await first.getByLabel(`Annotation text for "${title}"`).fill("secret");
   await first.getByRole("button", { name: `Save annotation for "${title}"` }).click();
@@ -56,8 +60,7 @@ test("a second user does not see the first user's annotation", async ({ browser 
 
   const second = await (await browser.newContext()).newPage();
   await signUp(second, `qa+b${Date.now()}@example.com`);
-  await second.getByTestId("todo-input").fill(title);
-  await second.getByRole("button", { name: "Add", exact: true }).click();
+  await addTodo(second, title);
   await expect(second.getByRole("button", { name: `Annotate "${title}"` })).toBeVisible();
   await expect(second.getByRole("button", { name: `Annotation for "${title}"` })).toHaveCount(0);
 });

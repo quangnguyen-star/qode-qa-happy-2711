@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DueTodo, StageCategory } from "./api";
+import type { DueTodo, Stage, StageCategory } from "./api";
 import {
   CHART_HEIGHT,
   NO_LIST_NAME,
@@ -290,6 +290,45 @@ describe("pipeline", () => {
 
   it("is empty with no todos", () => {
     expect(pipeline([])).toEqual([]);
+  });
+
+  describe("with the stage list", () => {
+    const WORKFLOW: Stage[] = (["backlog", "not_started", "in_progress", "done", "cancelled"] as StageCategory[]).map(
+      (category, position) => ({ ...STAGES[category], position, allowedNext: null }),
+    );
+
+    it("lists every stage, the empty ones with 0, counting from the todos", () => {
+      const rows = pipeline(
+        [finished("2026-11-29", { effortHours: 3 }), todo("in_progress", { effortHours: 1.5 }), todo("in_progress", { effortHours: 1 })],
+        WORKFLOW,
+      );
+      expect(rows.map((r) => r.name)).toEqual(["Ideas", "To do", "Doing", "Shipped", "Dropped"]);
+      expect(rows.map((r) => r.count)).toEqual([0, 0, 2, 1, 0]);
+      expect(rows.map((r) => r.hours)).toEqual([0, 0, 2.5, 3, 0]);
+      expect(rows.map((r) => r.percent)).toEqual([0, 0, 66.67, 33.33, 0]);
+    });
+
+    it("lists every stage with 0 when there are no todos", () => {
+      const rows = pipeline([], WORKFLOW);
+      expect(rows.map((r) => r.count)).toEqual([0, 0, 0, 0, 0]);
+      expect(rows.map((r) => r.hours)).toEqual([0, 0, 0, 0, 0]);
+    });
+
+    it("follows the stages' position, not their category", () => {
+      const reversed = WORKFLOW.map((stage, i) => ({ ...stage, position: WORKFLOW.length - i }));
+      expect(pipeline([todo("done")], reversed).map((r) => r.name)).toEqual(["Dropped", "Shipped", "Doing", "To do", "Ideas"]);
+    });
+
+    it("gives an empty stage still on its seeded colour the theme tone of its category", () => {
+      const row = pipeline([], WORKFLOW).find((r) => r.id === STAGES.in_progress.id);
+      expect(row?.tone).toContain("var(--primary)");
+    });
+
+    it("keeps the row of a stage a todo holds that the list lacks, after the listed ones", () => {
+      const rows = pipeline([todo("cancelled"), todo("not_started")], WORKFLOW.filter((s) => s.category !== "cancelled"));
+      expect(rows.map((r) => r.name)).toEqual(["Ideas", "To do", "Doing", "Shipped", "Dropped"]);
+      expect(rows.map((r) => r.count)).toEqual([0, 1, 0, 0, 1]);
+    });
   });
 });
 

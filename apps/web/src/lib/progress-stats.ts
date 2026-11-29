@@ -1,7 +1,7 @@
-import type { DueTodo, Priority } from "./api";
+import type { DueTodo, Priority, Stage } from "./api";
 import { safeDateFormat } from "./format";
 import { isCancelledTodo, isDoneTodo } from "./stage";
-import { isOpenTodo, stageSegments, type StageSegment } from "./today";
+import { isOpenTodo, stageSegments, stageTone, type StageSegment } from "./today";
 
 /** Days the chart, the Completed figure and the throughput cover, ending today. */
 export const WINDOW_DAYS = 14;
@@ -210,9 +210,28 @@ export interface PipelineRow extends StageSegment {
   hours: number;
 }
 
-/** One row per stage that holds a todo, in workflow order: its share of the todos, its count and its planned effort. */
-export function pipeline(todos: DueTodo[]): PipelineRow[] {
-  return stageSegments(todos).map((segment) => ({
+/**
+ * One row per stage, in workflow order (the stages' own `position`): its share of the todos, its count and its
+ * planned effort. Counts come from the todos, so a stage with none is a 0 row. Without the stage list the rows are
+ * the stages that hold a todo, ordered by category. A stage a todo holds that the list lacks keeps its row last, so
+ * the counts still add up.
+ */
+export function pipeline(todos: DueTodo[], stages: readonly Stage[] = []): PipelineRow[] {
+  const held = stageSegments(todos);
+  const heldById = new Map(held.map((s) => [s.id, s] as const));
+  const listed: StageSegment[] = [...stages]
+    .sort((a, b) => a.position - b.position)
+    .map((stage) => ({
+      id: stage.id,
+      name: stage.name,
+      category: stage.category,
+      tone: stageTone(stage),
+      count: heldById.get(stage.id)?.count ?? 0,
+      percent: heldById.get(stage.id)?.percent ?? 0,
+    }));
+  const known = new Set(listed.map((s) => s.id));
+  const segments = stages.length ? [...listed, ...held.filter((s) => !known.has(s.id))] : held;
+  return segments.map((segment) => ({
     ...segment,
     hours: roundTenth(sumEffort(todos.filter((t) => t.stage?.id === segment.id))),
   }));

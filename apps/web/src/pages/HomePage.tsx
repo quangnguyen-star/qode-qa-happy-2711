@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DONE_CLASS } from "@/lib/done";
 import { useEffect, useRef, useState } from "react";
+import { AnnotateControl } from "@/components/Annotation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirmDelete } from "@/components/ui/confirm-dialog";
@@ -26,6 +27,7 @@ import { markedTitleDoneMessage, reopenedMessage, useConfirmDone } from "@/lib/c
 import { openNewTodo, useNewTodoRequest } from "@/lib/newTodo";
 import { patchCached, patchTodo } from "@/lib/optimistic";
 import { DEFAULT_PAGE_SIZE, pageWindow, type PageSize } from "@/lib/pager";
+import { useAnnotations } from "@/lib/useAnnotations";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
@@ -38,6 +40,11 @@ import "./launcher.css";
 
 const TODOS_KEY = ["todos"] as const;
 const TAGS_KEY = ["tags"] as const;
+
+// Annotate is a hover action: on a hover-capable wide screen it fades in with the row's hover or focus and stays drawn
+// once the row has a note. It stays in the DOM and in the tab order either way, so a locator resolves it unrevealed.
+const NOTE_REVEAL =
+  "inline-flex transition-opacity [@media(hover:hover)_and_(min-width:640px)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-[annotated]:opacity-100";
 
 /** A just-ticked todo stays on screen this long, settling, before Hide done takes it out of the list. */
 const SETTLE_MS = 900;
@@ -84,6 +91,7 @@ export default function HomePage() {
   }, [tagsQuery.data]);
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
   const stagesQuery = useQuery({ queryKey: ["stages"], queryFn: () => api.listStages() });
+  const { annotationFor } = useAnnotations("list");
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
 
   // The Today band names the selected list; it reads it from the shell, so tell the shell on every change.
@@ -298,7 +306,7 @@ export default function HomePage() {
                   key={t.id}
                   data-testid="todo-item"
                   data-tour={index === 0 ? "todo-item" : undefined}
-                  className={`item lh-item${done ? " done" : ""}${justId === t.id ? " just" : ""}`}
+                  className={`item lh-item group/row focus-within:z-10${done ? " done" : ""}${justId === t.id ? " just" : ""}`}
                   {...panel.rowProps(t.id)}
                 >
                   <div data-testid="todo-row" data-row-id={t.id} data-done={done ? "true" : undefined} className="rowx">
@@ -329,6 +337,9 @@ export default function HomePage() {
                         </span>
                       )}
                     </div>
+                    <span className={NOTE_REVEAL} data-no-panel="" data-annotated={annotationFor(t.id) ? "" : undefined}>
+                      <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
+                    </span>
                     <select
                       data-testid="todo-move"
                       aria-label={`Move to list for "${t.title}"`}

@@ -8,6 +8,7 @@ import ProgressPage from "./ProgressPage";
 const mocks = vi.hoisted(() => ({
   listTodos: vi.fn(),
   listLists: vi.fn(),
+  listStages: vi.fn(),
   listAnnotations: vi.fn(),
   getTodoDetail: vi.fn(),
 }));
@@ -20,6 +21,13 @@ const STAGES: Record<StageCategory, { id: string; name: string; color: string; c
   done: { id: "sd", name: "Shipped", color: "#22c55e", category: "done" },
   cancelled: { id: "sc", name: "Dropped", color: "#ef4444", category: "cancelled" },
 };
+
+// Every stage of the workflow in order, so the Ideas stage is one no seeded todo is in.
+const WORKFLOW = (["backlog", "not_started", "in_progress", "done", "cancelled"] as StageCategory[]).map((category, position) => ({
+  ...STAGES[category],
+  position,
+  allowedNext: null,
+}));
 
 function todo(id: string, category: StageCategory, over: Partial<DueTodo> = {}): DueTodo {
   const stage = STAGES[category];
@@ -74,6 +82,7 @@ beforeEach(() => {
     { id: "l1", name: "Work", createdAt: "2026-11-01", shareCount: 0 },
     { id: "l2", name: "Personal", createdAt: "2026-11-01", shareCount: 0 },
   ]);
+  mocks.listStages.mockResolvedValue(WORKFLOW);
   mocks.listAnnotations.mockResolvedValue([]);
   mocks.getTodoDetail.mockReturnValue(new Promise(() => {}));
 });
@@ -150,8 +159,44 @@ test("shows the pipeline per stage, with the cancelled stage in it", async () =>
   expect(within(screen.getByTestId("progress-stage-sc")).getByText("Dropped")).toBeTruthy();
   expect(within(screen.getByTestId("progress-stage-sn")).getByText("0.5 h")).toBeTruthy();
   expect(
-    screen.getByRole("img", { name: "To do 1, Doing 1, Shipped 4, Dropped 1" }),
+    screen.getByRole("img", { name: "Ideas 0, To do 1, Doing 1, Shipped 4, Dropped 1" }),
   ).toBeTruthy();
+});
+
+test("lists every stage in the pipeline, the ones holding no todo as 0, and draws only the filled ones in the bar", async () => {
+  setup();
+  const ideas = await screen.findByTestId("progress-stage-sb");
+  expect(within(ideas).getByText("Ideas")).toBeTruthy();
+  expect(within(ideas).getByText("0 h")).toBeTruthy();
+  expect(within(ideas).getByText("0")).toBeTruthy();
+  const rows = Array.from(document.querySelectorAll("[data-testid^='progress-stage-']"));
+  expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual([
+    "progress-stage-sb",
+    "progress-stage-sn",
+    "progress-stage-sp",
+    "progress-stage-sd",
+    "progress-stage-sc",
+  ]);
+  const bar = screen.getByRole("img", { name: /^Ideas 0, / });
+  expect(bar.querySelectorAll("span")).toHaveLength(4);
+});
+
+test("lists the stages of an account whose todos are all in one stage", async () => {
+  mocks.listTodos.mockResolvedValue([todo("only", "not_started")]);
+  setup();
+  expect(await screen.findByTestId("progress-stage-sn")).toBeTruthy();
+  for (const id of ["sb", "sp", "sd", "sc"]) {
+    expect(within(screen.getByTestId(`progress-stage-${id}`)).getByText("0")).toBeTruthy();
+  }
+});
+
+test("falls back to the stages that hold a todo, and says so, when the stages cannot be loaded", async () => {
+  mocks.listStages.mockRejectedValue(new Error("nope"));
+  setup();
+  expect(await screen.findByText("Stages with no todos could not be listed.")).toBeTruthy();
+  expect(screen.getByTestId("progress-stage-sd")).toBeTruthy();
+  expect(screen.queryByTestId("progress-stage-sb")).toBeNull();
+  expect(screen.getByTestId("progress-kpi-completed")).toBeTruthy();
 });
 
 test("rolls todos up per list, with No list last, once the lists have loaded", async () => {
