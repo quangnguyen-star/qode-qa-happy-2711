@@ -192,7 +192,7 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
             ref={nameRef}
             data-testid="new-list-name"
             aria-label="New list name"
-            placeholder="New list"
+            placeholder="+ New list"
             value={name}
             onChange={(e) => {
               setName(e.target.value);

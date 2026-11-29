@@ -151,13 +151,14 @@ it("a saved Light is not reset to Auto when the server look differs from the cac
   expect(readCache()).toMatchObject({ mode: "light", theme: "dunes-light" });
 });
 
-it("a look that has not changed is not applied again", async () => {
+it("a look that has not changed is still painted from the cache on sign-in", async () => {
   cacheLook(DUNES_LIGHT);
-  // Applying a look overwrites this property with the derived accent.
-  root.style.setProperty("--accent", "unchanged");
+  // As on the deployed app, where the CSP once blocked the pre-paint script: the document starts unpainted.
+  root.style.setProperty("--accent", "unpainted");
   const fetchMock = boot("/settings", { appearance: DUNES_LIGHT });
   await screen.findByTestId("logout");
   await syncSettled(fetchMock);
-  expect(root.style.getPropertyValue("--accent")).toBe("unchanged");
+  expect(root.style.getPropertyValue("--accent")).not.toBe("unpainted");
+  expect(root).toHaveAttribute("data-style", "solid");
   expect(readCache()).toMatchObject({ mode: "light", theme: "dunes-light" });
 });

@@ -116,6 +116,21 @@ describe("useAppearance shared store", () => {
     expect(root).toHaveAttribute("data-noblur");
   });
 
+  it("paints the cached look on first use even when the server agrees with it", async () => {
+    // The pre-paint script did not run (blocked, or a stale page), so the document carries nothing yet.
+    const look = { ...DEFAULT_APPEARANCE, style: "material" as const, wallpaper: "neon" as const, mode: "dark" as const, theme: null };
+    localStorage.setItem("appearance:v2", JSON.stringify({ ...look, vars: {} }));
+    root.removeAttribute("data-style");
+    root.className = "";
+    root.removeAttribute("style");
+    resetAppearanceStoreForTests();
+    vi.mocked(api.getAppearance).mockResolvedValue({ ...server, ...look });
+    await mount();
+    expect(root).toHaveAttribute("data-style", "material");
+    expect(root).toHaveClass("wp-neon");
+    expect(root.style.getPropertyValue("--frame")).not.toBe("");
+  });
+
   it("ignores a server answer that is not an appearance", async () => {
     vi.mocked(api.getAppearance).mockResolvedValue([] as unknown as AppearanceState);
     const { result } = await mount();

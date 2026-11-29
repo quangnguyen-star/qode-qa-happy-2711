@@ -208,6 +208,9 @@ function start() {
     saveState = settled;
     publish();
   }
+  // Paint the look now. The pre-paint script may not have run, and the server sync below only
+  // re-applies a look that differs from the cache, so an unchanged look would otherwise never be applied.
+  writeCache(state, applyAppearance(state));
   syncRun += 1;
   loadFromServer(syncRun);
   stopObservers = observeScheme();
