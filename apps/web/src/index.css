@@ -33,8 +33,7 @@
   --ink: var(--primary-foreground);
   --text: var(--foreground);
   --line: var(--border);
-  --frame-solid: var(--background);
-  --frame: var(--frame-solid);
+  --frame: var(--background);
 }
 
 .dark {

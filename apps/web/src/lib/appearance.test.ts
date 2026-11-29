@@ -178,7 +178,7 @@ describe("registry", () => {
   });
 });
 
-const SHELL_TOKENS = ["--accent", "--ink", "--text", "--muted-foreground", "--line", "--frame-solid", "--frame", "--card", "--border"];
+const SHELL_TOKENS = ["--accent", "--ink", "--text", "--muted-foreground", "--line", "--background", "--frame", "--card", "--border"];
 
 function pick(v: Vars, names: string[]): Vars {
   return Object.fromEntries(names.map((n) => [n, v[n]]));
@@ -192,7 +192,7 @@ describe("derive design tokens", () => {
       "--text": "hsl(21 18% 93%)",
       "--muted-foreground": "hsl(21 12% 70%)",
       "--line": "hsl(21 30% 90% / 0.09)",
-      "--frame-solid": "hsl(21 14% 9%)",
+      "--background": "hsl(21 14% 9%)",
       "--frame": "hsl(21 14% 9%)",
       "--card": "hsl(21 14% 14%)",
       "--border": "#4f423b",
@@ -201,11 +201,11 @@ describe("derive design tokens", () => {
 
   it("equals the spec formula for Blush, Material, Light except the two tokens a floor moves", () => {
     const v = derive(PRESET_SEEDS.blush, "material", "light");
-    expect(pick(v, ["--ink", "--text", "--line", "--frame-solid", "--frame", "--card", "--border"])).toEqual({
+    expect(pick(v, ["--ink", "--text", "--line", "--background", "--frame", "--card", "--border"])).toEqual({
       "--ink": "#ffffff",
       "--text": "hsl(13 25% 13%)",
       "--line": "hsl(13 30% 20% / 0.1)",
-      "--frame-solid": "hsl(13 17% 95%)",
+      "--background": "hsl(13 17% 95%)",
       "--frame": "hsl(13 34% 93%)",
       "--card": "hsl(13 41% 86%)",
       "--border": "#dccbc6",
@@ -245,14 +245,14 @@ describe("derive design tokens", () => {
   });
 
   it("keeps the Glass frame and card opaque, on the Solid formulas, even where text, muted and accent move", () => {
-    expect(pick(derive(PRESET_SEEDS.dusk, "glass", "dark"), ["--frame-solid", "--frame", "--card", "--line"])).toEqual({
-      "--frame-solid": "hsl(21 14% 9%)",
+    expect(pick(derive(PRESET_SEEDS.dusk, "glass", "dark"), ["--background", "--frame", "--card", "--line"])).toEqual({
+      "--background": "hsl(21 14% 9%)",
       "--frame": "hsl(21 14% 9%)",
       "--card": "hsl(21 14% 14%)",
       "--line": "hsl(21 30% 90% / 0.09)",
     });
-    expect(pick(derive(PRESET_SEEDS.alpine, "glass", "light"), ["--frame-solid", "--frame", "--card", "--line"])).toEqual({
-      "--frame-solid": "hsl(212 9% 95%)",
+    expect(pick(derive(PRESET_SEEDS.alpine, "glass", "light"), ["--background", "--frame", "--card", "--line"])).toEqual({
+      "--background": "hsl(212 9% 95%)",
       "--frame": "hsl(212 9% 95%)",
       "--card": "hsl(212 11% 90%)",
       "--line": "hsl(212 30% 20% / 0.1)",
@@ -262,11 +262,11 @@ describe("derive design tokens", () => {
   it("takes the grey branch under 12% saturation", () => {
     const mist = derive(PRESET_SEEDS.mist, "solid", "dark");
     expect(mist["--accent"]).toBe("hsl(202 14% 76%)");
-    expect(mist["--frame-solid"]).toBe("hsl(202 2% 9%)");
+    expect(mist["--background"]).toBe("hsl(202 2% 9%)");
     expect(mist["--card"]).toBe("hsl(202 2% 14%)");
     const grey = derive("#808080", "solid", "light");
     expect(grey["--accent"]).toBe("hsl(0 15% 38%)");
-    expect(grey["--frame-solid"]).toBe("hsl(0 2% 95%)");
+    expect(grey["--background"]).toBe("hsl(0 2% 95%)");
     expect(grey["--card"]).toBe("hsl(0 2% 90%)");
     expect(derive("#808080", "material", "dark")["--card"]).toBe("hsl(0 4% 16%)");
   });
@@ -274,7 +274,7 @@ describe("derive design tokens", () => {
   it("clamps a dull but not grey seed up to 35% saturation", () => {
     const v = derive("#b09090", "solid", "dark");
     expect(v["--accent"]).toBe("hsl(0 45% 76%)");
-    expect(v["--frame-solid"]).toBe("hsl(0 11% 9%)");
+    expect(v["--background"]).toBe("hsl(0 11% 9%)");
     expect(v["--card"]).toBe("hsl(0 10% 14%)");
   });
 
@@ -296,7 +296,6 @@ describe("derive design tokens", () => {
         expect(v["--primary-foreground"]).toBe(v["--ink"]);
         for (const name of ["--foreground", "--card-foreground", "--secondary-foreground"]) expect(v[name]).toBe(v["--text"]);
         expect(v["--done-foreground"]).toBe(v["--muted-foreground"]);
-        expect(v["--background"]).toBe(v["--frame-solid"]);
         expect(v["--c-over"]).toBe(v["--due-over"]);
         expect(v["--c-today"]).toBe(v["--due-today"]);
         expect(v["--destructive"]).toBe(v["--due-over"]);
@@ -320,7 +319,7 @@ describe("derive design tokens", () => {
   });
 });
 
-const NEW_VARS = ["--border", "--destructive", "--warning", "--info", "--success", "--due-soon", "--card", "--frame", "--frame-solid"];
+const NEW_VARS = ["--border", "--destructive", "--warning", "--info", "--success", "--due-soon", "--card", "--frame"];
 
 /** The border the design's own derive() gives each theme's seed. */
 const THEME_BORDERS: Record<string, string> = {

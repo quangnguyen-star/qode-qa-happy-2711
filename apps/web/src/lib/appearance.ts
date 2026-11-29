@@ -283,7 +283,7 @@ function designTones(h: number, s: number, grey: boolean, style: Style, light: b
 /**
  * Derives the full token set from one seed colour. Terminal is dark-only; the other styles have light variants.
  *
- * The shell tokens (`--accent --ink --text --line --frame --frame-solid --card`) follow the design formulas. The frame
+ * The shell tokens (`--accent --ink --text --line --frame --card`) follow the design formulas. The frame
  * is opaque in every style and so is the Glass card: Glass translucency comes from appearance.css, which paints the
  * content boxes at `GLASS_CARD_ALPHA` over a blur, so the contrast floors are checked against that blend too.
  * `--border` is the design's opaque border colour; `--line` stays the translucent hairline.
@@ -360,7 +360,6 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
     "--text": text.css,
     "--line": toneCss(design.line),
     "--frame": toneCss(design.frame),
-    "--frame-solid": toneCss(design.frameSolid),
     "--c-over": dueOver,
     "--c-today": dueToday,
     "--scheme": light ? "light" : "dark",
@@ -487,7 +486,6 @@ export const SHELL_VARS = [
   "--text",
   "--line",
   "--frame",
-  "--frame-solid",
   "--c-over",
   "--c-today",
   "--destructive",

@@ -10,7 +10,6 @@ import {
   setTourStatus,
   type TourStep,
 } from "@/lib/tour";
-import { useShortcuts, useShortcutsEnabled } from "@/lib/useShortcuts";
 import "./tour.css";
 
 const AUTO_START_DELAY_MS = 600;
@@ -19,15 +18,12 @@ const CARD_MARGIN = 16;
 export function Tour() {
   const me = useMe();
   const userId = typeof me.data?.id === "string" ? me.data.id : null;
-  const [shortcuts] = useShortcutsEnabled();
   const [steps, setSteps] = useState<TourStep[] | null>(null);
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [placeTop, setPlaceTop] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-
-  useShortcuts(shortcuts && userId !== null);
 
   const start = useCallback(() => {
     const found = availableSteps();

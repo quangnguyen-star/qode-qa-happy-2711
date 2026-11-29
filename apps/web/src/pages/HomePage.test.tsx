@@ -67,6 +67,8 @@ const openModal = async () => {
   await userEvent.click(await newTodoButton());
   return screen.findByRole("dialog", { name: "New todo" });
 };
+const subtaskTodo = (over: Record<string, unknown> = {}) =>
+  todo({ id: "a", title: "Open", stageId: "s-new", stage: { id: "s-new", name: "Queued", color: "#999999", category: "not_started" }, ...over });
 const manyTodos = (n: number) => Array.from({ length: n }, (_, i) => todo({ id: `t${i + 1}`, title: `Todo ${i + 1}` }));
 
 test("list rows show priority and the subtask count only when subtasks exist", async () => {
@@ -581,6 +583,11 @@ test("a ticked todo stays in a Hide done list while it settles, then leaves it",
   await waitFor(() => expect(screen.queryByTestId("todo-item")).toBeNull(), { timeout: 3000 });
   expect(await screen.findByText("All caught up")).toBeTruthy();
 });
+
+function ShellProbe() {
+  const { selected } = useShellList();
+  return <p data-testid="shell-list">{selected?.name ?? "none"}</p>;
+}
 
 test("the selected list is told to the shell and forgotten when the page unmounts", async () => {
   stubFetch([todo({})], [{ id: "l1", name: "Work", createdAt: "x", shareCount: 0 }]);

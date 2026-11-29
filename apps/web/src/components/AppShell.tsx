@@ -10,7 +10,7 @@ import { ViewSwitcher, isTodoView, useLastTodoView } from "@/components/shell/Vi
 import "@/components/shell/shell.css";
 import { api, type ProfileUser } from "@/lib/api";
 import { useNewTodoNavigation } from "@/lib/newTodo";
-import { PALETTE_EVENT, openCommandPalette } from "@/lib/useShortcuts";
+import { PALETTE_EVENT, openCommandPalette, useShortcuts, useShortcutsEnabled } from "@/lib/useShortcuts";
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
 
 export interface AppShellProps {
@@ -82,8 +82,9 @@ function LazyCommandPalette() {
     window.addEventListener(PALETTE_EVENT, mount);
     return () => window.removeEventListener(PALETTE_EVENT, mount);
   }, []);
-  // Ctrl/Cmd+K works on every page in the shell. On the list page useShortcuts (on document) has already
-  // handled and prevented the key by the time it bubbles to window, so the palette is not opened twice.
+  // Ctrl/Cmd+K works on every page in the shell, also with the single-key shortcuts switched off. When useShortcuts
+  // is on (on document) it has already handled and prevented the key by the time it bubbles to window, so the palette
+  // is not opened twice.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k") return;
@@ -116,6 +117,9 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
   const { prefs, toggle } = useShellPrefs();
   const todosHref = useLastTodoView(location);
   useNewTodoNavigation();
+  const [shortcuts] = useShortcutsEnabled();
+  // n, / and ? work on every page, not only where the tour mounts; a request off the list page navigates to it.
+  useShortcuts(shortcuts && !!user);
   const closeDrawer = useCallback(() => setDrawer(null), []);
   const toggleDrawer = (tab: DrawerTab) => setDrawer((open) => (open === tab ? null : tab));
   const signedOut = !user && !authLoading;

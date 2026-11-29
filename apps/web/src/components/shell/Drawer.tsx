@@ -173,12 +173,14 @@ function Column({ tab = "notes", onClose, notifications, onRead, onClear, prefs,
   useEffect(() => {
     const node = ref.current;
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    // On window, after every document listener: a modal opened later has already taken Esc and set
+    // defaultPrevented, so one press never closes both it and the drawer.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
-    document.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey);
       // Focus goes back to the bell, unless the user has already moved it somewhere else on purpose.
       const active = document.activeElement;
       if (!active || active === document.body || node?.contains(active)) (opener ?? bellButton())?.focus();
