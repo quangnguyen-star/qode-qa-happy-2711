@@ -87,9 +87,9 @@ describe("AppShell", () => {
     renderShell("/", vi.fn(), [{ id: "a", title: "Late", done: false, dueDate: "2000-01-01", position: 1 }]);
     expect(await screen.findByTestId("bell-dot")).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("bell"));
-    expect(screen.getByText("Late is overdue")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Late is \d+ days overdue$/ })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("notifications-clear"));
-    expect(screen.queryByText("Late is overdue")).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Late is \d+ days overdue$/ })).toBeNull();
     expect(screen.queryByTestId("bell-dot")).toBeNull();
   });
 
