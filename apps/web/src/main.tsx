@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ToastProvider } from "@/components/ui/toast";
 import { upgradeCache } from "@/lib/appearance";
 import "./index.css";
+import "@/components/ui/blocks.css";
 
 upgradeCache();
 

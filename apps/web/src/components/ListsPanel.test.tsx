@@ -73,7 +73,7 @@ test("the selected list chip is pressed and marked, and Delete lives in the list
   expect(screen.queryByTestId("list-menu")).toBeNull();
   await userEvent.click(await screen.findByTestId("list-menu-toggle-l1"));
   expect(screen.getByTestId("list-menu")).toBeTruthy();
-  expect(screen.getByTestId("list-menu-delete").className).toContain("bg-[var(--color-destructive)]");
+  expect(screen.getByTestId("list-menu-delete")).toHaveClass("btn", "danger");
 });
 
 test("the list menu is keyboard driven, closes on Escape and returns focus", async () => {

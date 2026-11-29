@@ -1,20 +1,13 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
+// .card is the design's page surface: it already carries the 24px padding and the 16px gap between its children.
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "rounded-[var(--r-card)] border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-card-foreground)]",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <div className={cn("card", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5 p-6", className)} {...props} />;
+  return <div className={cn("flex flex-col gap-1.5", className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -22,5 +15,5 @@ export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLDivE
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-6 pt-0", className)} {...props} />;
+  return <div className={className} {...props} />;
 }

@@ -1,18 +1,16 @@
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-export function Input({
-  className,
-  type,
-  ...props
-}: React.ComponentProps<"input">) {
+export interface InputProps extends React.ComponentProps<"input"> {
+  /** The 32px compact field (.inp.sm). `size` is already the native character-width attribute. */
+  sm?: boolean;
+}
+
+export function Input({ className, type, sm = false, ...props }: InputProps) {
   return (
     <input
       type={type}
-      className={cn(
-        "flex h-9 w-full rounded-[var(--r-sm)] border border-[var(--color-input)] bg-transparent px-3 py-1 text-sm transition-colors placeholder:text-[var(--color-muted-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)] disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[var(--color-destructive)]",
-        className,
-      )}
+      className={cn("inp w-full aria-[invalid=true]:border-[var(--color-destructive)]", sm && "sm", className)}
       {...props}
     />
   );

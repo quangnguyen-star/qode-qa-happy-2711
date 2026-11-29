@@ -38,7 +38,7 @@ export function ConfirmInline({
       role="group"
       aria-label="Confirm action"
       onKeyDown={onKeyDown}
-      className="flex flex-wrap items-center gap-2 text-sm"
+      className="confirm text-sm"
     >
       <span>{message}</span>
       <Button ref={confirmRef} type="button" variant="danger" size="sm" onClick={onConfirm}>

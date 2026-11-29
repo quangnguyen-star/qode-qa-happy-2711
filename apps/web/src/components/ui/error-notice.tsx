@@ -10,7 +10,7 @@ export function ErrorNotice({ title = "Something went wrong", message, retry }: 
   return (
     <div
       role="alert"
-      className="flex flex-col gap-2 rounded-[var(--r-card)] border border-[var(--color-destructive)] p-3 text-sm"
+      className="notice"
     >
       <p className="font-medium text-[var(--color-destructive)]">{title}</p>
       <p>{message}</p>

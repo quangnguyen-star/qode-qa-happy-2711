@@ -1,5 +1,4 @@
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
 
 export interface FieldProps {
   id: string;
@@ -25,18 +24,16 @@ export function Field({ id, label, error, hint, children }: FieldProps) {
   );
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
+    <div className="fld">
+      <label htmlFor={id}>{label}</label>
       {control}
       {hint && (
-        <p id={hintId} className="text-xs text-[var(--color-muted-foreground)]">
+        <p id={hintId} className="hint">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className={cn("text-xs text-[var(--color-destructive)]")}>
+        <p id={errorId} className="err">
           {error}
         </p>
       )}

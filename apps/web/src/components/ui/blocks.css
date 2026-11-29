@@ -1,0 +1,597 @@
+/* Shared building blocks of the whole-app design, ported from docs/design/whole-app/Main.dc.html (CSS lines 13-310)
+   with the design's class names and values. The design scopes by root classes (.app, .s-terminal, .light,
+   .glass-blur); here the same states are the root attributes the theme engine sets: data-style, .dark, data-noblur.
+   Everything is in the components layer so a Tailwind utility on a call site still wins. Popovers, menus and
+   scrims (.pop .mi .scrim) are overlays.css; shell, page and list-row layout are their own stylesheets.
+   The layer order is restated so the file cannot lower itself below base if it is ever imported first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* Page surfaces and inset boxes */
+  .card {
+    border-radius: var(--R);
+    border: 0;
+    background: var(--card);
+    color: var(--foreground);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .plain {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: var(--card);
+    border-radius: var(--R);
+    padding: 20px;
+    border: 0;
+  }
+  .dbox {
+    background: var(--card);
+    border-radius: calc(var(--R) - 4px);
+    padding: 12px 14px;
+    box-sizing: border-box;
+  }
+  .dsec {
+    background: var(--card);
+    border-radius: calc(var(--R) - 4px);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  :root[data-style="terminal"] .dbox,
+  :root[data-style="terminal"] .dsec {
+    border: 1px solid var(--border);
+  }
+  :root[data-style="glass"]:not([data-noblur]) :is(.plain, .card, .col, .dsec) {
+    background: color-mix(in srgb, var(--card) 72%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  /* Button */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: calc(var(--radius) - 2px);
+    border: 1px solid transparent;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    box-sizing: border-box;
+    white-space: nowrap;
+  }
+  .btn.sm {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .btn.sec {
+    background: var(--muted);
+    color: var(--foreground);
+    border-color: transparent;
+    /* A bare .sec is the drawer's column section; keep the secondary button a row whatever loads after this. */
+    display: inline-flex;
+    flex-direction: row;
+    gap: 6px;
+  }
+  .btn.out {
+    background: var(--background);
+    color: var(--foreground);
+    border-color: var(--input);
+  }
+  .btn.ghost {
+    background: transparent;
+    color: var(--foreground);
+  }
+  .btn.ghost:hover,
+  .btn.sec:hover,
+  .btn.out:hover {
+    background: var(--muted);
+  }
+  .btn.danger {
+    background: var(--destructive);
+    color: var(--background);
+  }
+  :root:not(.dark) .btn.danger {
+    color: #fff;
+  }
+  .btn.sel {
+    border-color: var(--primary);
+    background: var(--background);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .btn.tall {
+    min-height: 44px;
+  }
+  .btn.ib {
+    width: 36px;
+    padding: 0;
+    flex: none;
+  }
+  .btn.sm.ib {
+    width: 32px;
+  }
+  .btn.ib.del:hover {
+    color: var(--due-over);
+    background: color-mix(in srgb, var(--due-over) 14%, transparent);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  /* Input and field */
+  .inp {
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    border-radius: calc(var(--radius) + 2px);
+    border: 1px solid transparent;
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    min-width: 0;
+  }
+  .inp.sm {
+    height: 32px;
+    font-size: 12px;
+  }
+  textarea.inp {
+    height: auto;
+    padding: 8px 10px;
+  }
+  select.inp option {
+    color: #111;
+  }
+  .inp:focus,
+  .inp:focus-visible {
+    outline: none;
+    border-color: var(--primary);
+  }
+  .fld {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+  .err {
+    font-size: 12px;
+    color: var(--destructive);
+    font-weight: 400;
+  }
+  .notice {
+    border: 1px solid var(--destructive);
+    border-radius: var(--radius);
+    padding: 12px;
+    font-size: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Empty state, inline confirm and the row surface */
+  .empty {
+    border: 0;
+    background: var(--muted);
+    border-radius: calc(var(--R) - 4px);
+    padding: 32px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 0;
+    background: var(--muted);
+    border-radius: calc(var(--R) - 6px);
+  }
+  .item {
+    border-radius: 14px;
+    border: 0;
+    background: var(--muted);
+    padding: 8px 12px;
+    position: relative;
+  }
+  .item.done .rowx {
+    opacity: 0.6;
+  }
+
+  /* Due pill, tag, toggle chip and priority flag */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid var(--input);
+    padding: 0 8px;
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  .pill.end-over {
+    border-color: var(--due-over);
+    color: var(--due-over);
+  }
+  .k-overdue {
+    border-color: var(--due-over);
+    color: var(--due-over);
+  }
+  .k-today {
+    border-color: var(--due-today);
+    color: var(--due-today);
+    font-weight: 500;
+  }
+  .k-soon {
+    border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+    color: var(--primary);
+  }
+  .k-upcoming,
+  .k-doneLate {
+    color: var(--muted-foreground);
+  }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--muted);
+    padding: 0 8px;
+    font-size: 12px;
+    line-height: 22px;
+  }
+  .tag .link {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 4px;
+    color: var(--muted-foreground);
+  }
+  .tag .link:hover {
+    color: var(--due-over);
+  }
+  .chipt {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--muted);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chipt.on {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+  .chipt:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .chipt svg,
+  .tag svg {
+    vertical-align: -2px;
+  }
+  .p-urgent {
+    color: var(--due-over);
+  }
+  .p-high {
+    color: var(--due-today);
+  }
+  .p-medium {
+    color: var(--primary);
+  }
+  .p-low {
+    color: var(--muted-foreground);
+  }
+  .p-none {
+    color: color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+  }
+  .flag {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  /* Round checkbox */
+  input[type="checkbox"].ck {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    flex: none;
+    border-radius: 999px;
+    border: 2px solid color-mix(in srgb, var(--foreground) 40%, transparent);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  .ck::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 45%;
+    width: 8px;
+    height: 4px;
+    border: 2px solid var(--primary-foreground);
+    border-top: 0;
+    border-right: 0;
+    transform: translate(-50%, -50%) rotate(-45deg) scale(0);
+    transition: transform 0.15s;
+  }
+  .ck:hover {
+    border-color: var(--primary);
+  }
+  .ck:checked {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  .ck:checked::after {
+    transform: translate(-50%, -50%) rotate(-45deg) scale(1);
+  }
+  .ck.sm {
+    width: 18px;
+    height: 18px;
+  }
+  .ck.sm::after {
+    width: 7px;
+    height: 3.5px;
+  }
+  .ck.sq {
+    border-radius: 6px;
+  }
+
+  /* Segmented tabs and pill radios */
+  .vseg {
+    display: inline-flex;
+    padding: 4px;
+    gap: 2px;
+    border-radius: 999px;
+    background: var(--background);
+  }
+  .vseg button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .vseg button.on {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-weight: 600;
+  }
+  :root[data-style="terminal"] .vseg,
+  :root[data-style="terminal"] .vseg button {
+    border-radius: 2px;
+  }
+  .radio {
+    min-height: 32px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--muted);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .radio.on {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+  .radio:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Switch: a visually hidden checkbox followed by the track */
+  .hp-sw {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .hp-sw input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .hp-sw i {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--input);
+    transition: background 0.15s;
+  }
+  .hp-sw i::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--foreground);
+    transition: transform 0.15s;
+  }
+  .hp-sw input:checked + i {
+    background: var(--primary);
+  }
+  .hp-sw input:checked + i::after {
+    transform: translateX(14px);
+    background: var(--primary-foreground);
+  }
+  .hp-sw input:focus-visible + i {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  .hp-sw input:disabled + i {
+    opacity: 0.4;
+  }
+  .hp-sw:has(input:disabled) {
+    cursor: not-allowed;
+  }
+
+  /* Motion shared by the blocks and the overlays */
+  @keyframes ck-pop {
+    0% {
+      transform: scale(1);
+    }
+    35% {
+      transform: scale(0.8);
+    }
+    70% {
+      transform: scale(1.14);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes ck-ring {
+    0% {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(2.1);
+      opacity: 0;
+    }
+  }
+  @keyframes row-settle {
+    0%,
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0.4;
+    }
+  }
+  @keyframes m-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes m-pop {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+  }
+  @keyframes m-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+  @keyframes m-slide {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes m-up {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .just .ck {
+    animation: ck-pop 0.32s cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  .just .ck::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    border: 2px solid var(--primary);
+    pointer-events: none;
+    animation: ck-ring 0.5s ease-out forwards;
+  }
+  .item.just {
+    animation: row-settle 0.9s ease-in forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* The design has no touch floor, but index.css keeps 44px on coarse pointers and narrow screens, and a component
+     min-height outranks the base layer. Restate the floor for the blocks that set their own min-height. */
+  .hp-sw {
+    min-height: 24px;
+  }
+  @media (pointer: coarse), (max-width: 767px) {
+    .btn,
+    .btn.sm,
+    .chipt,
+    .radio,
+    .vseg button,
+    .hp-sw {
+      min-height: 44px;
+    }
+  }
+}

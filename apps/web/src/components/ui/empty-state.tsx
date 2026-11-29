@@ -14,9 +14,9 @@ export interface EmptyStateProps {
 
 export function EmptyState({ title, body, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-[var(--r-card)] border border-dashed border-[var(--line)] p-8 text-center">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="text-sm text-[var(--color-muted-foreground)]">{body}</p>
+    <div className="empty">
+      <h2 className="m-0 text-lg font-semibold">{title}</h2>
+      <p className="m-0 text-sm text-[var(--color-muted-foreground)]">{body}</p>
       {action &&
         (action.href ? (
           <Button asChild variant="primary" className="mt-2">
