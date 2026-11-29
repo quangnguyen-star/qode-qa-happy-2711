@@ -1,0 +1,395 @@
+/* Today band: tabs, then Next up, Summary, Focus, date stack, calendar and meters.
+   Reference: docs/design/caelestia-replica.html (section.att-top, .tabs, .cal, .meter, .ctl).
+   The panel itself is AppShell's `.att.att-top.frame`; this file owns only what is inside it. */
+
+.band {
+  box-sizing: border-box;
+  padding: 4px 14px 14px;
+}
+.band :focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+:root[data-focus] .band {
+  display: none;
+}
+
+.band-tabs {
+  display: flex;
+  justify-content: space-around;
+  margin: 0 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.band-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 18px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.band-tab:hover {
+  color: var(--text);
+}
+.band-tab[aria-selected="true"] {
+  color: var(--accent, var(--primary));
+}
+.band-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent, var(--primary));
+}
+
+.band-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1.35fr 1fr;
+  grid-template-rows: auto auto;
+  gap: 10px;
+}
+.band-card {
+  box-sizing: border-box;
+  min-width: 0;
+  border-radius: var(--r-card);
+  background: var(--card);
+}
+:root[data-style="terminal"] .band-card {
+  border: 1px solid var(--border);
+}
+
+/* Next up */
+.band-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+}
+.band-next-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--c-today);
+}
+.band-pick {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.band-pick {
+  cursor: pointer;
+}
+.band-big {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--accent, var(--primary));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.band-sub {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Summary */
+.band-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+}
+.band-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--r-sm);
+  background: var(--line);
+  color: var(--muted-foreground);
+}
+.band-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+.band-glyph-accent {
+  color: var(--accent, var(--primary));
+}
+.band-over {
+  color: var(--c-over);
+}
+.band-today {
+  color: var(--c-today);
+}
+
+/* Focus: ring, the focus todo and its cursor controls; spans both rows */
+.band-focus {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  text-align: center;
+}
+.band-ring {
+  position: relative;
+  width: 104px;
+  height: 104px;
+}
+.band-ring svg {
+  display: block;
+}
+.band-ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+.band-ring-pct {
+  font-size: 22px;
+  font-weight: 600;
+}
+.band-ring-sub {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.band-focus-title {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--accent, var(--primary));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.band-focus-sub {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.band-focus-sub [data-due="overdue"] {
+  color: var(--c-over);
+}
+.band-focus-sub [data-due="today"] {
+  color: var(--c-today);
+}
+.band-ctls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.band-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.band-ctl-main {
+  width: 36px;
+  height: 36px;
+  background: var(--accent, var(--primary));
+  color: var(--ink, var(--primary-foreground));
+}
+.band-ctl:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+:root[data-style="terminal"] .band-ctl {
+  border-radius: 2px;
+}
+
+/* Date stack, calendar and meters share the second row of the first two columns */
+.band-bottom {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 10px;
+}
+.band-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 600;
+}
+.band-stamp-time {
+  font-size: 22px;
+  color: var(--accent, var(--primary));
+}
+.band-stamp-dots {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--accent, var(--primary));
+}
+.band-stamp-date {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--c-over);
+}
+/* The meter card is 120px: at the design's 96px the three labels run together. */
+.band-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 10px;
+}
+
+.band-cal {
+  padding: 10px 12px;
+}
+.band-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  font-size: 11.5px;
+  text-align: center;
+}
+.band-cal-grid > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  border-radius: 999px;
+}
+.band-cal-head {
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+/* On the Week tab this week's row sits on --line; the negative margin closes the 1px grid gaps. */
+.band-day[data-week="true"] {
+  margin-inline: -0.5px;
+  border-radius: 0;
+  background: var(--line);
+}
+.band-day[aria-current="date"] {
+  border-radius: 999px;
+  background: var(--accent, var(--primary));
+  color: var(--ink, var(--primary-foreground));
+  font-weight: 600;
+}
+.band-dot {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent, var(--primary));
+}
+.band-dot[data-overdue="true"] {
+  background: #ff6b6b;
+}
+.band-day[aria-current="date"] .band-dot {
+  background: var(--ink, var(--primary-foreground));
+}
+
+.band-meters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  min-height: 130px;
+  padding: 12px 10px 10px;
+}
+.band-meter-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.band-meter {
+  position: relative;
+  flex: 1;
+  width: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+.band-meter b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--accent, var(--primary));
+}
+:root[data-style="terminal"] .band-meter,
+:root[data-style="terminal"] .band-meter b {
+  border-radius: 1px;
+}
+.band-meter-n {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+.band-meter-label {
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+/* Under 900px the cards stack and every control gets a 44px hit area. */
+@media (max-width: 899px) {
+  .band-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .band-focus {
+    grid-row: auto;
+  }
+  .band-bottom {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .band-stamp {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px;
+  }
+  .band-stamp-date {
+    margin-top: 0;
+    margin-left: 6px;
+  }
+  .band-tab {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .band-ctl,
+  .band-ctl-main {
+    width: 44px;
+    height: 44px;
+  }
+}
