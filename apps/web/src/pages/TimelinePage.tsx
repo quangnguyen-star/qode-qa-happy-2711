@@ -136,24 +136,24 @@ function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom
     else weeks.push({ start: d, length: 1 });
   }
   return (
-    <div aria-hidden="true" className="sticky top-0 z-10 bg-[var(--color-background)] text-xs">
-      <div className="flex border-b border-[var(--color-input)]">
+    <div aria-hidden="true" className="sticky top-0 z-10 bg-[var(--frame-solid)] text-xs">
+      <div className="flex border-b border-[var(--line)]">
         {weeks.map((w) => (
           <div
             key={w.start}
             style={{ width: w.length * dayWidth, height: HEADER_ROW_HEIGHT }}
-            className="overflow-hidden whitespace-nowrap border-l border-[var(--color-input)] px-1 leading-6"
+            className="overflow-hidden whitespace-nowrap border-l border-[var(--line)] px-1 leading-6"
           >
             {w.length * dayWidth >= (zoom === "day" ? 120 : 56) ? weekLabel(w.start, zoom) : ""}
           </div>
         ))}
       </div>
-      <div className="flex border-b border-[var(--color-input)] text-[var(--color-muted-foreground)]">
+      <div className="flex border-b border-[var(--line)] text-[var(--color-muted-foreground)]">
         {days.map((d) => (
           <div
             key={d}
             style={{ width: dayWidth, height: HEADER_ROW_HEIGHT }}
-            className="overflow-hidden border-l border-[var(--color-input)] text-center leading-6"
+            className="overflow-hidden border-l border-[var(--line)] text-center leading-6"
           >
             {fromDay(d).slice(8)}
           </div>
@@ -186,7 +186,7 @@ function Agenda({ todos }: { todos: DueTodo[] }) {
           <li
             key={t.id}
             data-testid={`timeline-agenda-${t.id}`}
-            className="flex items-center justify-between gap-2 rounded-md border border-[var(--color-input)] p-2 text-sm"
+            className="card flex items-center justify-between gap-2 border border-[var(--line)] p-2 text-sm"
             {...panel.rowProps(t.id)}
           >
             <OpenTodoButton
@@ -383,9 +383,9 @@ export default function TimelinePage() {
           />
         )}
         <div className="flex flex-col gap-4 md:flex-row">
-          <div className="hidden min-w-0 flex-1 rounded-md border border-[var(--color-input)] md:flex">
-          <div data-testid="timeline-names" className="w-44 shrink-0 border-r border-[var(--color-input)]">
-            <div style={{ height: HEADER_ROW_HEIGHT * 2 }} className="border-b border-[var(--color-input)]" />
+          <div className="hidden min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--line)] md:flex">
+          <div data-testid="timeline-names" className="w-44 shrink-0 border-r border-[var(--line)]">
+            <div style={{ height: HEADER_ROW_HEIGHT * 2 }} className="border-b border-[var(--line)]" />
             {scheduled.map((t) => (
               <div key={t.id} className="flex items-center gap-1 px-2 text-sm" style={{ height: ROW_HEIGHT }}>
                 <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
@@ -473,7 +473,7 @@ export default function TimelinePage() {
                         role="img"
                         aria-label={late ? `Finished late: ${t.title}` : `Finished: ${t.title}`}
                         title={`Finished ${formatDate(t.endDate)}`}
-                        className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-[var(--color-background)] ${
+                        className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-[var(--frame-solid)] ${
                           late ? "bg-[var(--color-destructive)]" : "bg-[var(--color-foreground)]"
                         }`}
                         style={{ left: (actualEnd - range.start) * dayWidth + dayWidth / 2 - 10 }}
@@ -502,7 +502,7 @@ export default function TimelinePage() {
           <aside
             data-testid="timeline-unscheduled"
             aria-label="Unscheduled"
-            className="w-full space-y-3 rounded-md border border-[var(--color-input)] p-3 md:w-64"
+            className="card w-full space-y-3 border border-[var(--line)] p-3 md:w-64"
           >
             <h2 className="font-medium">Unscheduled</h2>
             {unscheduled.length === 0 ? (

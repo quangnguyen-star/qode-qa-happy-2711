@@ -14,7 +14,7 @@ export interface EmptyStateProps {
 
 export function EmptyState({ title, body, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[var(--color-input)] p-8 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-[var(--r-card)] border border-dashed border-[var(--line)] p-8 text-center">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="text-sm text-[var(--color-muted-foreground)]">{body}</p>
       {action &&

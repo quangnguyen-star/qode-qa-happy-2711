@@ -117,7 +117,7 @@ export function MoveMenu({
         <div
           role="menu"
           aria-label={`Move "${title}" to`}
-          className="absolute left-0 z-30 mt-1 min-w-36 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
+          className="absolute left-0 z-30 mt-1 min-w-36 rounded-[var(--r-sm)] border border-[var(--color-input)] bg-[var(--frame-solid)] p-1 shadow-md"
         >
           {targets.map((c, i) => (
             <button
@@ -198,7 +198,7 @@ function Column({
       data-testid={`board-column-${stage.id}`}
       aria-label={title}
       id={`board-panel-${stage.id}`}
-      className={`${hiddenOnMobile ? "hidden md:block" : ""} min-w-0 space-y-3 rounded-md border border-[var(--color-input)] border-t-4 p-3`}
+      className={`${hiddenOnMobile ? "hidden md:block" : ""} card min-w-0 space-y-3 border border-[var(--line)] border-t-4 p-3`}
       style={{ borderTopColor: stage.color }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -263,7 +263,7 @@ function Column({
               key={t.id}
               data-testid="board-card"
               draggable
-              className={`space-y-1 rounded-md border border-[var(--color-input)] p-2 ${dueState(t).kind === "overdue" ? "border-l-[3px] border-l-[var(--color-destructive)]" : ""}`}
+              className={`space-y-1 rounded-[var(--r-sm)] border border-[var(--line)] p-2 ${dueState(t).kind === "overdue" ? "border-l-[3px] border-l-[var(--color-destructive)]" : ""}`}
               {...panel.rowProps(t.id)}
               onDragStart={(e) => {
                 markDragged();
@@ -442,7 +442,7 @@ export default function BoardPage() {
               aria-controls={`board-panel-${c.id}`}
               data-testid={`board-tab-${c.id}`}
               onClick={() => setTab(c.id)}
-              className={`min-h-11 shrink-0 rounded-md border px-3 text-sm ${
+              className={`min-h-11 shrink-0 rounded-[var(--r-sm)] border px-3 text-sm ${
                 c.id === activeTab
                   ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]"
                   : "border-[var(--color-input)]"
