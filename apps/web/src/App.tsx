@@ -85,7 +85,13 @@ export default function App() {
   });
 
   return (
-    <AppShell user={user} onSignOut={() => logout.mutate()} signingOut={logout.isPending} appearanceSlot={user ? <AppearancePanel /> : null}>
+    <AppShell
+      user={user}
+      authLoading={me.isLoading}
+      onSignOut={() => logout.mutate()}
+      signingOut={logout.isPending}
+      appearanceSlot={user ? <AppearancePanel /> : null}
+    >
       {user && <AppearanceSync key={user.id} userId={user.id} />}
       {me.isLoading ? (
         <ListSkeleton label="Loading your account" />
