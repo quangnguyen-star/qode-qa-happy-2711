@@ -65,8 +65,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -353,8 +355,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -654,8 +658,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -904,8 +910,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -1067,6 +1075,16 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand Tools Claude can use (it is collapsed by default)",
+          "target": {
+            "by": "text",
+            "name": "Tools Claude can use",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the tools are not still loading",
@@ -1139,6 +1157,17 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the parameters of delete_stage (the 32nd tool listed)",
+          "target": {
+            "by": "text",
+            "name": "Parameters",
+            "exact": true,
+            "nth": 31
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "delete_stage shows its parameters",
@@ -1148,6 +1177,17 @@
               "by": "testid",
               "name": "mcp-tool-params-delete_stage"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the parameters of add_attachment (the 24th tool listed)",
+          "target": {
+            "by": "text",
+            "name": "Parameters",
+            "exact": true,
+            "nth": 23
           }
         },
         {

@@ -64,8 +64,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -129,9 +131,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -157,6 +172,17 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "reveal the new list form",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New list",
+            "exact": true
           }
         },
         {
@@ -271,6 +297,17 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "open the actions menu of the list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "open the share dialog for the list",
           "target": {
             "by": "testid",
@@ -313,6 +350,17 @@
           "op": "navigate",
           "intent": "reload after sharing",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the actions menu of the list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -395,8 +443,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -541,9 +591,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the actions menu of the list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
           }
         },
         {
@@ -569,6 +632,17 @@
           "op": "navigate",
           "intent": "reload after unsharing",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the actions menu of the list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -651,8 +725,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -744,8 +820,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },

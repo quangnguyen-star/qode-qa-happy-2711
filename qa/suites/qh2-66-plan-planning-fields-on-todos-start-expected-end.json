@@ -30,6 +30,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type the title",
           "target": {
@@ -55,11 +66,22 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "set start date",
           "target": {
             "by": "label",
-            "name": "Start date for \"QA RUN {{run_id}} planned list todo\"",
+            "name": "Start date for \"QA RUN {{run_id}} planned list todo\" in details",
             "exact": true
           },
           "value": "2026-12-01"
@@ -67,7 +89,7 @@
         {
           "kind": "action",
           "op": "press",
-          "intent": "leave the start date field so it saves",
+          "intent": "leave the start date field (the details panel saves a date as soon as it changes)",
           "key": "Tab"
         },
         {
@@ -76,7 +98,7 @@
           "intent": "set expected end",
           "target": {
             "by": "label",
-            "name": "Expected end for \"QA RUN {{run_id}} planned list todo\"",
+            "name": "Expected end for \"QA RUN {{run_id}} planned list todo\" in details",
             "exact": true
           },
           "value": "2026-12-10"
@@ -84,7 +106,7 @@
         {
           "kind": "action",
           "op": "press",
-          "intent": "leave the expected end field so it saves",
+          "intent": "leave the expected end field (the details panel saves a date as soon as it changes)",
           "key": "Tab"
         },
         {
@@ -93,7 +115,7 @@
           "intent": "set effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} planned list todo\" in details",
             "exact": true
           },
           "value": "12.5"
@@ -111,6 +133,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "start date kept",
@@ -118,7 +151,7 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} planned list todo\"",
+              "name": "Start date for \"QA RUN {{run_id}} planned list todo\" in details",
               "exact": true
             },
             "value": "2026-12-01"
@@ -132,7 +165,7 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Expected end for \"QA RUN {{run_id}} planned list todo\"",
+              "name": "Expected end for \"QA RUN {{run_id}} planned list todo\" in details",
               "exact": true
             },
             "value": "2026-12-10"
@@ -146,7 +179,7 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+              "name": "Planned effort (h) for \"QA RUN {{run_id}} planned list todo\" in details",
               "exact": true
             },
             "value": "12.5"
@@ -158,7 +191,7 @@
           "intent": "set new effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} planned list todo\" in details",
             "exact": true
           },
           "value": "20"
@@ -176,6 +209,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned list todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "edited effort kept",
@@ -183,7 +227,7 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Effort hours for \"QA RUN {{run_id}} planned list todo\"",
+              "name": "Planned effort (h) for \"QA RUN {{run_id}} planned list todo\" in details",
               "exact": true
             },
             "value": "20"
@@ -208,6 +252,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the To do column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to To do",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title in To do",
           "target": {
@@ -221,11 +276,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "add the card",
+          "intent": "create the card",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to To do",
+            "name": "Create in To do",
             "exact": true
           }
         },
@@ -240,11 +295,22 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the card, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "set start date",
           "target": {
             "by": "label",
-            "name": "Start date for \"QA RUN {{run_id}} planned board todo\"",
+            "name": "Start date for \"QA RUN {{run_id}} planned board todo\" in details",
             "exact": true
           },
           "value": "2026-12-02"
@@ -252,7 +318,7 @@
         {
           "kind": "action",
           "op": "press",
-          "intent": "leave the start date field so it saves",
+          "intent": "leave the start date field (the details panel saves a date as soon as it changes)",
           "key": "Tab"
         },
         {
@@ -261,7 +327,7 @@
           "intent": "set expected end",
           "target": {
             "by": "label",
-            "name": "Expected end for \"QA RUN {{run_id}} planned board todo\"",
+            "name": "Expected end for \"QA RUN {{run_id}} planned board todo\" in details",
             "exact": true
           },
           "value": "2026-12-12"
@@ -269,7 +335,7 @@
         {
           "kind": "action",
           "op": "press",
-          "intent": "leave the expected end field so it saves",
+          "intent": "leave the expected end field (the details panel saves a date as soon as it changes)",
           "key": "Tab"
         },
         {
@@ -278,7 +344,7 @@
           "intent": "set effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} planned board todo\" in details",
             "exact": true
           },
           "value": "6"
@@ -296,14 +362,25 @@
           "url": "/board"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the card, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "start date kept on the card",
+          "intent": "start date kept in the details of the card",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} planned board todo\"",
+              "name": "Start date for \"QA RUN {{run_id}} planned board todo\" in details",
               "exact": true
             },
             "value": "2026-12-02"
@@ -312,12 +389,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "expected end kept on the card",
+          "intent": "expected end kept in the details of the card",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Expected end for \"QA RUN {{run_id}} planned board todo\"",
+              "name": "Expected end for \"QA RUN {{run_id}} planned board todo\" in details",
               "exact": true
             },
             "value": "2026-12-12"
@@ -326,12 +403,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "effort kept on the card",
+          "intent": "effort kept in the details of the card",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+              "name": "Planned effort (h) for \"QA RUN {{run_id}} planned board todo\" in details",
               "exact": true
             },
             "value": "6"
@@ -343,7 +420,7 @@
           "intent": "set new effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} planned board todo\" in details",
             "exact": true
           },
           "value": "7.5"
@@ -361,6 +438,17 @@
           "url": "/board"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the card, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned board todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "edited effort kept",
@@ -368,7 +456,7 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Effort hours for \"QA RUN {{run_id}} planned board todo\"",
+              "name": "Planned effort (h) for \"QA RUN {{run_id}} planned board todo\" in details",
               "exact": true
             },
             "value": "7.5"
@@ -393,6 +481,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type the title",
           "target": {
@@ -400,17 +499,6 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} planned timeline todo"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open More options to reach the planning fields",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "More options",
-            "exact": true
-          }
         },
         {
           "kind": "action",
@@ -454,14 +542,25 @@
           "url": "/timeline"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the bar's todo from the names column, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned timeline todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "start date shown on the timeline",
+          "intent": "start date shown in the details opened from the timeline",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} planned timeline todo\"",
+              "name": "Start date for \"QA RUN {{run_id}} planned timeline todo\" in details",
               "exact": true
             },
             "value": "2026-11-01"
@@ -470,12 +569,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "expected end shown on the timeline",
+          "intent": "expected end shown in the details opened from the timeline",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Expected end for \"QA RUN {{run_id}} planned timeline todo\"",
+              "name": "Expected end for \"QA RUN {{run_id}} planned timeline todo\" in details",
               "exact": true
             },
             "value": "2026-11-05"
@@ -487,7 +586,7 @@
           "intent": "set effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} planned timeline todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} planned timeline todo\" in details",
             "exact": true
           },
           "value": "4"
@@ -505,14 +604,25 @@
           "url": "/timeline"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the bar's todo from the names column, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned timeline todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "effort kept on the timeline",
+          "intent": "effort kept in the details opened from the timeline",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Effort hours for \"QA RUN {{run_id}} planned timeline todo\"",
+              "name": "Planned effort (h) for \"QA RUN {{run_id}} planned timeline todo\" in details",
               "exact": true
             },
             "value": "4"
@@ -572,6 +682,15 @@
           "op": "navigate",
           "intent": "back to the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn on Show done, because the list hides done todos by default",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
         },
         {
           "kind": "action",
@@ -657,9 +776,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -689,11 +821,22 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} effort done todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "set start date",
           "target": {
             "by": "label",
-            "name": "Start date for \"QA RUN {{run_id}} effort done todo\"",
+            "name": "Start date for \"QA RUN {{run_id}} effort done todo\" in details",
             "exact": true
           },
           "value": "2026-11-01"
@@ -701,7 +844,7 @@
         {
           "kind": "action",
           "op": "press",
-          "intent": "leave the start date field so it saves",
+          "intent": "leave the start date field (the details panel saves a date as soon as it changes)",
           "key": "Tab"
         },
         {
@@ -710,7 +853,7 @@
           "intent": "set expected end",
           "target": {
             "by": "label",
-            "name": "Expected end for \"QA RUN {{run_id}} effort done todo\"",
+            "name": "Expected end for \"QA RUN {{run_id}} effort done todo\" in details",
             "exact": true
           },
           "value": "2026-11-05"
@@ -718,7 +861,7 @@
         {
           "kind": "action",
           "op": "press",
-          "intent": "leave the expected end field so it saves",
+          "intent": "leave the expected end field (the details panel saves a date as soon as it changes)",
           "key": "Tab"
         },
         {
@@ -727,7 +870,7 @@
           "intent": "set effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} effort done todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} effort done todo\" in details",
             "exact": true
           },
           "value": "10"
@@ -740,12 +883,41 @@
         },
         {
           "kind": "action",
+          "op": "press",
+          "intent": "close the details panel (it saves any pending edit first)",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the details panel is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
           "op": "click",
           "intent": "tick the first todo done",
           "target": {
             "by": "role",
             "role": "checkbox",
             "name": "Mark \"QA RUN {{run_id}} effort done todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
             "exact": true
           }
         },
@@ -776,11 +948,22 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the planning fields are",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} effort open todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "set effort",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} effort open todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} effort open todo\" in details",
             "exact": true
           },
           "value": "5"
@@ -797,7 +980,7 @@
           "intent": "enter an effort above the limit",
           "target": {
             "by": "label",
-            "name": "Effort hours for \"QA RUN {{run_id}} effort open todo\"",
+            "name": "Planned effort (h) for \"QA RUN {{run_id}} effort open todo\" in details",
             "exact": true
           },
           "value": "1001"
@@ -881,12 +1064,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "finished late tile",
+          "intent": "on time tile (it replaced the finished late tile)",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-late"
+              "name": "progress-kpi-on-time"
             }
           }
         },
@@ -921,14 +1104,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "late number matches the stats",
+          "intent": "on time tile counts the late finish from the stats (none on time, as many finished as were late)",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "text",
-              "name": "{{late}}",
-              "exact": true,
-              "nth": 0
+              "name": "0 of {{late}} finished by their due date",
+              "exact": true
             }
           }
         }

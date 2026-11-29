@@ -31,13 +31,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "todo input is ready",
+          "intent": "the New todo button is ready",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -81,6 +94,17 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the todo offers an add-image control",
@@ -88,7 +112,7 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "attachment-add"
+              "name": "image-picker-button"
             }
           }
         },
@@ -169,8 +193,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -234,9 +260,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -262,6 +301,17 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "reveal the new list form",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New list",
+            "exact": true
           }
         },
         {
@@ -312,6 +362,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the owner's todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the owner sees the add-image control",
@@ -319,8 +380,28 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "attachment-add"
+              "name": "image-picker-button"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "close the details panel",
+          "target": {
+            "by": "testid",
+            "name": "todo-panel-close"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the actions menu of the list",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Actions for list \"QA RUN {{run_id}} list\"",
+            "exact": true
           }
         },
         {
@@ -395,6 +476,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the owner's todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the owner sees the thumbnail",
@@ -466,8 +558,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -643,9 +737,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -704,6 +811,17 @@
           "op": "navigate",
           "intent": "reload to read persisted state",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
         },
         {
           "kind": "assert",
@@ -775,6 +893,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the thumbnail is gone after reload",
@@ -794,7 +923,7 @@
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "attachment-add"
+              "name": "image-picker-button"
             }
           }
         }
@@ -850,9 +979,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -912,6 +1054,17 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "thumbnails are shown",
@@ -931,7 +1084,7 @@
             "kind": "hidden",
             "target": {
               "by": "testid",
-              "name": "attachment-add"
+              "name": "image-picker-button"
             }
           }
         },
@@ -1022,9 +1175,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -1103,6 +1269,17 @@
           "op": "navigate",
           "intent": "reload to read persisted state",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of the todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
         },
         {
           "kind": "assert",

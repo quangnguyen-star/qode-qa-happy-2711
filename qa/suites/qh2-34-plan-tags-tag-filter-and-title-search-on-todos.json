@@ -33,11 +33,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "open More options to reach the planning fields",
+          "intent": "open the New todo dialog",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "More options",
+            "name": "New todo",
             "exact": true
           }
         },
@@ -90,6 +90,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog for the bread todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "enter tags for bread",
           "target": {
@@ -124,29 +135,57 @@
           }
         },
         {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "the urgent tag chip is shown on milk",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Remove tag urgent from \"QA RUN {{run_id}} milk\"",
-              "exact": true
-            }
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details of milk, where its tags are shown",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} milk\"",
+            "exact": true
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the home tag chip is shown on bread",
+          "intent": "the urgent tag chip is shown on milk in its details",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+              "name": "Remove tag urgent from \"QA RUN {{run_id}} milk\" in details",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the milk details with Esc so the next row is reachable",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details of bread",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} bread\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the home tag chip is shown on bread in its details",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Remove tag home from \"QA RUN {{run_id}} bread\" in details",
               "exact": true
             }
           }
@@ -176,17 +215,43 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details of milk after the reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} milk\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the urgent tag chip persists on milk after reload",
+          "intent": "the urgent tag chip persists on milk after reload, shown in its details",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag urgent from \"QA RUN {{run_id}} milk\"",
+              "name": "Remove tag urgent from \"QA RUN {{run_id}} milk\" in details",
               "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the details with Esc so the filter controls are reachable",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover to reach the tag filters",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
           }
         },
         {
@@ -455,6 +520,12 @@
         },
         {
           "kind": "action",
+          "op": "press",
+          "intent": "close the Filters popover so it does not cover the rows",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "narrow to the bread todo",
           "target": {
@@ -475,11 +546,22 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the details of bread, where its tags are edited",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} bread\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
-          "intent": "add a later tag to bread",
+          "intent": "add a later tag to bread in its details",
           "target": {
             "by": "label",
-            "name": "Add tag to \"QA RUN {{run_id}} bread\"",
+            "name": "Add tag to \"QA RUN {{run_id}} bread\" in details",
             "exact": true
           },
           "value": "later"
@@ -493,13 +575,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "bread now shows the later tag chip",
+          "intent": "bread's details now show the later tag chip",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag later from \"QA RUN {{run_id}} bread\"",
+              "name": "Remove tag later from \"QA RUN {{run_id}} bread\" in details",
               "exact": true
             }
           }
@@ -521,15 +603,26 @@
           "value": "QA RUN {{run_id}} bread"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details of bread after the reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} bread\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the later tag persisted on bread",
+          "intent": "the later tag persisted on bread, shown in its details",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag later from \"QA RUN {{run_id}} bread\"",
+              "name": "Remove tag later from \"QA RUN {{run_id}} bread\" in details",
               "exact": true
             }
           }
@@ -537,24 +630,24 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "remove the home tag from bread",
+          "intent": "remove the home tag from bread in its details",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+            "name": "Remove tag home from \"QA RUN {{run_id}} bread\" in details",
             "exact": true
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "bread no longer shows the home chip",
+          "intent": "bread's details no longer show the home chip",
           "expected": {
             "kind": "hidden",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+              "name": "Remove tag home from \"QA RUN {{run_id}} bread\" in details",
               "exact": true
             }
           }
@@ -576,15 +669,26 @@
           "value": "QA RUN {{run_id}} bread"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details of bread after the reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} bread\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "bread keeps its later tag",
+          "intent": "bread keeps its later tag in its details",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag later from \"QA RUN {{run_id}} bread\"",
+              "name": "Remove tag later from \"QA RUN {{run_id}} bread\" in details",
               "exact": true
             }
           }
@@ -592,13 +696,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the removed home tag stayed removed",
+          "intent": "the removed home tag stayed removed in bread's details",
           "expected": {
             "kind": "hidden",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Remove tag home from \"QA RUN {{run_id}} bread\"",
+              "name": "Remove tag home from \"QA RUN {{run_id}} bread\" in details",
               "exact": true
             }
           }
@@ -656,19 +760,21 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "open More options to reach the planning fields",
+          "intent": "open the New todo dialog",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "More options",
+            "name": "New todo",
             "exact": true
           }
         },
@@ -705,6 +811,15 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} owned"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover to reach the tag filters",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
           }
         },
         {
@@ -780,8 +895,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -805,6 +922,15 @@
               "by": "testid",
               "name": "todo-tag"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover to look for tag filters",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
           }
         },
         {

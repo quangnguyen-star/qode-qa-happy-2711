@@ -61,12 +61,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -75,6 +77,17 @@
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -387,12 +400,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -401,6 +416,17 @@
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -722,12 +748,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -736,6 +764,17 @@
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -866,12 +905,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -980,12 +1021,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -994,6 +1037,17 @@
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",

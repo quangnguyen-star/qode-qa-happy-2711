@@ -63,15 +63,17 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "open Settings from the header",
+          "intent": "open Settings from the primary nav",
           "target": {
             "by": "role",
             "role": "link",
@@ -217,6 +219,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the To do column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to To do",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title into the To do column",
           "target": {
@@ -230,11 +243,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "add to To do",
+          "intent": "create the card in To do",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to To do",
+            "name": "Create in To do",
             "exact": true
           }
         },
@@ -249,15 +262,25 @@
         },
         {
           "kind": "action",
-          "op": "select",
-          "intent": "move the card to QA RUN {{run_id}} Review with its Move to select (drag is not expressible)",
+          "op": "click",
+          "intent": "open the card's Move menu",
           "target": {
             "by": "role",
-            "role": "combobox",
+            "role": "button",
             "name": "Move \"QA RUN {{run_id}} first card\" to",
             "exact": true
-          },
-          "value": "QA RUN {{run_id}} Review"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "move the card to QA RUN {{run_id}} Review from the Move menu (drag is not expressible)",
+          "target": {
+            "by": "role",
+            "role": "menuitem",
+            "name": "QA RUN {{run_id}} Review",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -346,15 +369,17 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "open Settings from the header",
+          "intent": "open Settings from the primary nav",
           "target": {
             "by": "role",
             "role": "link",
@@ -441,6 +466,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the QA RUN {{run_id}} Hold column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to QA RUN {{run_id}} Hold",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title into the QA RUN {{run_id}} Hold column",
           "target": {
@@ -454,11 +490,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "add to QA RUN {{run_id}} Hold",
+          "intent": "create the card in QA RUN {{run_id}} Hold",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to QA RUN {{run_id}} Hold",
+            "name": "Create in QA RUN {{run_id}} Hold",
             "exact": true
           }
         },
@@ -473,15 +509,25 @@
         },
         {
           "kind": "action",
-          "op": "select",
-          "intent": "move the card to Done with its Move to select (drag is not expressible)",
+          "op": "click",
+          "intent": "open the card's Move menu",
           "target": {
             "by": "role",
-            "role": "combobox",
+            "role": "button",
             "name": "Move \"QA RUN {{run_id}} limited card\" to",
             "exact": true
-          },
-          "value": "Done"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "move the card to Done from the Move menu (drag is not expressible)",
+          "target": {
+            "by": "role",
+            "role": "menuitem",
+            "name": "Done",
+            "exact": true
+          }
         },
         {
           "kind": "assert",
@@ -569,15 +615,17 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "open Settings from the header",
+          "intent": "open Settings from the primary nav",
           "target": {
             "by": "role",
             "role": "link",
@@ -653,6 +701,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the QA RUN {{run_id}} doomed column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to QA RUN {{run_id}} doomed",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title into the QA RUN {{run_id}} doomed column",
           "target": {
@@ -666,11 +725,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "add to QA RUN {{run_id}} doomed",
+          "intent": "create the card in QA RUN {{run_id}} doomed",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to QA RUN {{run_id}} doomed",
+            "name": "Create in QA RUN {{run_id}} doomed",
             "exact": true
           }
         },
@@ -697,6 +756,17 @@
             "by": "role",
             "role": "button",
             "name": "Delete stage \"QA RUN {{run_id}} doomed\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete in the Delete stage dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
             "exact": true
           }
         },
@@ -812,8 +882,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },

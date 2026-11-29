@@ -36,9 +36,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -50,17 +63,6 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} dated todo"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open More options to reach the planning fields",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "More options",
-            "exact": true
-          }
         },
         {
           "kind": "action",
@@ -116,14 +118,25 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the Expected end is edited",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} dated todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the due date persisted after reload",
+          "intent": "the due date persisted after reload, read from Expected end in the details panel",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "testid",
-              "name": "todo-due-date"
+              "name": "planning-end-details"
             },
             "value": "2020-01-01"
           }
@@ -142,22 +155,23 @@
         },
         {
           "kind": "action",
-          "op": "click",
-          "intent": "clear the due date",
+          "op": "fill",
+          "intent": "clear the due date by emptying Expected end in the details panel",
           "target": {
             "by": "testid",
-            "name": "todo-due-clear"
-          }
+            "name": "planning-end-details"
+          },
+          "value": ""
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the todo shows no date",
+          "intent": "the todo shows no date in Expected end",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "testid",
-              "name": "todo-due-date"
+              "name": "planning-end-details"
             },
             "value": ""
           }
@@ -181,14 +195,25 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel again after the reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} dated todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the cleared date stays cleared after reload",
+          "intent": "the cleared date stays cleared after reload, read from Expected end in the details panel",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "testid",
-              "name": "todo-due-date"
+              "name": "planning-end-details"
             },
             "value": ""
           }
@@ -196,10 +221,10 @@
         {
           "kind": "action",
           "op": "fill",
-          "intent": "set a future due date afterwards",
+          "intent": "set a future due date afterwards in Expected end",
           "target": {
             "by": "testid",
-            "name": "todo-due-date"
+            "name": "planning-end-details"
           },
           "value": "2099-01-01"
         },
@@ -210,14 +235,25 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel again after the reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} dated todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the future date persisted after reload",
+          "intent": "the future date persisted after reload, read from Expected end in the details panel",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "testid",
-              "name": "todo-due-date"
+              "name": "planning-end-details"
             },
             "value": "2099-01-01"
           }
@@ -237,10 +273,10 @@
         {
           "kind": "action",
           "op": "fill",
-          "intent": "set a past due date afterwards",
+          "intent": "set a past due date afterwards in Expected end",
           "target": {
             "by": "testid",
-            "name": "todo-due-date"
+            "name": "planning-end-details"
           },
           "value": "2020-01-01"
         },
@@ -254,6 +290,33 @@
               "by": "testid",
               "name": "todo-overdue"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the details panel with Esc so the row controls are reachable",
+          "key": "Escape"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the panel is closed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "todo-panel"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "show done todos so the ticked row stays listed",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
           }
         },
         {
@@ -284,6 +347,17 @@
           "target": {
             "by": "testid",
             "name": "todo-delete"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete in the dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
           }
         },
         {
@@ -350,9 +424,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -364,17 +451,6 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} user A todo"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open More options to reach the planning fields",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "More options",
-            "exact": true
-          }
         },
         {
           "kind": "action",
@@ -464,8 +540,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -551,20 +629,33 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel of user A's todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} user A todo\"",
+            "exact": true
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "user A's due date is unchanged",
+          "intent": "user A's due date is unchanged, read from Expected end in the details panel",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "testid",
-              "name": "todo-due-date"
+              "name": "planning-end-details"
             },
             "value": "2020-01-01"
           }

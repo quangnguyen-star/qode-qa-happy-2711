@@ -32,37 +32,54 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "board-column-todo is shown",
+          "intent": "the To do column is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "board-column-todo"
+              "by": "role",
+              "role": "region",
+              "name": "To do",
+              "exact": true
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "board-column-in_progress is shown",
+          "intent": "the In progress column is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "board-column-in_progress"
+              "by": "role",
+              "role": "region",
+              "name": "In progress",
+              "exact": true
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "board-column-done is shown",
+          "intent": "the Done column is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "board-column-done"
+              "by": "role",
+              "role": "region",
+              "name": "Done",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the To do column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to To do",
+            "exact": true
           }
         },
         {
@@ -80,11 +97,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "click Add in the To do column",
+          "intent": "click Create in the To do column",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to To do",
+            "name": "Create in To do",
             "exact": true
           }
         },
@@ -98,18 +115,59 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} todo card\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the todo card is in the To do column",
+          "intent": "the Move menu is open and offers In progress",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} todo card\" to",
+              "role": "menuitem",
+              "name": "In progress",
               "exact": true
-            },
-            "value": "todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo card is in the To do column (its Move menu offers no To do)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "To do",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the In progress column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to In progress",
+            "exact": true
           }
         },
         {
@@ -127,11 +185,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "click Add in the In progress column",
+          "intent": "click Create in the In progress column",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to In progress",
+            "name": "Create in In progress",
             "exact": true
           }
         },
@@ -145,18 +203,59 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} doing card\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the doing card is in the In progress column",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} doing card\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "in_progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the doing card is in the In progress column (its Move menu offers no In progress)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "In progress",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the Done column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to Done",
+            "exact": true
           }
         },
         {
@@ -174,11 +273,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "click Add in the Done column",
+          "intent": "click Create in the Done column",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to Done",
+            "name": "Create in Done",
             "exact": true
           }
         },
@@ -192,19 +291,49 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} done card\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the done card is in the Done column",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} done card\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "done"
+            }
           }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the done card is in the Done column (its Move menu offers no Done)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
         },
         {
           "kind": "action",
@@ -222,34 +351,94 @@
           }
         },
         {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "after reload the todo card is still in To do",
-          "expected": {
-            "kind": "value_equals",
-            "target": {
-              "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} todo card\" to",
-              "exact": true
-            },
-            "value": "todo"
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} todo card\" to",
+            "exact": true
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "after reload the done card is still in Done",
+          "intent": "the Move menu is open and offers In progress",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} done card\" to",
+              "role": "menuitem",
+              "name": "In progress",
               "exact": true
-            },
-            "value": "done"
+            }
           }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the todo card is still in To do (its Move menu offers no To do)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "To do",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} done card\" to",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Move menu is open and offers To do",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "To do",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the done card is still in Done (its Move menu offers no Done)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
         }
       ]
     },
@@ -271,6 +460,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the add form in the To do column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Add to To do",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title into the To do column add input",
           "target": {
@@ -284,11 +484,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "click Add in the To do column",
+          "intent": "click Create in the To do column",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Add to To do",
+            "name": "Create in To do",
             "exact": true
           }
         },
@@ -302,46 +502,116 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the card is in the To do column",
+          "intent": "the Move menu is open and offers In progress",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "role": "menuitem",
+              "name": "In progress",
               "exact": true
-            },
-            "value": "todo"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card is in the To do column (its Move menu offers no To do)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "To do",
+              "exact": true
+            }
           }
         },
         {
           "kind": "action",
-          "op": "select",
-          "intent": "move the card to In progress with its Move to select (real drag is not expressible in the suite schema)",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card",
           "target": {
             "by": "role",
-            "role": "combobox",
+            "role": "button",
             "name": "Move \"QA RUN {{run_id}} moving card\" to",
             "exact": true
-          },
-          "value": "In progress"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "move the card to In progress from its Move menu (real drag is not expressible in the suite schema)",
+          "target": {
+            "by": "role",
+            "role": "menuitem",
+            "name": "In progress",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
+          }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the moved card is in the In progress column",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "in_progress"
+            }
           }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the moved card is in the In progress column (its Move menu offers no In progress)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "In progress",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
         },
         {
           "kind": "action",
@@ -359,46 +629,116 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "after reload the card is still in In progress",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "in_progress"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the card is still in In progress (its Move menu offers no In progress)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "In progress",
+              "exact": true
+            }
           }
         },
         {
           "kind": "action",
-          "op": "select",
-          "intent": "move the card on to Done with its Move to select",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card",
           "target": {
             "by": "role",
-            "role": "combobox",
+            "role": "button",
             "name": "Move \"QA RUN {{run_id}} moving card\" to",
             "exact": true
-          },
-          "value": "Done"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "move the card on to Done from its Move menu",
+          "target": {
+            "by": "role",
+            "role": "menuitem",
+            "name": "Done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
+          }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the card is now in the Done column",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "done"
+            }
           }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the card is now in the Done column (its Move menu offers no Done)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
         },
         {
           "kind": "action",
@@ -407,25 +747,64 @@
           "url": "/board"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} moving card\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "after reload the card is still in Done",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} moving card\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "done"
+            }
           }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after reload the card is still in Done (its Move menu offers no Done)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
         },
         {
           "kind": "action",
           "op": "navigate",
           "intent": "open the list view",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn on Show done, because the list hides done todos by default",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
         },
         {
           "kind": "assert",
@@ -453,6 +832,17 @@
           "op": "navigate",
           "intent": "open the list view",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -493,13 +883,12 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "follow the Board link in the header nav",
+          "intent": "follow the Board tab in the view switcher",
           "target": {
             "by": "role",
-            "role": "link",
+            "role": "tab",
             "name": "Board",
-            "exact": true,
-            "nth": 0
+            "exact": true
           }
         },
         {
@@ -518,8 +907,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "board-column-done"
+              "by": "role",
+              "role": "region",
+              "name": "Done",
+              "exact": true
             }
           }
         },
@@ -533,19 +924,49 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Move menu of the card to read its column",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Move \"QA RUN {{run_id}} list done\" to",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the ticked todo sits in the Done column",
+          "intent": "the Move menu is open and offers To do",
           "expected": {
-            "kind": "value_equals",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "combobox",
-              "name": "Move \"QA RUN {{run_id}} list done\" to",
+              "role": "menuitem",
+              "name": "To do",
               "exact": true
-            },
-            "value": "done"
+            }
           }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the ticked todo sits in the Done column (its Move menu offers no Done)",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "menuitem",
+              "name": "Done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the Move menu",
+          "key": "Escape"
         }
       ]
     }

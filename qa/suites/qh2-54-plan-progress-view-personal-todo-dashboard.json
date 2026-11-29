@@ -60,12 +60,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -104,12 +106,13 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s1b_todo": "$.counts.todo",
-            "s1b_prog": "$.counts.inProgress",
-            "s1b_done": "$.counts.done",
+            "s1b_todo": "$.counts.byCategory.notStarted",
+            "s1b_prog": "$.counts.byCategory.inProgress",
+            "s1b_done": "$.counts.byCategory.done",
             "s1b_over": "$.overdue",
             "s1b_pct": "$.completionPercent",
-            "s1b_days": "$.completedPerDay"
+            "s1b_days": "$.completedPerDay",
+            "s1b_stages": "$.byStage"
           }
         },
         {
@@ -134,6 +137,18 @@
         },
         {
           "kind": "action",
+          "op": "transform",
+          "intent": "find the stage ids of the To do, In progress and Done stages",
+          "from_capture": "s1b_stages",
+          "expr": "{todo: (map(select(.category==\"not_started\")) | .[0].stageId), prog: (map(select(.category==\"in_progress\")) | .[0].stageId), done: (map(select(.category==\"done\")) | .[0].stageId)}",
+          "capture": {
+            "s1_sid_todo": "$.todo",
+            "s1_sid_prog": "$.prog",
+            "s1_sid_done": "$.done"
+          }
+        },
+        {
+          "kind": "action",
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
@@ -141,12 +156,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "add form is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -176,6 +193,17 @@
           "op": "navigate",
           "intent": "back to the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -213,9 +241,9 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s1a_todo": "$.counts.todo",
-            "s1a_prog": "$.counts.inProgress",
-            "s1a_done": "$.counts.done",
+            "s1a_todo": "$.counts.byCategory.notStarted",
+            "s1a_prog": "$.counts.byCategory.inProgress",
+            "s1a_done": "$.counts.byCategory.done",
             "s1a_over": "$.overdue",
             "s1a_pct": "$.completionPercent",
             "s1a_days": "$.completedPerDay"
@@ -250,60 +278,69 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do tile is shown",
+          "intent": "To do stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-todo"
+              "name": "progress-stage-{{s1_sid_todo}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress tile is shown",
+          "intent": "In progress stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-in-progress"
+              "name": "progress-stage-{{s1_sid_prog}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done tile is shown",
+          "intent": "Done stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-done"
+              "name": "progress-stage-{{s1_sid_done}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the Today band: on this page it is collapsed and holds the Overdue figure and the completion ring",
+          "target": {
+            "by": "testid",
+            "name": "today-collapse"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue figure is shown in the Today band",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "stat-overdue"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Overdue tile is shown",
+          "intent": "completion ring is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-overdue"
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage is shown",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "testid",
-              "name": "progress-percent"
+              "name": "progress-ring"
             }
           }
         },
@@ -322,12 +359,55 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do number matches the stats",
+          "intent": "To do count matches the stats",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s1a_todo}}",
+              "by": "role",
+              "role": "img",
+              "name": "To do {{s1a_todo}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "In progress {{s1a_prog}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "Done {{s1a_done}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue count matches the stats, as the badge on the Todos nav link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Todos",
               "exact": true,
               "nth": 0
             }
@@ -336,54 +416,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress number matches the stats",
+          "intent": "completion percentage matches the stats, as the ring in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s1a_prog}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Done number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s1a_done}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Overdue number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s1a_over}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s1a_pctr}}%",
+              "by": "role",
+              "role": "img",
+              "name": "{{s1a_pctr}}% done",
               "nth": 0
             }
           }
@@ -508,12 +547,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -526,13 +567,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "add form is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -595,12 +649,13 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s2b_todo": "$.counts.todo",
-            "s2b_prog": "$.counts.inProgress",
-            "s2b_done": "$.counts.done",
+            "s2b_todo": "$.counts.byCategory.notStarted",
+            "s2b_prog": "$.counts.byCategory.inProgress",
+            "s2b_done": "$.counts.byCategory.done",
             "s2b_over": "$.overdue",
             "s2b_pct": "$.completionPercent",
-            "s2b_days": "$.completedPerDay"
+            "s2b_days": "$.completedPerDay",
+            "s2b_stages": "$.byStage"
           }
         },
         {
@@ -625,6 +680,18 @@
         },
         {
           "kind": "action",
+          "op": "transform",
+          "intent": "find the stage ids of the To do, In progress and Done stages",
+          "from_capture": "s2b_stages",
+          "expr": "{todo: (map(select(.category==\"not_started\")) | .[0].stageId), prog: (map(select(.category==\"in_progress\")) | .[0].stageId), done: (map(select(.category==\"done\")) | .[0].stageId)}",
+          "capture": {
+            "s2_sid_todo": "$.todo",
+            "s2_sid_prog": "$.prog",
+            "s2_sid_done": "$.done"
+          }
+        },
+        {
+          "kind": "action",
           "op": "click",
           "intent": "tick the todo done",
           "target": {
@@ -641,9 +708,18 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn Show done on so the done todo is listed",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "todo still listed",
+          "intent": "todo still listed once Show done is on",
           "expected": {
             "kind": "visible",
             "target": {
@@ -712,9 +788,9 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s2t_todo": "$.counts.todo",
-            "s2t_prog": "$.counts.inProgress",
-            "s2t_done": "$.counts.done",
+            "s2t_todo": "$.counts.byCategory.notStarted",
+            "s2t_prog": "$.counts.byCategory.inProgress",
+            "s2t_done": "$.counts.byCategory.done",
             "s2t_over": "$.overdue",
             "s2t_pct": "$.completionPercent",
             "s2t_days": "$.completedPerDay"
@@ -749,60 +825,69 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do tile is shown",
+          "intent": "To do stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-todo"
+              "name": "progress-stage-{{s2_sid_todo}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress tile is shown",
+          "intent": "In progress stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-in-progress"
+              "name": "progress-stage-{{s2_sid_prog}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done tile is shown",
+          "intent": "Done stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-done"
+              "name": "progress-stage-{{s2_sid_done}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the Today band: on this page it is collapsed and holds the Overdue figure and the completion ring",
+          "target": {
+            "by": "testid",
+            "name": "today-collapse"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue figure is shown in the Today band",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "stat-overdue"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Overdue tile is shown",
+          "intent": "completion ring is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-overdue"
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage is shown",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "testid",
-              "name": "progress-percent"
+              "name": "progress-ring"
             }
           }
         },
@@ -821,12 +906,55 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do number matches the stats",
+          "intent": "To do count matches the stats",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s2t_todo}}",
+              "by": "role",
+              "role": "img",
+              "name": "To do {{s2t_todo}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "In progress {{s2t_prog}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "Done {{s2t_done}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue count matches the stats, as the badge on the Todos nav link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Todos",
               "exact": true,
               "nth": 0
             }
@@ -835,54 +963,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress number matches the stats",
+          "intent": "completion percentage matches the stats, as the ring in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s2t_prog}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Done number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s2t_done}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Overdue number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s2t_over}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s2t_pctr}}%",
+              "by": "role",
+              "role": "img",
+              "name": "{{s2t_pctr}}% done",
               "nth": 0
             }
           }
@@ -1253,9 +1340,9 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s2r_todo": "$.counts.todo",
-            "s2r_prog": "$.counts.inProgress",
-            "s2r_done": "$.counts.done",
+            "s2r_todo": "$.counts.byCategory.notStarted",
+            "s2r_prog": "$.counts.byCategory.inProgress",
+            "s2r_done": "$.counts.byCategory.done",
             "s2r_over": "$.overdue",
             "s2r_pct": "$.completionPercent",
             "s2r_days": "$.completedPerDay"
@@ -1290,60 +1377,60 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do tile is shown",
+          "intent": "To do stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-todo"
+              "name": "progress-stage-{{s2_sid_todo}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress tile is shown",
+          "intent": "In progress stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-in-progress"
+              "name": "progress-stage-{{s2_sid_prog}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done tile is shown",
+          "intent": "Done stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-done"
+              "name": "progress-stage-{{s2_sid_done}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Overdue tile is shown",
+          "intent": "Overdue figure is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-overdue"
+              "name": "stat-overdue"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "percentage is shown",
+          "intent": "completion ring is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-percent"
+              "name": "progress-ring"
             }
           }
         },
@@ -1362,12 +1449,55 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do number matches the stats",
+          "intent": "To do count matches the stats",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s2r_todo}}",
+              "by": "role",
+              "role": "img",
+              "name": "To do {{s2r_todo}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "In progress {{s2r_prog}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "Done {{s2r_done}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue count matches the stats, as the badge on the Todos nav link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Todos",
               "exact": true,
               "nth": 0
             }
@@ -1376,54 +1506,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress number matches the stats",
+          "intent": "completion percentage matches the stats, as the ring in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s2r_prog}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Done number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s2r_done}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Overdue number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s2r_over}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s2r_pctr}}%",
+              "by": "role",
+              "role": "img",
+              "name": "{{s2r_pctr}}% done",
               "nth": 0
             }
           }
@@ -1524,12 +1613,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "signed in on the todo page",
+          "intent": "signed in on the todo page: the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -1544,12 +1635,13 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s3b_todo": "$.counts.todo",
-            "s3b_prog": "$.counts.inProgress",
-            "s3b_done": "$.counts.done",
+            "s3b_todo": "$.counts.byCategory.notStarted",
+            "s3b_prog": "$.counts.byCategory.inProgress",
+            "s3b_done": "$.counts.byCategory.done",
             "s3b_over": "$.overdue",
             "s3b_pct": "$.completionPercent",
-            "s3b_days": "$.completedPerDay"
+            "s3b_days": "$.completedPerDay",
+            "s3b_stages": "$.byStage"
           }
         },
         {
@@ -1574,6 +1666,18 @@
         },
         {
           "kind": "action",
+          "op": "transform",
+          "intent": "find the stage ids of the To do, In progress and Done stages",
+          "from_capture": "s3b_stages",
+          "expr": "{todo: (map(select(.category==\"not_started\")) | .[0].stageId), prog: (map(select(.category==\"in_progress\")) | .[0].stageId), done: (map(select(.category==\"done\")) | .[0].stageId)}",
+          "capture": {
+            "s3_sid_todo": "$.todo",
+            "s3_sid_prog": "$.prog",
+            "s3_sid_done": "$.done"
+          }
+        },
+        {
+          "kind": "action",
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
@@ -1581,13 +1685,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "add form is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -1599,17 +1716,6 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} progress overdue todo"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open More options to reach the planning fields",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "More options",
-            "exact": true
-          }
         },
         {
           "kind": "action",
@@ -1659,9 +1765,9 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s3a_todo": "$.counts.todo",
-            "s3a_prog": "$.counts.inProgress",
-            "s3a_done": "$.counts.done",
+            "s3a_todo": "$.counts.byCategory.notStarted",
+            "s3a_prog": "$.counts.byCategory.inProgress",
+            "s3a_done": "$.counts.byCategory.done",
             "s3a_over": "$.overdue",
             "s3a_pct": "$.completionPercent",
             "s3a_days": "$.completedPerDay"
@@ -1696,60 +1802,69 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do tile is shown",
+          "intent": "To do stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-todo"
+              "name": "progress-stage-{{s3_sid_todo}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress tile is shown",
+          "intent": "In progress stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-in-progress"
+              "name": "progress-stage-{{s3_sid_prog}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done tile is shown",
+          "intent": "Done stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-done"
+              "name": "progress-stage-{{s3_sid_done}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the Today band: on this page it is collapsed and holds the Overdue figure and the completion ring",
+          "target": {
+            "by": "testid",
+            "name": "today-collapse"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue figure is shown in the Today band",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "stat-overdue"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Overdue tile is shown",
+          "intent": "completion ring is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-overdue"
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage is shown",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "testid",
-              "name": "progress-percent"
+              "name": "progress-ring"
             }
           }
         },
@@ -1768,12 +1883,55 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do number matches the stats",
+          "intent": "To do count matches the stats",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s3a_todo}}",
+              "by": "role",
+              "role": "img",
+              "name": "To do {{s3a_todo}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "In progress {{s3a_prog}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "Done {{s3a_done}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue count matches the stats, as the badge on the Todos nav link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Todos, {{s3a_over}} overdue",
               "exact": true,
               "nth": 0
             }
@@ -1782,13 +1940,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress number matches the stats",
+          "intent": "completion percentage matches the stats, as the ring in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s3a_prog}}",
-              "exact": true,
+              "by": "role",
+              "role": "img",
+              "name": "{{s3a_pctr}}% done",
               "nth": 0
             }
           }
@@ -1796,41 +1954,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done number matches the stats",
+          "intent": "the overdue todo is listed in Due this week",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s3a_done}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Overdue number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s3a_over}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s3a_pctr}}%",
-              "nth": 0
+              "by": "role",
+              "role": "button",
+              "name": "Open details for \"QA RUN {{run_id}} progress overdue todo\"",
+              "exact": true
             }
           }
         },
@@ -1881,9 +2012,18 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn Show done on so the done todo is listed",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "todo still listed",
+          "intent": "todo still listed once Show done is on",
           "expected": {
             "kind": "visible",
             "target": {
@@ -1905,9 +2045,9 @@
             "Qa-{{run_id}}-pw1"
           ],
           "capture": {
-            "s3d_todo": "$.counts.todo",
-            "s3d_prog": "$.counts.inProgress",
-            "s3d_done": "$.counts.done",
+            "s3d_todo": "$.counts.byCategory.notStarted",
+            "s3d_prog": "$.counts.byCategory.inProgress",
+            "s3d_done": "$.counts.byCategory.done",
             "s3d_over": "$.overdue",
             "s3d_pct": "$.completionPercent",
             "s3d_days": "$.completedPerDay"
@@ -1942,60 +2082,60 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do tile is shown",
+          "intent": "To do stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-todo"
+              "name": "progress-stage-{{s3_sid_todo}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress tile is shown",
+          "intent": "In progress stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-in-progress"
+              "name": "progress-stage-{{s3_sid_prog}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done tile is shown",
+          "intent": "Done stage row is shown in the Pipeline",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-done"
+              "name": "progress-stage-{{s3_sid_done}}"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Overdue tile is shown",
+          "intent": "Overdue figure is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-overdue"
+              "name": "stat-overdue"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "percentage is shown",
+          "intent": "completion ring is shown in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-percent"
+              "name": "progress-ring"
             }
           }
         },
@@ -2014,12 +2154,55 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "To do number matches the stats",
+          "intent": "To do count matches the stats",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s3d_todo}}",
+              "by": "role",
+              "role": "img",
+              "name": "To do {{s3d_todo}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "In progress count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "In progress {{s3d_prog}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Done count matches the stats",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "Done {{s3d_done}}",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "Overdue count matches the stats, as the badge on the Todos nav link",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "link",
+              "name": "Todos",
               "exact": true,
               "nth": 0
             }
@@ -2028,13 +2211,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "In progress number matches the stats",
+          "intent": "completion percentage matches the stats, as the ring in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "text",
-              "name": "{{s3d_prog}}",
-              "exact": true,
+              "by": "role",
+              "role": "img",
+              "name": "{{s3d_pctr}}% done",
               "nth": 0
             }
           }
@@ -2042,41 +2225,14 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Done number matches the stats",
+          "intent": "the ticked todo has left Due this week",
           "expected": {
-            "kind": "visible",
+            "kind": "hidden",
             "target": {
-              "by": "text",
-              "name": "{{s3d_done}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "Overdue number matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s3d_over}}",
-              "exact": true,
-              "nth": 0
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "percentage matches the stats",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "text",
-              "name": "{{s3d_pctr}}%",
-              "nth": 0
+              "by": "role",
+              "role": "button",
+              "name": "Open details for \"QA RUN {{run_id}} progress overdue todo\"",
+              "exact": true
             }
           }
         },

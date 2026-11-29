@@ -64,9 +64,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -172,11 +185,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "open the subtasks of the todo",
+          "intent": "open the details panel of the todo, which holds its subtasks",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Show subtasks of \"QA RUN {{run_id}} list todo\"",
+            "name": "Open details for \"QA RUN {{run_id}} list todo\"",
             "exact": true
           }
         },
@@ -186,7 +199,7 @@
           "intent": "name a subtask",
           "target": {
             "by": "label",
-            "name": "New subtask for \"QA RUN {{run_id}} list todo\"",
+            "name": "New subtask for \"QA RUN {{run_id}} list todo in details\"",
             "exact": true
           },
           "value": "QA RUN {{run_id}} step one"
@@ -203,7 +216,7 @@
           "intent": "name a subtask",
           "target": {
             "by": "label",
-            "name": "New subtask for \"QA RUN {{run_id}} list todo\"",
+            "name": "New subtask for \"QA RUN {{run_id}} list todo in details\"",
             "exact": true
           },
           "value": "QA RUN {{run_id}} step two"
@@ -221,7 +234,7 @@
           "target": {
             "by": "role",
             "role": "checkbox",
-            "name": "Mark subtask \"QA RUN {{run_id}} step one\" of \"QA RUN {{run_id}} list todo\" as done",
+            "name": "Mark subtask \"QA RUN {{run_id}} step one\" of \"QA RUN {{run_id}} list todo in details\" as done",
             "exact": true
           }
         },
@@ -232,7 +245,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Rename subtask \"QA RUN {{run_id}} step two\" of \"QA RUN {{run_id}} list todo\"",
+            "name": "Rename subtask \"QA RUN {{run_id}} step two\" of \"QA RUN {{run_id}} list todo in details\"",
             "exact": true
           }
         },
@@ -242,7 +255,7 @@
           "intent": "rename the second subtask",
           "target": {
             "by": "label",
-            "name": "Subtask title for \"QA RUN {{run_id}} step two\" of \"QA RUN {{run_id}} list todo\"",
+            "name": "Subtask title for \"QA RUN {{run_id}} step two\" of \"QA RUN {{run_id}} list todo in details\"",
             "exact": true
           },
           "value": "QA RUN {{run_id}} step two renamed"
@@ -260,7 +273,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Move subtask \"QA RUN {{run_id}} step two renamed\" of \"QA RUN {{run_id}} list todo\" up",
+            "name": "Move subtask \"QA RUN {{run_id}} step two renamed\" of \"QA RUN {{run_id}} list todo in details\" up",
             "exact": true
           }
         },
@@ -271,7 +284,18 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Delete subtask \"QA RUN {{run_id}} step two renamed\" of \"QA RUN {{run_id}} list todo\"",
+            "name": "Delete subtask \"QA RUN {{run_id}} step two renamed\" of \"QA RUN {{run_id}} list todo in details\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the subtask delete in the dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
             "exact": true
           }
         },
@@ -281,7 +305,7 @@
           "intent": "name a subtask",
           "target": {
             "by": "label",
-            "name": "New subtask for \"QA RUN {{run_id}} list todo\"",
+            "name": "New subtask for \"QA RUN {{run_id}} list todo in details\"",
             "exact": true
           },
           "value": "QA RUN {{run_id}} step three"
@@ -299,7 +323,7 @@
           "target": {
             "by": "role",
             "role": "checkbox",
-            "name": "Mark subtask \"QA RUN {{run_id}} step three\" of \"QA RUN {{run_id}} list todo\" as done",
+            "name": "Mark subtask \"QA RUN {{run_id}} step three\" of \"QA RUN {{run_id}} list todo in details\" as done",
             "exact": true
           }
         },
@@ -387,7 +411,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} list todo\": High",
               "exact": true
             }
@@ -447,9 +471,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -475,6 +512,17 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} alpha card"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -538,7 +586,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
               "exact": true
             }
@@ -547,11 +595,22 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "open the priority menu of the todo",
+          "intent": "open the details panel of the beta card, whose board flag only displays the priority",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Priority of \"QA RUN {{run_id}} beta card\": None",
+            "name": "Open details for \"QA RUN {{run_id}} beta card\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the priority menu of the todo in the details panel",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Priority of \"QA RUN {{run_id}} beta card\" in details: None",
             "exact": true
           }
         },
@@ -562,8 +621,17 @@
           "target": {
             "by": "role",
             "role": "menuitemradio",
-            "name": "Set priority of \"QA RUN {{run_id}} beta card\" to Low",
+            "name": "Set priority of \"QA RUN {{run_id}} beta card\" in details to Low",
             "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "close the details panel",
+          "target": {
+            "by": "testid",
+            "name": "todo-panel-close"
           }
         },
         {
@@ -574,7 +642,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
               "exact": true
             }
@@ -633,6 +701,15 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "open the Filters popover",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "filter by priority High",
           "target": {
             "by": "role",
@@ -660,7 +737,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
               "exact": true
             }
@@ -674,10 +751,30 @@
             "kind": "hidden",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
               "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Saved menu",
+          "target": {
+            "by": "testid",
+            "name": "saved-menu-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start saving the current filters",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save current filters",
+            "exact": true
           }
         },
         {
@@ -705,6 +802,15 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "open the Filters popover",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "clear the filters",
           "target": {
             "by": "testid",
@@ -719,7 +825,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
               "exact": true
             }
@@ -735,6 +841,15 @@
             "exact": true
           },
           "value": "Created"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Saved menu",
+          "target": {
+            "by": "testid",
+            "name": "saved-menu-toggle"
+          }
         },
         {
           "kind": "action",
@@ -766,7 +881,7 @@
             "kind": "hidden",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} beta card\": Low",
               "exact": true
             }
@@ -780,7 +895,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "img",
               "name": "Priority of \"QA RUN {{run_id}} alpha card\": High",
               "exact": true
             }
@@ -873,6 +988,17 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm deleting the saved filter in the dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the deleted filter is gone",
@@ -891,15 +1017,6 @@
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open the Sort menu",
-          "target": {
-            "by": "testid",
-            "name": "sort-menu-toggle"
-          }
         },
         {
           "kind": "action",
@@ -935,6 +1052,15 @@
               "exact": true
             },
             "value": "priority"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
           }
         },
         {
@@ -1028,9 +1154,20 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover",
+          "target": {
+            "by": "testid",
+            "name": "filters-popover-toggle"
           }
         },
         {
@@ -1041,6 +1178,26 @@
             "by": "role",
             "role": "button",
             "name": "High",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Saved menu",
+          "target": {
+            "by": "testid",
+            "name": "saved-menu-toggle"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "start saving the current filters",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save current filters",
             "exact": true
           }
         },
@@ -1154,8 +1311,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -1234,8 +1393,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },

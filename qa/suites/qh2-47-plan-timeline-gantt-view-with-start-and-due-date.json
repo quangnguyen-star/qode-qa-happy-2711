@@ -31,13 +31,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "add form is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -49,17 +62,6 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} planned todo"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open More options to reach the planning fields",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "More options",
-            "exact": true
-          }
         },
         {
           "kind": "action",
@@ -97,14 +99,25 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the start date and expected end are shown",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} planned todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "row start date is kept",
+          "intent": "start date is kept in the details",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} planned todo\"",
+              "name": "Start date for \"QA RUN {{run_id}} planned todo\" in details",
               "exact": true
             },
             "value": "2026-11-20"
@@ -113,12 +126,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "row due date is kept",
+          "intent": "expected end is kept in the details",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} planned todo\"",
+              "name": "Expected end for \"QA RUN {{run_id}} planned todo\" in details",
               "exact": true
             },
             "value": "2026-12-10"
@@ -235,6 +248,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type the title",
           "target": {
@@ -242,17 +266,6 @@
             "name": "todo-input"
           },
           "value": "QA RUN {{run_id}} moving todo"
-        },
-        {
-          "kind": "action",
-          "op": "click",
-          "intent": "open More options to reach the planning fields",
-          "target": {
-            "by": "role",
-            "role": "button",
-            "name": "More options",
-            "exact": true
-          }
         },
         {
           "kind": "action",
@@ -350,14 +363,25 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the start date and expected end are shown",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} moving todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the start date is unchanged",
+          "intent": "the start date is unchanged in the details",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} moving todo\"",
+              "name": "Start date for \"QA RUN {{run_id}} moving todo\" in details",
               "exact": true
             },
             "value": "2026-11-20"
@@ -366,12 +390,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the new due date is kept after reload",
+          "intent": "the new expected end is kept after reload",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} moving todo\"",
+              "name": "Expected end for \"QA RUN {{run_id}} moving todo\" in details",
               "exact": true
             },
             "value": "2026-12-11"
@@ -394,6 +418,17 @@
           "op": "navigate",
           "intent": "open the list",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -450,10 +485,10 @@
         {
           "kind": "action",
           "op": "fill",
-          "intent": "set its due date in the aside (the todo then leaves the aside)",
+          "intent": "set its expected end in the aside (the todo then leaves the aside)",
           "target": {
             "by": "label",
-            "name": "Due date for \"QA RUN {{run_id}} undated todo\"",
+            "name": "Expected end for \"QA RUN {{run_id}} undated todo\"",
             "exact": true
           },
           "value": "2026-12-05"
@@ -485,11 +520,22 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the start date and expected end are edited",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} undated todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
-          "intent": "set its start date on the list row",
+          "intent": "set its start date in the details panel",
           "target": {
             "by": "label",
-            "name": "Start date for \"QA RUN {{run_id}} undated todo\"",
+            "name": "Start date for \"QA RUN {{run_id}} undated todo\" in details",
             "exact": true
           },
           "value": "2026-11-25"
@@ -502,7 +548,7 @@
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Start date for \"QA RUN {{run_id}} undated todo\"",
+              "name": "Start date for \"QA RUN {{run_id}} undated todo\" in details",
               "exact": true
             },
             "value": "2026-11-25"
@@ -511,12 +557,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the due date is kept",
+          "intent": "the expected end is kept",
           "expected": {
             "kind": "value_equals",
             "target": {
               "by": "label",
-              "name": "Due date for \"QA RUN {{run_id}} undated todo\"",
+              "name": "Expected end for \"QA RUN {{run_id}} undated todo\" in details",
               "exact": true
             },
             "value": "2026-12-05"
