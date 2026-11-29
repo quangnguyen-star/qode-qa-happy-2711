@@ -92,7 +92,7 @@ export default function ProgressPage() {
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
             {TILES.map((tile, i) => (
-              <div key={tile.testId} data-testid={tile.testId} className="min-w-0 rounded-md border border-[var(--color-input)] p-3">
+              <div key={tile.testId} data-testid={tile.testId} className="card min-w-0 border border-[var(--line)] p-3">
                 <div className="text-xs text-[var(--color-muted-foreground)]">{tile.label}</div>
                 <div className="text-2xl font-semibold">
                   {tile.testId === "progress-tile-overdue" ? (
@@ -113,7 +113,7 @@ export default function ProgressPage() {
                 <li
                   key={st.stageId}
                   data-testid={`progress-stage-${st.stageId}`}
-                  className="min-w-0 rounded-md border border-[var(--color-input)] border-t-4 p-3"
+                  className="card min-w-0 border border-[var(--line)] border-t-4 p-3"
                   style={{ borderTopColor: st.color }}
                 >
                   <div className="text-xs text-[var(--color-muted-foreground)]">{st.name}</div>
@@ -154,7 +154,7 @@ export default function ProgressPage() {
                   <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(1, max)]} width={28} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
                   <Tooltip
                     contentStyle={{
-                      background: "var(--color-card)",
+                      background: "var(--frame-solid)",
                       color: "var(--color-card-foreground)",
                       border: "1px solid var(--color-input)",
                     }}

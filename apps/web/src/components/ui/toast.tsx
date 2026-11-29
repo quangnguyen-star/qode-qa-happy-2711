@@ -100,7 +100,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
       }}
-      className={`pointer-events-auto flex items-center gap-3 rounded-md border bg-[var(--color-card)] px-4 py-3 text-sm text-[var(--color-card-foreground)] shadow-md ${toneClass[toast.tone ?? "info"]}`}
+      className={`pointer-events-auto flex items-center gap-3 rounded-[var(--r-sm)] border bg-[var(--frame-solid)] px-4 py-3 text-sm text-[var(--color-card-foreground)] shadow-md ${toneClass[toast.tone ?? "info"]}`}
     >
       <span
         className="truncate"

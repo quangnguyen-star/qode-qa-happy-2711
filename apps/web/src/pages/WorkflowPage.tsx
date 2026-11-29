@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
@@ -65,7 +64,7 @@ function StageRow({
   }
 
   return (
-    <li data-testid={`stage-row-${stage.id}`} className="space-y-3 rounded-lg border border-[var(--color-input)] p-3 text-sm">
+    <li data-testid={`stage-row-${stage.id}`} className="card space-y-3 border border-[var(--line)] p-3 text-sm">
       <form onSubmit={submit} noValidate className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <span
@@ -92,7 +91,7 @@ function StageRow({
             type="color"
             data-testid={`stage-color-${stage.id}`}
             aria-label={`Colour of stage "${stage.name}"`}
-            className="h-9 w-11 cursor-pointer rounded-md border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11"
+            className="h-9 w-11 cursor-pointer rounded-[var(--r-sm)] border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11"
             value={color}
             onChange={(e) => setColor(e.target.value)}
           />
@@ -248,7 +247,7 @@ function StageItem({
         onAllowed={onAllowed}
       />
       {pending && (
-        <li data-testid="stage-delete-panel" className="space-y-2 rounded-lg border border-[var(--color-input)] p-3 text-sm">
+        <li data-testid="stage-delete-panel" className="card space-y-2 border border-[var(--line)] p-3 text-sm">
           <p>
             {`Stage "${stage.name}" has ${pending.todoCount} ${pending.todoCount === 1 ? "todo" : "todos"}. Choose where to move them before deleting.`}
           </p>
@@ -256,7 +255,7 @@ function StageItem({
             <Field id={`stage-move-to-${stage.id}`} label="Move todos to">
               <select
                 data-testid="stage-move-to"
-                className="h-9 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:h-11"
+                className="h-9 rounded-[var(--r-sm)] border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:h-11"
                 value={pending.moveTo}
                 onChange={(e) => setPending({ ...pending, moveTo: e.target.value })}
               >
@@ -375,90 +374,88 @@ export default function WorkflowPage() {
   }
 
   return (
-    <Card>
-      <CardContent className="min-w-0 space-y-4 py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Workflow</h1>
-        <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-3">
-          <Field id="stage-new-name" label="Stage name" hint={`1 to ${NAME_MAX} characters`} error={nameError ?? undefined}>
-            <Input
-              ref={nameRef}
-              data-testid="stage-new-name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                const len = e.target.value.trim().length;
-                if (len >= 1 && len <= NAME_MAX) setNameError(null);
-              }}
-            />
-          </Field>
-          <Field id="stage-new-color" label="Stage colour">
-            <input
-              type="color"
-              data-testid="stage-new-color"
-              className="h-9 w-11 cursor-pointer rounded-md border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-          </Field>
-          <Field id="stage-new-category" label="Stage category">
-            <select
-              data-testid="stage-new-category"
-              className="h-9 rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:h-11"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as StageCategory)}
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Button type="submit" variant="primary" data-testid="stage-add" disabled={busy}>
-            Add stage
-          </Button>
-        </form>
-        {error && (
-          <p role="alert" data-testid="workflow-error" className="text-sm text-[var(--color-destructive)]">
-            {error}
-          </p>
-        )}
-        {stagesQuery.isLoading ? (
-          <ListSkeleton rows={3} label="Loading stages" />
-        ) : stagesQuery.isError ? (
-          <ErrorNotice
-            title="Could not load your stages"
-            message="Check your connection, then try again."
-            retry={() => void stagesQuery.refetch()}
+    <div className="min-w-0 space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Workflow</h1>
+      <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-3">
+        <Field id="stage-new-name" label="Stage name" hint={`1 to ${NAME_MAX} characters`} error={nameError ?? undefined}>
+          <Input
+            ref={nameRef}
+            data-testid="stage-new-name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              const len = e.target.value.trim().length;
+              if (len >= 1 && len <= NAME_MAX) setNameError(null);
+            }}
           />
-        ) : stages.length > 0 ? (
-          <ul className="space-y-2">
-            {stages.map((s, i) => (
-              <StageItem
-                key={s.id}
-                stage={s}
-                stages={stages}
-                index={i}
-                busy={busy}
-                onSave={onSave}
-                onMove={onMove}
-                onAllowed={onAllowed}
-                onError={setError}
-                onClearError={() => setError(null)}
-                onDeleted={refresh}
-              />
+        </Field>
+        <Field id="stage-new-color" label="Stage colour">
+          <input
+            type="color"
+            data-testid="stage-new-color"
+            className="h-9 w-11 cursor-pointer rounded-[var(--r-sm)] border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+          />
+        </Field>
+        <Field id="stage-new-category" label="Stage category">
+          <select
+            data-testid="stage-new-category"
+            className="h-9 rounded-[var(--r-sm)] border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:h-11"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as StageCategory)}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
             ))}
-          </ul>
-        ) : (
-          <div data-testid="stages-empty">
-            <EmptyState
-              title="No stages yet"
-              body="Add one above to define your workflow."
-              action={{ label: "Add a stage", onClick: () => document.getElementById("stage-new-name")?.focus() }}
+          </select>
+        </Field>
+        <Button type="submit" variant="primary" data-testid="stage-add" disabled={busy}>
+          Add stage
+        </Button>
+      </form>
+      {error && (
+        <p role="alert" data-testid="workflow-error" className="text-sm text-[var(--color-destructive)]">
+          {error}
+        </p>
+      )}
+      {stagesQuery.isLoading ? (
+        <ListSkeleton rows={3} label="Loading stages" />
+      ) : stagesQuery.isError ? (
+        <ErrorNotice
+          title="Could not load your stages"
+          message="Check your connection, then try again."
+          retry={() => void stagesQuery.refetch()}
+        />
+      ) : stages.length > 0 ? (
+        <ul className="space-y-2">
+          {stages.map((s, i) => (
+            <StageItem
+              key={s.id}
+              stage={s}
+              stages={stages}
+              index={i}
+              busy={busy}
+              onSave={onSave}
+              onMove={onMove}
+              onAllowed={onAllowed}
+              onError={setError}
+              onClearError={() => setError(null)}
+              onDeleted={refresh}
             />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          ))}
+        </ul>
+      ) : (
+        <div data-testid="stages-empty">
+          <EmptyState
+            title="No stages yet"
+            body="Add one above to define your workflow."
+            action={{ label: "Add a stage", onClick: () => document.getElementById("stage-new-name")?.focus() }}
+          />
+        </div>
+      )}
+    </div>
   );
 }
