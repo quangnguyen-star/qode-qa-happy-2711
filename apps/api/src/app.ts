@@ -116,8 +116,16 @@ export function createApp(store: Store = createDbStore(), authDeps: AuthDeps = {
     });
   }
 
-  app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    req.log.error({ err }, "unhandled error");
+  // Express 5 routes a rejected async handler here. Driver errors embed the failed statement's
+  // parameters (emails, password hashes) in their message, so only the error's type and code are logged.
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const cause = (err as { cause?: { code?: unknown } } | null)?.cause;
+    const code = (err as { code?: unknown } | null)?.code ?? cause?.code;
+    req.log.error({ errName: err instanceof Error ? err.name : typeof err, errCode: code }, "unhandled error");
     res.status(500).json({ error: "Internal server error" });
   });
 
