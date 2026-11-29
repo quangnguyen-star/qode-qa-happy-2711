@@ -163,7 +163,7 @@ export default function HelpPage() {
           </Button>
         </div>
       </header>
-      <nav aria-label="Help contents">
+      <nav aria-label="Help contents" className="card p-4">
         <ul className="grid gap-1 text-sm sm:grid-cols-2">
           {SECTIONS.map((s) => (
             <li key={s.id}>
@@ -179,7 +179,7 @@ export default function HelpPage() {
           </li>
         </ul>
       </nav>
-      <section data-testid="help-shortcuts" aria-labelledby="help-shortcuts" className="flex flex-col gap-2">
+      <section data-testid="help-shortcuts" aria-labelledby="help-shortcuts" className="card flex flex-col gap-2 p-4">
         <h2 id="help-shortcuts" className="scroll-mt-4 text-lg font-semibold">
           Keyboard shortcuts
         </h2>
@@ -194,7 +194,7 @@ export default function HelpPage() {
         </label>
       </section>
       {SECTIONS.map((s) => (
-        <section key={s.id} data-testid={s.id} aria-labelledby={s.id} className="flex flex-col gap-2">
+        <section key={s.id} data-testid={s.id} aria-labelledby={s.id} className="card flex flex-col gap-2 p-4">
           <h2 id={s.id} className="scroll-mt-4 text-lg font-semibold">
             {s.title}
           </h2>

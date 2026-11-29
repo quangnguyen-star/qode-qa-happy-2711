@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
@@ -146,170 +145,168 @@ export default function SettingsPage() {
   }
 
   return (
-    <Card>
-      <CardContent className="space-y-4 py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <section aria-labelledby="api-keys-heading" className="space-y-4">
-          <h2 id="api-keys-heading" className="text-lg font-semibold">
-            API keys
-          </h2>
-          <section aria-labelledby="connect-claude-heading" data-testid="connect-claude" className="space-y-2 text-sm">
-            <h3 id="connect-claude-heading" className="text-sm font-semibold">
-              Connect Claude
-            </h3>
-            <ol className="list-decimal space-y-3 pl-5">
-              <li>Create a key below. It is shown once, so copy it when it appears.</li>
-              <li className="space-y-1">
-                <p>Add a custom connector (MCP server) in Claude with this URL and header.</p>
-                <p>
-                  MCP URL: <code data-testid="mcp-url">{`${window.location.origin}/mcp`}</code>{" "}
-                  <CopyButton text={`${window.location.origin}/mcp`} label="Copy URL" testId="copy-mcp-url" />
-                </p>
-                <p data-testid="mcp-auth-hint" className="text-[var(--color-muted-foreground)]">
-                  <code>Authorization: Bearer &lt;key&gt;</code>
-                </p>
-              </li>
-              <li>The tools Claude can use are listed below.</li>
-            </ol>
-            <p>
-              <a href="/help#help-api-keys" data-testid="connect-claude-help" className="underline">
-                More about API keys in Help
-              </a>
-            </p>
-          </section>
-          <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-2">
-            <div className="min-w-0 flex-1 basis-48">
-              <Field id="api-key-name" label="Key name" error={nameError ?? undefined}>
-                <Input
-                  data-testid="api-key-name"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    const len = e.target.value.trim().length;
-                    if (nameError && len >= 1 && len <= NAME_MAX) setNameError(null);
-                  }}
-                />
-              </Field>
-            </div>
-            <Button
-              type="submit"
-              variant={isEmpty ? "secondary" : "primary"}
-              data-testid="api-key-create"
-              disabled={create.isPending}
-              className="mt-6"
-            >
-              Create key
-            </Button>
-          </form>
-          {error && <ErrorNotice title="Something went wrong" message={error} />}
-          {created && (
-            <div data-testid="api-key-created" className="space-y-2 rounded-md border border-[var(--color-border)] p-3 text-sm">
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <section aria-labelledby="api-keys-heading" className="card space-y-4 p-4">
+        <h2 id="api-keys-heading" className="text-lg font-semibold">
+          API keys
+        </h2>
+        <section aria-labelledby="connect-claude-heading" data-testid="connect-claude" className="space-y-2 text-sm">
+          <h3 id="connect-claude-heading" className="text-sm font-semibold">
+            Connect Claude
+          </h3>
+          <ol className="list-decimal space-y-3 pl-5">
+            <li>Create a key below. It is shown once, so copy it when it appears.</li>
+            <li className="space-y-1">
+              <p>Add a custom connector (MCP server) in Claude with this URL and header.</p>
               <p>
-                New key <strong>{created.name}</strong>
+                MCP URL: <code data-testid="mcp-url">{`${window.location.origin}/mcp`}</code>{" "}
+                <CopyButton text={`${window.location.origin}/mcp`} label="Copy URL" testId="copy-mcp-url" />
               </p>
-              <code data-testid="api-key-value" className="block break-all">
-                {created.key}
-              </code>
-              <p data-testid="api-key-notice">This key won't be shown again. Copy it now.</p>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" data-testid="api-key-copy" onClick={onCopy}>
-                  Copy key
-                </Button>
-                {copied && (
-                  <span role="status" data-testid="api-key-copied">
-                    Copied
-                  </span>
-                )}
-                {copyFailed && (
-                  <span role="alert" data-testid="api-key-copy-failed">Copy failed, select the key and copy it manually</span>
-                )}
-              </div>
+              <p data-testid="mcp-auth-hint" className="text-[var(--color-muted-foreground)]">
+                <code>Authorization: Bearer &lt;key&gt;</code>
+              </p>
+            </li>
+            <li>The tools Claude can use are listed below.</li>
+          </ol>
+          <p>
+            <a href="/help#help-api-keys" data-testid="connect-claude-help" className="underline">
+              More about API keys in Help
+            </a>
+          </p>
+        </section>
+        <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-start gap-2">
+          <div className="min-w-0 flex-1 basis-48">
+            <Field id="api-key-name" label="Key name" error={nameError ?? undefined}>
+              <Input
+                data-testid="api-key-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  const len = e.target.value.trim().length;
+                  if (nameError && len >= 1 && len <= NAME_MAX) setNameError(null);
+                }}
+              />
+            </Field>
+          </div>
+          <Button
+            type="submit"
+            variant={isEmpty ? "secondary" : "primary"}
+            data-testid="api-key-create"
+            disabled={create.isPending}
+            className="mt-6"
+          >
+            Create key
+          </Button>
+        </form>
+        {error && <ErrorNotice title="Something went wrong" message={error} />}
+        {created && (
+          <div data-testid="api-key-created" className="space-y-2 rounded-[var(--r-sm)] border border-[var(--line)] p-3 text-sm">
+            <p>
+              New key <strong>{created.name}</strong>
+            </p>
+            <code data-testid="api-key-value" className="block break-all">
+              {created.key}
+            </code>
+            <p data-testid="api-key-notice">This key won't be shown again. Copy it now.</p>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="sm" data-testid="api-key-copy" onClick={onCopy}>
+                Copy key
+              </Button>
+              {copied && (
+                <span role="status" data-testid="api-key-copied">
+                  Copied
+                </span>
+              )}
+              {copyFailed && (
+                <span role="alert" data-testid="api-key-copy-failed">Copy failed, select the key and copy it manually</span>
+              )}
             </div>
-          )}
-          {keys.isLoading ? (
-            <ListSkeleton rows={2} label="Loading keys" />
-          ) : keys.isError ? (
-            <ErrorNotice
-              title="Could not load your keys"
-              message="Your API keys did not load. Check your connection and try again."
-              retry={() => void keys.refetch()}
+          </div>
+        )}
+        {keys.isLoading ? (
+          <ListSkeleton rows={2} label="Loading keys" />
+        ) : keys.isError ? (
+          <ErrorNotice
+            title="Could not load your keys"
+            message="Your API keys did not load. Check your connection and try again."
+            retry={() => void keys.refetch()}
+          />
+        ) : isEmpty ? (
+          <div data-testid="api-keys-empty">
+            <EmptyState
+              title="No API keys yet"
+              body="Create a key to connect an MCP client to your todos."
+              action={{ label: "Create a key", onClick: () => document.getElementById("api-key-name")?.focus() }}
             />
-          ) : isEmpty ? (
-            <div data-testid="api-keys-empty">
-              <EmptyState
-                title="No API keys yet"
-                body="Create a key to connect an MCP client to your todos."
-                action={{ label: "Create a key", onClick: () => document.getElementById("api-key-name")?.focus() }}
+          </div>
+        ) : (
+          <ul className="space-y-3">
+            {keys.data?.map((k) => (
+              <KeyRow key={k.id} k={k} onRevoked={onRevoked} />
+            ))}
+          </ul>
+        )}
+        <details className="space-y-2" data-testid="mcp-tools">
+          <summary className="cursor-pointer text-sm font-semibold">Tools Claude can use</summary>
+          {tools.isLoading ? (
+            <div data-testid="mcp-tools-loading">
+              <ListSkeleton rows={3} label="Loading tools" />
+            </div>
+          ) : tools.isError ? (
+            <div data-testid="mcp-tools-error">
+              <ErrorNotice
+                title="Could not load tools"
+                message="The tool list did not load. Check your connection and try again."
+                retry={() => void tools.refetch()}
               />
             </div>
-          ) : (
-            <ul className="space-y-3">
-              {keys.data?.map((k) => (
-                <KeyRow key={k.id} k={k} onRevoked={onRevoked} />
-              ))}
+          ) : tools.data && tools.data.length > 0 ? (
+            <ul className="space-y-2">
+              {tools.data.map((t) => {
+                const params = toolParams(t);
+                return (
+                  <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded-[var(--r-sm)] border border-[var(--line)] p-2 text-sm">
+                    <code data-testid={`mcp-tool-name-${t.name}`} className="break-all font-medium">{t.name}</code>
+                    <p data-testid={`mcp-tool-description-${t.name}`} className="text-[var(--color-muted-foreground)]">
+                      {firstSentence(t.description)}
+                    </p>
+                    <details>
+                      <summary className="cursor-pointer text-xs">Parameters</summary>
+                    <ul data-testid={`mcp-tool-params-${t.name}`} className="text-xs">
+                      {params.length === 0 ? (
+                        <li>No parameters</li>
+                      ) : (
+                        params.map((p) => (
+                          <li key={p.name} data-testid={`mcp-tool-param-${t.name}-${p.name}`}>
+                            <code>{p.name}</code>: {p.type} ({p.required ? "required" : "optional"})
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                    </details>
+                  </li>
+                );
+              })}
             </ul>
+          ) : (
+            <p data-testid="mcp-tools-empty" className="text-sm text-[var(--color-muted-foreground)]">
+              No tools available.
+            </p>
           )}
-          <details className="space-y-2" data-testid="mcp-tools">
-            <summary className="cursor-pointer text-sm font-semibold">Tools Claude can use</summary>
-            {tools.isLoading ? (
-              <div data-testid="mcp-tools-loading">
-                <ListSkeleton rows={3} label="Loading tools" />
-              </div>
-            ) : tools.isError ? (
-              <div data-testid="mcp-tools-error">
-                <ErrorNotice
-                  title="Could not load tools"
-                  message="The tool list did not load. Check your connection and try again."
-                  retry={() => void tools.refetch()}
-                />
-              </div>
-            ) : tools.data && tools.data.length > 0 ? (
-              <ul className="space-y-2">
-                {tools.data.map((t) => {
-                  const params = toolParams(t);
-                  return (
-                    <li key={t.name} data-testid={`mcp-tool-${t.name}`} className="rounded-md border border-[var(--color-border)] p-2 text-sm">
-                      <code data-testid={`mcp-tool-name-${t.name}`} className="break-all font-medium">{t.name}</code>
-                      <p data-testid={`mcp-tool-description-${t.name}`} className="text-[var(--color-muted-foreground)]">
-                        {firstSentence(t.description)}
-                      </p>
-                      <details>
-                        <summary className="cursor-pointer text-xs">Parameters</summary>
-                      <ul data-testid={`mcp-tool-params-${t.name}`} className="text-xs">
-                        {params.length === 0 ? (
-                          <li>No parameters</li>
-                        ) : (
-                          params.map((p) => (
-                            <li key={p.name} data-testid={`mcp-tool-param-${t.name}-${p.name}`}>
-                              <code>{p.name}</code>: {p.type} ({p.required ? "required" : "optional"})
-                            </li>
-                          ))
-                        )}
-                      </ul>
-                      </details>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p data-testid="mcp-tools-empty" className="text-sm text-[var(--color-muted-foreground)]">
-                No tools available.
-              </p>
-            )}
-          </details>
-        </section>
-        <section aria-labelledby="workflow-heading" className="space-y-2">
-          <h2 id="workflow-heading" className="text-lg font-semibold">
-            Workflow
-          </h2>
-          <p className="text-sm text-[var(--color-muted-foreground)]">
-            Define your own stages and which stage a todo can move to next.
-          </p>
-          <Link href="/workflow" data-testid="workflow-link" className="inline-flex min-h-11 items-center text-sm underline">
-            Edit workflow stages
-          </Link>
-        </section>
-      </CardContent>
-    </Card>
+        </details>
+      </section>
+      <section aria-labelledby="workflow-heading" className="card space-y-2 p-4">
+        <h2 id="workflow-heading" className="text-lg font-semibold">
+          Workflow
+        </h2>
+        <p className="text-sm text-[var(--color-muted-foreground)]">
+          Define your own stages and which stage a todo can move to next.
+        </p>
+        <Link href="/workflow" data-testid="workflow-link" className="inline-flex min-h-11 items-center text-sm underline">
+          Edit workflow stages
+        </Link>
+      </section>
+    </div>
   );
 }
