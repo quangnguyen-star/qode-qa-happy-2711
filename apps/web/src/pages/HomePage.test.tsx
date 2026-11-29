@@ -464,6 +464,34 @@ test("with Hide done off every todo shows", async () => {
   expect(screen.getByLabelText('Mark "Closed" as done')).toBeTruthy();
 });
 
+test("the Show done chip flips the shared Hide done preference and the done count rides on it", async () => {
+  stubFetch([todo({ id: "a", title: "Open" }), todo({ id: "b", title: "Closed", done: true })]);
+  function Harness() {
+    const [prefs, setPrefs] = useState<ShellPrefs>(HIDE_DONE);
+    return (
+      <ShellListProvider prefs={prefs} onTogglePref={(key) => setPrefs((cur) => ({ ...cur, [key]: !cur[key] }))}>
+        <HomePage />
+      </ShellListProvider>
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider>
+        <Harness />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  const chip = await screen.findByRole("button", { name: "Show done (1)" });
+  expect(chip).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByLabelText('Mark "Closed" as done')).toBeNull();
+  await userEvent.click(chip);
+  expect(await screen.findByLabelText('Mark "Closed" as done')).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Hide done" })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Hide done" }));
+  await waitFor(() => expect(screen.queryByLabelText('Mark "Closed" as done')).toBeNull());
+  expect(screen.getByRole("button", { name: "Show done (1)" })).toBeTruthy();
+});
+
 test("filtering for a Done stage shows done todos even while Hide done is on", async () => {
   const stage = { id: "s-fin", name: "Shipped", color: "#000000", category: "done" };
   setup([todo({ id: "b", title: "Closed", stageId: "s-fin", stage, done: true })], [], [], HIDE_DONE);

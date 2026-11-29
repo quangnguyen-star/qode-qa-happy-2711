@@ -14,9 +14,10 @@ test("set a display name, see it in the header, keep it across reload, clear on 
   await page.getByTestId("password").fill("correct-horse-battery");
   await page.getByTestId("submit").click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("user-name")).toHaveText(email);
+  const avatar = (name: string) => page.getByRole("link", { name: `Profile, ${name}`, exact: true });
+  await expect(avatar(email)).toBeVisible();
 
-  await page.getByRole("link", { name: "Profile" }).click();
+  await avatar(email).click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByTestId("profile-email")).toHaveText(email);
   await expect(page.getByLabel("Display name")).toHaveValue("");
@@ -24,18 +25,18 @@ test("set a display name, see it in the header, keep it across reload, clear on 
   await page.getByTestId("profile-display-name").fill("   ");
   await page.getByTestId("profile-save").click();
   await expect(page.getByRole("alert")).toHaveText("Enter a display name of 1–50 characters");
-  await expect(page.getByTestId("user-name")).toHaveText(email);
+  await expect(avatar(email)).toBeVisible();
 
   await page.getByTestId("profile-display-name").fill("Ada Lovelace");
   await page.getByTestId("profile-save").click();
-  await expect(page.getByTestId("user-name")).toHaveText("Ada Lovelace");
-  await expect(page.getByTestId("user-email")).toHaveText(email);
+  await expect(avatar("Ada Lovelace")).toBeVisible();
+  await expect(page.getByTestId("profile-email")).toHaveText(email);
 
   await page.reload();
-  await expect(page.getByTestId("user-name")).toHaveText("Ada Lovelace");
+  await expect(avatar("Ada Lovelace")).toBeVisible();
   await expect(page.getByTestId("profile-display-name")).toHaveValue("Ada Lovelace");
 
   await page.getByTestId("logout").click();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByTestId("user-name")).toHaveCount(0);
+  await expect(avatar("Ada Lovelace")).toHaveCount(0);
 });

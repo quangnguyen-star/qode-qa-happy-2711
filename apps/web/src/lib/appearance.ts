@@ -169,10 +169,13 @@ function ensure(h: number, s: number, l: number, bgs: string[], min: number, dir
 }
 
 /**
- * The opaque surface the unmigrated pages still read as `--muted` and `--secondary`, the chip derived from it, and the
- * design's opaque border: lightness `border` at the saturation `min(seed saturation * satK, satMax)`.
+ * The design's opaque surfaces for one style and mode (Main.dc.html `DARK` / `LIGHT`): lightness of the frame (the
+ * page and rail colour, `--background`), the card, the surface the pages read as `--muted` and `--secondary` (the chip
+ * derives from it) and the border, all at the saturation `min(seed saturation * satK, satMax)`.
  */
 interface Palette {
+  frame: number;
+  card: number;
   surface2: number;
   border: number;
   satK: number;
@@ -180,15 +183,15 @@ interface Palette {
 }
 
 const DARK_PALETTES: Record<Style, Palette> = {
-  solid: { surface2: 0.19, border: 0.27, satK: 0.3, satMax: 0.28 },
-  glass: { surface2: 0.17, border: 0.3, satK: 0.3, satMax: 0.28 },
-  material: { surface2: 0.23, border: 0.3, satK: 0.3, satMax: 0.28 },
-  terminal: { surface2: 0.12, border: 0.22, satK: 0.5, satMax: 0.35 },
+  solid: { frame: 0.1, card: 0.14, surface2: 0.19, border: 0.27, satK: 0.3, satMax: 0.28 },
+  glass: { frame: 0.08, card: 0.12, surface2: 0.17, border: 0.3, satK: 0.3, satMax: 0.28 },
+  material: { frame: 0.11, card: 0.17, surface2: 0.23, border: 0.3, satK: 0.3, satMax: 0.28 },
+  terminal: { frame: 0.05, card: 0.08, surface2: 0.12, border: 0.22, satK: 0.5, satMax: 0.35 },
 };
 const LIGHT_PALETTES: Record<Exclude<Style, "terminal">, Palette> = {
-  solid: { surface2: 0.93, border: 0.85, satK: 0.3, satMax: 0.28 },
-  glass: { surface2: 0.94, border: 0.8, satK: 0.3, satMax: 0.28 },
-  material: { surface2: 0.91, border: 0.82, satK: 0.35, satMax: 0.3 },
+  solid: { frame: 0.96, card: 0.995, surface2: 0.93, border: 0.85, satK: 0.3, satMax: 0.28 },
+  glass: { frame: 0.97, card: 0.99, surface2: 0.94, border: 0.8, satK: 0.3, satMax: 0.28 },
+  material: { frame: 0.94, card: 0.985, surface2: 0.91, border: 0.82, satK: 0.35, satMax: 0.3 },
 };
 
 /** Terminal is dark-only: whatever the preference, it resolves to dark. */
@@ -219,11 +222,6 @@ function toneHex(t: Tone): string {
   return hslToHex(t.h, t.s, t.l);
 }
 
-/** The colour a tone leaves when painted over an opaque backdrop. */
-function toneOver(t: Tone, bg: string): string {
-  return over(toneHex(t), t.a, bg);
-}
-
 interface Fit {
   css: string;
   hex: string;
@@ -246,46 +244,35 @@ interface Tones {
   text: Tone;
   muted: Tone;
   line: Tone;
-  frameSolid: Tone;
-  frame: Tone;
-  card: Tone;
 }
 
-/** The design's colour formulas for one seed hue and saturation `s` (spec section 3). */
-function designTones(h: number, s: number, grey: boolean, style: Style, light: boolean): Tones {
+/** The accent, ink, text, muted and hairline formulas for one seed hue and saturation `s` (spec section 3). */
+function designTones(h: number, s: number, grey: boolean, light: boolean): Tones {
   if (light) {
-    const frameSolid = tone(h, s * 0.25, 0.95);
-    const shared = {
+    return {
       accent: tone(h, grey ? 0.15 : clamp(s, 0.45, 0.8), 0.38),
       ink: null,
       text: tone(h, 0.25, 0.13),
       muted: tone(h, 0.12, 0.38),
       line: tone(h, 0.3, 0.2, 0.1),
-      frameSolid,
     };
-    if (style === "material") return { ...shared, frame: tone(h, s * 0.5, 0.93), card: tone(h, s * 0.6, 0.86) };
-    return { ...shared, frame: frameSolid, card: tone(h, s * 0.3, 0.9) };
   }
-  const frameSolid = tone(h, s * 0.3, 0.085);
-  const shared = {
+  return {
     accent: tone(h, grey ? 0.14 : clamp(s * 1.05, 0.45, 0.85), 0.76),
     ink: tone(h, 0.45, 0.11),
     text: tone(h, 0.18, 0.93),
     muted: tone(h, 0.12, 0.7),
     line: tone(h, 0.3, 0.9, 0.09),
-    frameSolid,
   };
-  if (style === "material") return { ...shared, frame: tone(h, s * 0.5, 0.1), card: tone(h, s * 0.6, 0.16) };
-  if (style === "terminal") return { ...shared, frame: tone(h, s * 0.4, 0.04), card: tone(h, 0.4, 0.6, 0.04) };
-  return { ...shared, frame: frameSolid, card: tone(h, s * 0.28, 0.135) };
 }
 
 /**
  * Derives the full token set from one seed colour. Terminal is dark-only; the other styles have light variants.
  *
- * The shell tokens (`--accent --ink --text --line --frame --card`) follow the design formulas. The frame
- * is opaque in every style and so is the Glass card: Glass translucency comes from appearance.css, which paints the
- * content boxes at `GLASS_CARD_ALPHA` over a blur, so the contrast floors are checked against that blend too.
+ * The shell tokens (`--accent --ink --text --line --frame --card`) follow the design formulas. `--frame` is the
+ * design's `--background`, so both carry it. The frame and the card are opaque in every style, Glass included: Glass
+ * translucency comes from appearance.css, which paints the content boxes at `GLASS_CARD_ALPHA` over a blur, so the
+ * contrast floors are checked against that blend too.
  * `--border` is the design's opaque border colour; `--line` stays the translucent hairline.
  * The tokens the pages already read keep their names: `--primary` and `--ring` take the accent, `--foreground` the
  * text, `--muted-foreground` the design's muted text, and `--muted`, `--secondary` and `--chip` stay opaque surfaces.
@@ -299,17 +286,17 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   const grey = base.s < GREY_SATURATION;
   const s = grey ? 0.06 : clamp(base.s, 0.35, 0.85);
   const h = base.h;
-  const design = designTones(h, s, grey, style, light);
+  const design = designTones(h, s, grey, light);
 
   const sat = Math.min(base.s * p.satK, p.satMax);
+  const frame = hslToHex(h, sat, p.frame);
+  const card = hslToHex(h, sat, p.card);
   const surface2 = hslToHex(h, sat, p.surface2);
   const border = hslToHex(h, sat, p.border);
 
   const worst = WORST_BACKDROPS[light ? "light" : "dark"];
-  const frameSolid = toneHex(design.frameSolid);
-  const frames = [frameSolid, toneOver(design.frame, worst)];
-  const glassBlend = style === "glass" ? [over(toneHex(design.card), GLASS_CARD_ALPHA, worst)] : [];
-  const backs = [...frames, ...frames.map((f) => toneOver(design.card, f)), ...glassBlend, surface2];
+  const glassBlend = style === "glass" ? [over(card, GLASS_CARD_ALPHA, worst)] : [];
+  const backs = [frame, card, ...glassBlend, surface2];
   const dir = light ? -1 : 1;
 
   const text = fit(design.text, backs, 7, dir);
@@ -333,8 +320,8 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   const dueToday = due(38, 0.9);
 
   return {
-    "--background": toneCss(design.frameSolid),
-    "--card": toneCss(design.card),
+    "--background": frame,
+    "--card": card,
     "--card-foreground": text.css,
     "--foreground": text.css,
     "--muted-foreground": muted.css,
@@ -359,7 +346,7 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
     "--ink": ink,
     "--text": text.css,
     "--line": toneCss(design.line),
-    "--frame": toneCss(design.frame),
+    "--frame": frame,
     "--c-over": dueOver,
     "--c-today": dueToday,
     "--scheme": light ? "light" : "dark",
@@ -495,13 +482,14 @@ export const SHELL_VARS = [
 ];
 
 /**
- * Re-derives a cache written before the shell or status tokens existed. The server sync only re-applies a look that
+ * Re-derives a cache written before the shell or status tokens existed, or before the frame and card took the design's
+ * lightness tables (they were `hsl()` tones then, and are hex now). The server sync only re-applies a look that
  * changed, so without this an unchanged look would keep painting from the old vars (a transparent `--border`, a
- * see-through Glass card) until the user picked another one.
+ * see-through Glass card, a light card darker than its frame) until the user picked another one.
  */
 export function upgradeCache(): void {
   const c = readCache();
-  if (!c || SHELL_VARS.every((name) => typeof c.vars[name] === "string")) return;
+  if (!c || (SHELL_VARS.every((name) => typeof c.vars[name] === "string") && isHex(c.vars["--frame"]))) return;
   const look: Appearance = {
     style: c.style,
     wallpaper: c.wallpaper,

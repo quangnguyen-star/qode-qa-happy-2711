@@ -36,10 +36,12 @@
     align-items: center;
     gap: 6px;
   }
+  /* The design sizes its popovers with content-box widths (Main.dc.html D:420, 427, 470, 479, 512), so each outer width is the
+     drawn width plus the popover padding; the app's border-box reset needs it spelled out. */
   .lp-menu {
     top: calc(100% + 4px);
     left: 0;
-    width: 144px;
+    width: 152px;
   }
   .lp-menu .mi svg {
     margin-right: 8px;
@@ -48,7 +50,7 @@
   .lp-share {
     top: calc(100% + 4px);
     left: 0;
-    width: 320px;
+    width: 344px;
     max-width: calc(100vw - 32px);
   }
   .lp-share .fld {
@@ -99,12 +101,12 @@
   .fb-pop {
     top: calc(100% + 4px);
     left: 0;
-    width: min(288px, calc(100vw - 32px));
+    width: min(312px, calc(100vw - 32px));
     max-width: calc(100vw - 32px);
     box-sizing: border-box;
   }
   .fb-saved {
-    width: min(320px, calc(100vw - 32px));
+    width: min(344px, calc(100vw - 32px));
   }
   .fb-row .fb-pop {
     max-width: 100%;

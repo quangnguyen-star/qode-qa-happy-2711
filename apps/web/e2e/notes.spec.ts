@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("add, edit, sanitize and clear a note", async ({ page }) => {
+test("add, edit and clear a description, and render a comment's Markdown safely", async ({ page }) => {
   const email = `qa+${Date.now()}@example.com`;
   await page.goto("/signup");
   await page.getByTestId("email").fill(email);
@@ -8,22 +8,34 @@ test("add, edit, sanitize and clear a note", async ({ page }) => {
   await page.getByTestId("submit").click();
   await expect(page).toHaveURL(/\/$/);
 
+  await page.getByRole("button", { name: "New todo" }).click();
   await page.getByTestId("todo-input").fill("Plan trip");
   await page.getByTestId("new-todo-note").fill("**bold** and *italic*\n\n- one\n- two");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
 
-  const note = page.getByTestId("todo-note");
-  await expect(note.locator("strong")).toHaveText("bold");
-  await expect(note.locator("em")).toHaveText("italic");
-  await expect(note.locator("li")).toHaveCount(2);
+  await page.getByRole("button", { name: 'Open details for "Plan trip"' }).click();
+  const note = page.getByLabel('Description for "Plan trip" in details');
+  await expect(note).toHaveValue("**bold** and *italic*\n\n- one\n- two");
 
-  await page.getByTestId("todo-note-edit").click();
-  await page.getByTestId("todo-note-input").fill("<script>alert(1)</script>[x](javascript:alert(1))");
-  await page.getByTestId("todo-note-save").click();
-  await expect(page.getByTestId("todo-note")).toBeVisible();
+  const saved = () => page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes("/api/todos/"));
+  let response = saved();
+  await note.fill("second draft");
+  await note.blur();
+  await response;
+  await page.reload();
+  await expect(note).toHaveValue("second draft");
+
+  response = saved();
+  await note.fill("");
+  await note.blur();
+  await response;
+  await page.reload();
+  await expect(note).toHaveValue("");
+
+  await page.getByTestId("thread-composer-input").fill("**bold** <script>alert(1)</script> [x](javascript:alert(1))");
+  await page.getByTestId("thread-composer-post").click();
+  const comment = page.getByTestId("todo-thread").getByTestId("todo-note");
+  await expect(comment.locator("strong")).toHaveText("bold");
   await expect(page.locator("[data-testid=todo-note] script")).toHaveCount(0);
   await expect(page.locator("[data-testid=todo-note] a[href^='javascript:']")).toHaveCount(0);
-
-  await page.getByTestId("todo-note-clear").click();
-  await expect(page.getByTestId("todo-note")).toHaveCount(0);
 });

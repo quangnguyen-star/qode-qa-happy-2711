@@ -90,9 +90,6 @@ aside.rail::-webkit-scrollbar {
   opacity: 0.5;
   cursor: default;
 }
-:root[data-style="terminal"] .rail .rail-pill-btn {
-  border-radius: 2px;
-}
 .rail .rail-menu-toggle {
   display: none;
 }
@@ -143,7 +140,7 @@ aside.rail::-webkit-scrollbar {
 .rail .rail-avatar:hover,
 .rail .rail-avatar[aria-current="page"] {
   box-shadow:
-    0 0 0 2px var(--background),
+    0 0 0 2px var(--frame),
     0 0 0 4px var(--primary);
 }
 :root[data-style="terminal"] .rail .rail-avatar {
@@ -211,7 +208,7 @@ aside.rail::-webkit-scrollbar {
     width: auto;
     padding: 4px 8px;
     overflow: visible;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   .rail .rail-menu-toggle {
     display: inline-flex;

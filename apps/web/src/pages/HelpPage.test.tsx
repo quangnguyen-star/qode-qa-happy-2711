@@ -36,6 +36,7 @@ const topicNav = () => screen.getByRole("navigation", { name: "Help topics" });
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.location.hash = "";
 });
 
 describe("HelpPage", () => {
@@ -47,6 +48,19 @@ describe("HelpPage", () => {
     expect(within(topicNav()).getByRole("button", { name: "Todos" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("heading", { level: 2, name: "Todos" })).toBeInTheDocument();
     expect(screen.getByText("Press N or New todo to open the form.")).toBeInTheDocument();
+  });
+
+  it("opens the topic named by the URL hash, which is how Settings links to the API keys topic", () => {
+    window.location.hash = "#help-api-keys";
+    renderPage();
+    expect(within(topicNav()).getByRole("button", { name: "API keys and Claude" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("help-api-keys")).toBeInTheDocument();
+  });
+
+  it("falls back to the first topic when the hash names none", () => {
+    window.location.hash = "#help-nowhere";
+    renderPage();
+    expect(screen.getByRole("heading", { level: 2, name: "Todos" })).toBeInTheDocument();
   });
 
   it("shows one article at a time and follows the topic that is picked", async () => {

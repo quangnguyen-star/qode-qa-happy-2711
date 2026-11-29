@@ -148,6 +148,12 @@ const SHORTCUTS = [
   { key: "Esc", action: "Close panel or dialog" },
 ];
 
+// Settings links to /help#help-api-keys: the hash names the topic that opens first, by its article testid.
+function topicFromHash(): string {
+  const wanted = window.location.hash.replace(/^#help-/, "");
+  return (TOPICS.find((t) => t.id === wanted) ?? TOPICS[0]).id;
+}
+
 function matches(topic: HelpTopic, needle: string): boolean {
   if (needle === "") return true;
   return [topic.title, topic.summary, ...topic.steps].join(" ").toLowerCase().includes(needle);
@@ -157,7 +163,7 @@ export default function HelpPage() {
   const [, navigate] = useLocation();
   const [shortcuts, setShortcuts] = useShortcutsEnabled();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(TOPICS[0].id);
+  const [selected, setSelected] = useState(topicFromHash);
 
   const needle = query.trim().toLowerCase();
   const visible = TOPICS.filter((t) => matches(t, needle));

@@ -49,7 +49,11 @@ function todo(category: StageCategory, over: Partial<DueTodo> = {}): DueTodo {
     effortHours: null,
     endDate: null,
     listId: null,
+    note: null,
+    tags: [],
     priority: "none",
+    subtaskCount: 0,
+    subtasksDone: 0,
     ...over,
   };
 }

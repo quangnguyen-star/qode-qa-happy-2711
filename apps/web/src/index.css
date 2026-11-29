@@ -34,6 +34,12 @@
   --text: var(--foreground);
   --line: var(--border);
   --frame: var(--background);
+  /* The status colours follow the look once derive() sets them; until then they fall back to the base status colours. */
+  --due-over: var(--destructive);
+  --due-today: var(--warning);
+  --due-soon: var(--info);
+  --c-over: var(--due-over);
+  --c-today: var(--due-today);
 }
 
 .dark {

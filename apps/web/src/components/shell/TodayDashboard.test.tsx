@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +27,8 @@ const TODOS: DueTodo[] = [
   staged("cancelled", { id: "gone", title: "Dropped idea", effortHours: 5 }),
 ];
 
-const bandCss = Object.values(import.meta.glob<string>("./band.css", { query: "?raw", import: "default", eager: true }))[0];
+// Read as plain text: a ?raw import of a stylesheet comes back empty under this test setup.
+const bandCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "band.css"), "utf8");
 
 function renderBand(props: Partial<TodayDashboardProps> = {}, todos: DueTodo[] = TODOS) {
   return render(<TodayDashboard todos={todos} {...props} />);

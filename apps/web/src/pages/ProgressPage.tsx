@@ -309,7 +309,7 @@ function Body({ todos, today, listNames, listsFailed, onOpen }: BodyProps) {
                     onClick={(e) => onOpen(row.todo, e.currentTarget)}
                   >
                     <span className="pg-ck">
-                      <Icon name="check_circle" size={20} />
+                      <Icon name="check_circle" size={20} filled />
                     </span>
                     <span className="pg-t">{row.todo.title}</span>
                     <span className={cn("pg-st", row.lateDays > 0 ? "s-late" : "s-ok")}>

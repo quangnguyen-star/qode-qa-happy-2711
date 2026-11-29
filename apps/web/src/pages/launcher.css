@@ -309,6 +309,13 @@
   color: var(--muted-foreground);
 }
 
+/* This sheet is unlayered, so its 32px min-width outranks the 44px touch floor of index.css; restate the floor here. */
+@media (pointer: coarse), (max-width: 767px) {
+  .lh-pnum {
+    min-width: 44px;
+  }
+}
+
 /* Under 900px the row may wrap, so the move select and delete drop under a title that cannot keep its room rather
    than squeezing it to nothing. It only wraps when the body cannot have its 8rem. */
 @media (max-width: 899px) {

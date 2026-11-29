@@ -15,6 +15,8 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
   none: "None",
 };
 const LEVELS: Priority[] = ["urgent", "high", "medium", "low", "none"];
+// The design's 112px menu is a content-box width, so the 4px of popover padding sits outside it.
+const MENU_WIDTH = 120;
 
 export function PriorityIcon({
   todoId,
@@ -56,7 +58,7 @@ export function PriorityIcon({
   });
 
   return (
-    <span className="relative inline-flex shrink-0 items-center gap-2">
+    <span className="relative inline-flex shrink-0 items-center gap-1.5">
       <Flag
         ref={trigger}
         priority={level}
@@ -76,7 +78,7 @@ export function PriorityIcon({
         <Popover
           role="menu"
           aria-label={`Set priority of "${title}"${sfx}`}
-          style={{ top: 30, left: 0, width: 112 }}
+          style={{ top: 30, left: 0, width: MENU_WIDTH }}
           onClose={() => {
             setOpen(false);
             trigger.current?.focus();

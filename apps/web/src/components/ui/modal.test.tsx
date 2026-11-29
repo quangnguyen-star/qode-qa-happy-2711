@@ -44,6 +44,30 @@ function PickInitial() {
   );
 }
 
+// The first modal closes and the second opens in one commit, as when the palette runs New todo.
+function Handoff() {
+  const [step, setStep] = useState<"idle" | "first" | "second">("idle");
+  return (
+    <>
+      <button type="button" onClick={() => setStep("first")}>
+        open first
+      </button>
+      {step === "first" && (
+        <Modal label="First" onClose={() => setStep("idle")}>
+          <button type="button" onClick={() => setStep("second")}>
+            go on
+          </button>
+        </Modal>
+      )}
+      {step === "second" && (
+        <Modal label="Second" onClose={() => setStep("idle")}>
+          <input aria-label="second field" />
+        </Modal>
+      )}
+    </>
+  );
+}
+
 describe("Modal", () => {
   it("renders a labelled modal dialog over a scrim", async () => {
     render(<Harness />);
@@ -61,6 +85,17 @@ describe("Modal", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(trigger).toHaveFocus();
+  });
+
+  it("returns focus to the original opener when the modal that opened it unmounts in the same commit", async () => {
+    render(<Handoff />);
+    const opener = screen.getByRole("button", { name: "open first" });
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByRole("button", { name: "go on" }));
+    expect(screen.getByLabelText("second field")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
   });
 
   it("closes on Escape", async () => {

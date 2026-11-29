@@ -53,11 +53,20 @@ export function Modal({
 
   useEffect(() => {
     const card = cardRef.current;
-    if (card && !card.contains(document.activeElement)) {
+    const holder = document.activeElement;
+    // `previous` was read during render. When its element left the page in the same commit (the palette running New
+    // todo), that element has already handed focus back, so what holds it now is the opener to return to.
+    const opener =
+      previous?.isConnected
+        ? previous
+        : holder instanceof HTMLElement && holder !== document.body && !card?.contains(holder)
+          ? holder
+          : null;
+    if (card && !card.contains(holder)) {
       (initial.current?.current ?? card.querySelector<HTMLElement>(FOCUSABLE) ?? card).focus();
     }
     return () => {
-      if (previous?.isConnected) previous.focus();
+      if (opener?.isConnected) opener.focus();
     };
   }, [previous]);
 
