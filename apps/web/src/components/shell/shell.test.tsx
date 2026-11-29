@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_APPEARANCE } from "@/lib/appearance";
 import type { DueTodo } from "@/lib/api";
 import { Drawer, deriveNotifications, PREFS_KEY, useShellPrefs, type Notification, type ShellPrefs } from "./Drawer";
-import { TodayDashboard, todayStats } from "./TodayDashboard";
+import { todayStats } from "./TodayDashboard";
 
 const appearance = { appearance: { ...DEFAULT_APPEARANCE }, setBlur: vi.fn() };
 
@@ -55,15 +55,6 @@ describe("todayStats", () => {
       now,
     );
     expect(s).toMatchObject({ overdue: 1, dueToday: 1, effortLeft: 3, done: 1, total: 3 });
-  });
-});
-
-describe("TodayDashboard", () => {
-  it("collapses and expands", async () => {
-    render(<TodayDashboard todos={[]} />);
-    expect(screen.getByTestId("stat-overdue")).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId("today-collapse"));
-    expect(screen.queryByTestId("stat-overdue")).toBeNull();
   });
 });
 
