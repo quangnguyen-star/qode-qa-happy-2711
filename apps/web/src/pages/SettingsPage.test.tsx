@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
@@ -18,7 +18,7 @@ const tool = {
 
 function setup() {
   if (!vi.isMockFunction(api.listMcpTools)) vi.spyOn(api, "listMcpTools").mockResolvedValue([]);
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
         <SettingsPage />
@@ -54,11 +54,42 @@ test("creating a key shows it once with the notice", async () => {
   expect(screen.getByTestId("api-key-notice").textContent).toContain("won't be shown again");
 });
 
-test("empty list shows one primary action that focuses the key name", async () => {
+test("empty list says how to create a key and offers no button of its own", async () => {
   vi.spyOn(api, "listApiKeys").mockResolvedValue([]);
   setup();
-  await userEvent.click(await screen.findByRole("button", { name: "Create a key" }));
-  expect(document.activeElement).toBe(screen.getByTestId("api-key-name"));
+  const empty = await screen.findByTestId("api-keys-empty");
+  expect(within(empty).getByRole("heading", { name: "No API keys yet" })).toBeTruthy();
+  expect(empty.textContent).toContain("Name a key above and choose Create key to connect an MCP client.");
+  expect(within(empty).queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Create a key" })).toBeNull();
+});
+
+test("the API keys and Workflow sections share one card under the page heading", async () => {
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
+  const { container } = setup();
+  await screen.findByTestId("api-key-row-k1");
+  const cards = container.querySelectorAll(".card");
+  expect(cards).toHaveLength(1);
+  const card = cards[0] as HTMLElement;
+  expect(within(card).getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
+  expect(within(card).getByRole("heading", { level: 2, name: "API keys" })).toBeTruthy();
+  expect(within(card).getByRole("heading", { level: 2, name: "Workflow" })).toBeTruthy();
+  expect(within(card).getByTestId("workflow-link").getAttribute("href")).toBe("/workflow");
+});
+
+test("a new key is copied from the created-key box with a copy glyph on the button", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  vi.spyOn(api, "listApiKeys").mockResolvedValue([]);
+  vi.spyOn(api, "createApiKey").mockResolvedValue({ ...row, key: "tdk_secretvalue" });
+  setup();
+  await userEvent.type(await screen.findByTestId("api-key-name"), "laptop");
+  await userEvent.click(screen.getByTestId("api-key-create"));
+  const copy = await screen.findByTestId("api-key-copy");
+  expect(copy.querySelector('[data-icon="content_copy"]')).not.toBeNull();
+  await userEvent.click(copy);
+  expect(writeText).toHaveBeenCalledWith("tdk_secretvalue");
+  expect((await screen.findByTestId("api-key-copied")).textContent).toBe("Copied");
 });
 
 test("revoke confirms inline, then deletes at once with no Undo", async () => {

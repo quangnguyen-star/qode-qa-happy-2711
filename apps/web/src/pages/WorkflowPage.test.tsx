@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -11,6 +11,12 @@ afterEach(() => vi.restoreAllMocks());
 
 // The delete fires when the 5 s undo window ends, on pagehide or on navigation.
 const flushPendingDeletes = () => act(() => void window.dispatchEvent(new Event("pagehide")));
+
+// A stage delete asks first: click its Delete control, then answer the dialog.
+async function deleteStage(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name: `Delete stage "${name}"` }));
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+}
 
 const stages: Stage[] = [
   { id: "s1", name: "Todo", color: "#111111", position: 0, category: "not_started", allowedNext: null },
@@ -68,7 +74,7 @@ test("deleting a stage with todos asks where to move them", async () => {
     .mockRejectedValueOnce(new ApiError(409, "Stage has todos", 4))
     .mockResolvedValueOnce(undefined);
   setup();
-  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  await deleteStage("Doing");
   expect(screen.queryByTestId("stage-row-s2")).toBeNull();
   flushPendingDeletes();
   await userEvent.click(await screen.findByTestId("stage-delete-confirm"));
@@ -81,7 +87,7 @@ test("a last-of-category refusal shows inline", async () => {
   vi.spyOn(api, "listStages").mockResolvedValue(stages);
   vi.spyOn(api, "deleteStage").mockRejectedValue(new ApiError(409, "Cannot delete the last Done stage"));
   setup();
-  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Done"' }));
+  await deleteStage("Done");
   flushPendingDeletes();
   expect((await screen.findByRole("alert")).textContent).toContain("last Done");
 });
@@ -90,10 +96,78 @@ test("undo restores a deleted stage without calling the api", async () => {
   vi.spyOn(api, "listStages").mockResolvedValue(stages);
   const del = vi.spyOn(api, "deleteStage").mockResolvedValue(undefined);
   setup();
-  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  await deleteStage("Doing");
   expect(screen.queryByTestId("stage-row-s2")).toBeNull();
   await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
   expect(screen.getByTestId("stage-row-s2")).toBeTruthy();
   flushPendingDeletes();
   expect(del).not.toHaveBeenCalled();
+});
+
+test("deleting a stage asks first, names the stage, and hides nothing until the answer", async () => {
+  vi.spyOn(api, "listStages").mockResolvedValue(stages);
+  const del = vi.spyOn(api, "deleteStage").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete stage "Doing"?' });
+  expect(dialog).toHaveAccessibleDescription("You can still undo for a few seconds after deleting.");
+  expect(screen.getByTestId("stage-row-s2")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByTestId("stage-row-s2")).toBeNull();
+  expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+  flushPendingDeletes();
+  await waitFor(() => expect(del).toHaveBeenCalledWith("s2", undefined));
+});
+
+test("cancelling the delete dialog keeps the stage and never calls the api", async () => {
+  vi.spyOn(api, "listStages").mockResolvedValue(stages);
+  const del = vi.spyOn(api, "deleteStage").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByTestId("stage-row-s2")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  flushPendingDeletes();
+  expect(del).not.toHaveBeenCalled();
+});
+
+test("Escape closes the delete dialog without deleting", async () => {
+  vi.spyOn(api, "listStages").mockResolvedValue(stages);
+  const del = vi.spyOn(api, "deleteStage").mockResolvedValue(undefined);
+  setup();
+  await userEvent.click(await screen.findByRole("button", { name: 'Delete stage "Doing"' }));
+  await screen.findByRole("alertdialog");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByTestId("stage-row-s2")).toBeTruthy();
+  flushPendingDeletes();
+  expect(del).not.toHaveBeenCalled();
+});
+
+test("each stage row shows a dot in its colour and icon controls that keep their specific names", async () => {
+  vi.spyOn(api, "listStages").mockResolvedValue(stages);
+  setup();
+  const row = await screen.findByTestId("stage-row-s2");
+  expect(within(row).getByTestId("stage-swatch-s2")).toHaveStyle({ backgroundColor: "#222222" });
+  for (const name of ['Move stage "Doing" up', 'Move stage "Doing" down', 'Delete stage "Doing"']) {
+    const button = within(row).getByRole("button", { name });
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg")).not.toBeNull();
+  }
+  expect(within(row).getByRole("button", { name: 'Save stage "Doing"' }).textContent).toBe("Save");
+  expect(screen.getByRole("button", { name: 'Move stage "Todo" up' })).toBeDisabled();
+  expect(screen.getByRole("button", { name: 'Move stage "Done" down' })).toBeDisabled();
+});
+
+test("the stages and the add form sit in one card under the page heading", async () => {
+  vi.spyOn(api, "listStages").mockResolvedValue(stages);
+  setup();
+  await screen.findByTestId("stage-row-s1");
+  const card = screen.getByRole("heading", { level: 1, name: "Workflow" }).parentElement as HTMLElement;
+  expect(card.className).toContain("card");
+  expect(within(card).getByTestId("stage-add")).toBeTruthy();
+  expect(within(card).getByTestId("stage-row-s3")).toBeTruthy();
 });

@@ -1,59 +1,49 @@
 import { useQuery } from "@tanstack/react-query";
 import { DONE_CLASS } from "@/lib/done";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useId, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
+import { Icon } from "@/components/ui/icon";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Note } from "@/components/Note";
 import { api, type SharedList } from "@/lib/api";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
+import "./shared.css";
 
-export default function SharedWithMePage() {
+const todoCount = (n: number) => `${n} ${n === 1 ? "todo" : "todos"}`;
+
+// One accordion row. Its todos are fetched as soon as the row mounts: the "{n} todos" count is not on the shared list
+// itself, and the expanded section reads the same query, so opening a row costs no second request.
+function SharedRow({ list, open, onToggle }: { list: SharedList; open: boolean; onToggle: () => void }) {
   const panel = useTodoPanel();
-  const [open, setOpen] = useState<SharedList | null>(null);
-  const lists = useQuery({ queryKey: ["shared-lists"], queryFn: api.sharedLists });
+  const sectionId = useId();
   const todos = useQuery({
-    queryKey: ["shared-lists", open?.id, "todos"],
-    queryFn: () => api.sharedListTodos(open?.id as string),
-    enabled: open !== null,
+    queryKey: ["shared-lists", list.id, "todos"],
+    queryFn: () => api.sharedListTodos(list.id),
   });
-  const items = Array.isArray(lists.data) ? lists.data : [];
   const todoItems = Array.isArray(todos.data) ? todos.data : [];
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Shared with me</h1>
-      {lists.isError && (
-        <ErrorNotice
-          message="We could not load the lists shared with you. Check your connection and try again."
-          retry={() => void lists.refetch()}
-        />
-      )}
-      {lists.isLoading ? (
-        <ListSkeleton rows={3} label="Loading shared lists" />
-      ) : items.length === 0 && !lists.isError ? (
-        <EmptyState
-          title="Nothing has been shared with you yet"
-          body="When someone shares a list with your email address it appears here. You can share your own lists from the list view."
-          action={{ label: "Go to my lists", href: "/" }}
-        />
-      ) : (
-        <ul className="space-y-2">
-          {items.map((l) => (
-            <li key={l.id} data-testid="shared-list-item" className="card flex flex-wrap items-center gap-3 px-3 py-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(l)}>
-                {l.name}
-              </Button>
-              <span className="text-sm text-[var(--color-muted-foreground)]">{l.ownerEmail}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <li data-testid="shared-list-item" className="flex flex-col gap-4">
+      <button
+        type="button"
+        className="sh-row"
+        aria-expanded={open}
+        aria-controls={open ? sectionId : undefined}
+        onClick={onToggle}
+      >
+        <Icon name="checklist" className="text-[var(--color-primary)]" />
+        <span className="sh-t">
+          <b>{list.name}</b> <span className="small">Shared by {list.ownerEmail}</span>
+        </span>{" "}
+        {Array.isArray(todos.data) && (
+          <span className="text-xs text-[var(--color-muted-foreground)]">{todoCount(todoItems.length)}</span>
+        )}
+        <Icon name={open ? "keyboard_arrow_up" : "keyboard_arrow_down"} />
+      </button>
       {open && (
-        <section aria-label={`Todos in ${open.name}`} className="card space-y-2 p-4">
-          <h2 className="text-lg font-medium">{open.name}</h2>
+        <section id={sectionId} aria-label={`Todos in ${list.name}`} className="flex flex-col gap-2">
           {todos.isError && (
             <ErrorNotice
               message="We could not load the todos in this list. Check your connection and try again."
@@ -63,18 +53,18 @@ export default function SharedWithMePage() {
           {todos.isLoading ? (
             <ListSkeleton rows={3} label="Loading todos" />
           ) : todoItems.length === 0 && !todos.isError ? (
-            <p className="text-sm text-[var(--color-muted-foreground)]">No todos in this list</p>
+            <p className="item text-[var(--color-muted-foreground)]">No todos in this list</p>
           ) : (
-            <ul className="space-y-1">
+            <ul className="flex flex-col gap-2">
               {todoItems.map((t) => (
-                <li key={t.id} data-testid="shared-todo-item" className="space-y-1" {...panel.rowProps(t.id)}>
+                <li key={t.id} data-testid="shared-todo-item" className="item flex flex-col gap-1" {...panel.rowProps(t.id)}>
                   <div className="flex items-center gap-3">
                     <OpenTodoButton
                       todoId={t.id}
                       title={t.title}
                       className={`flex-1 ${t.done ? DONE_CLASS : ""}`}
                     />
-                    {t.done && <span className="text-sm text-[var(--color-muted-foreground)]">Done</span>}
+                    {t.done && <span className="text-[var(--color-muted-foreground)]">Done</span>}
                   </div>
                   {t.note && <Note source={t.note} />}
                 </li>
@@ -83,7 +73,49 @@ export default function SharedWithMePage() {
           )}
         </section>
       )}
+    </li>
+  );
+}
+
+export default function SharedWithMePage() {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const lists = useQuery({ queryKey: ["shared-lists"], queryFn: api.sharedLists });
+  const items = Array.isArray(lists.data) ? lists.data : [];
+
+  // The panel sits outside the card: under Glass the card's backdrop filter would become the containing block of the
+  // panel's fixed positioning.
+  return (
+    <>
+      <div className="card">
+        <h1 className="h text-2xl font-semibold tracking-[-0.01em]">Shared with me</h1>
+        {lists.isError && (
+          <ErrorNotice
+            message="We could not load the lists shared with you. Check your connection and try again."
+            retry={() => void lists.refetch()}
+          />
+        )}
+        {lists.isLoading ? (
+          <ListSkeleton rows={3} label="Loading shared lists" />
+        ) : items.length === 0 && !lists.isError ? (
+          <EmptyState
+            title="Nothing has been shared with you yet"
+            body="When someone shares a list with your email address it appears here. You can share your own lists from the list view."
+            action={{ label: "Go to my lists", href: "/" }}
+          />
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {items.map((l) => (
+              <SharedRow
+                key={l.id}
+                list={l}
+                open={openId === l.id}
+                onToggle={() => setOpenId(openId === l.id ? null : l.id)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
       <TodoPanel />
-    </div>
+    </>
   );
 }

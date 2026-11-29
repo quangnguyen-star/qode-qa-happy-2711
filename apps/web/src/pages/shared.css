@@ -1,0 +1,37 @@
+/* Shared with me: the accordion row of the whole-app design (docs/design/whole-app/Main.dc.html, .sh-row and .sh-t,
+   D:193). The layer order is restated so the file cannot lower itself below base if it is ever imported first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .sh-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: calc(var(--R) - 4px);
+    background: var(--muted);
+    color: var(--foreground);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sh-t {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sh-t b {
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .sh-t .small {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+}

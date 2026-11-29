@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 
 async function writeClipboard(text: string): Promise<boolean> {
   try {
@@ -33,12 +34,14 @@ export function CopyButton({ text, label, testId }: { text: string; label: strin
     setState((await writeClipboard(text)) ? "copied" : "failed");
   }
 
+  // The button label already reads "Copied", so the live region only shows text when the copy failed.
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <Button type="button" variant="secondary" size="sm" data-testid={testId} onClick={() => void onClick()}>
+        <Icon name="content_copy" size={14} />
         {state === "copied" ? "Copied" : label}
       </Button>
-      <span aria-live="polite" role="status" data-testid={`${testId}-status`} className="text-xs text-[var(--color-muted-foreground)]">
+      <span aria-live="polite" role="status" data-testid={`${testId}-status`} className={state === "failed" ? "err" : "sr-only"}>
         {state === "copied" ? "Copied" : state === "failed" ? "Copy failed. Select the text and copy it manually." : ""}
       </span>
     </span>

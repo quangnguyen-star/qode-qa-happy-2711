@@ -1,0 +1,12 @@
+/* Workflow: the "can move to" checkboxes are the design's round-square .ck.sq (blocks.css). On a coarse pointer or a
+   narrow screen index.css lifts every checkbox to 44px, so the tick is drawn larger to stay in proportion. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  @media (pointer: coarse), (max-width: 767px) {
+    .wf-next .ck::after {
+      width: 16px;
+      height: 8px;
+    }
+  }
+}
