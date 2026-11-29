@@ -6,7 +6,8 @@ import { useAppearance } from "@/hooks/useAppearance";
 import { api } from "@/lib/api";
 import { MODES, PRESETS, STYLES, type ModePref, type Style } from "@/lib/appearance";
 import { THEMES } from "@/lib/wallpapers";
-import { PALETTE_EVENT, focusField, takePendingPaletteQuery } from "@/lib/useShortcuts";
+import { openNewTodo } from "@/lib/newTodo";
+import { PALETTE_EVENT, takePendingPaletteQuery } from "@/lib/useShortcuts";
 
 const MODE_LABELS: Record<ModePref, string> = { dark: "Dark", light: "Light", auto: "Auto" };
 
@@ -41,7 +42,10 @@ export function CommandPalette() {
     setOpen(false);
     const el = returnFocus.current;
     returnFocus.current = null;
-    requestAnimationFrame(() => el?.focus?.());
+    // A command may have moved focus on (New todo opens a dialog); only hand it back when it was left on the page.
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) el?.focus?.();
+    });
   }, []);
 
   useEffect(() => {
@@ -65,7 +69,7 @@ export function CommandPalette() {
   const commands = useMemo<Item[]>(() => {
     const goto = (path: string) => () => navigate(path);
     return [
-      { id: "new-todo", label: "New todo", run: () => void focusField("todo-input", navigate) },
+      { id: "new-todo", label: "New todo", run: openNewTodo },
       { id: "go-board", label: "Go to Board", run: goto("/board") },
       { id: "go-timeline", label: "Go to Timeline", run: goto("/timeline") },
       { id: "go-progress", label: "Go to Progress", run: goto("/progress") },

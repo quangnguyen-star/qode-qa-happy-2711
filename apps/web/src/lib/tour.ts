@@ -5,7 +5,7 @@ export type TourStatus = "done" | "skipped";
 export type TourStep = { anchor: string; title: string; body: string };
 
 export const TOUR_STEPS: TourStep[] = [
-  { anchor: "add-todo", title: "Add a todo", body: "Type a title and press Enter. Open More options for dates, effort, notes and tags." },
+  { anchor: "add-todo", title: "Add a todo", body: "Press New todo, or N, to add one with dates, effort, notes and tags." },
   { anchor: "filters", title: "Find things fast", body: "Search by title and narrow the list by tag, priority or stage." },
   { anchor: "lists-panel", title: "Organise with lists", body: "Group todos into lists and switch between them here." },
   { anchor: "view-switcher", title: "Switch views", body: "Move between the list, board, timeline and progress views." },

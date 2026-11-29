@@ -18,6 +18,15 @@ export function markedDoneMessage(open: number): string {
   return `Marked done with ${open === 1 ? "1 open subtask" : `${open} open subtasks`}`;
 }
 
+/** The toast after ticking a todo done; the title is shortened by the toast's own CSS, never here. */
+export function markedTitleDoneMessage(title: string): string {
+  return `Marked "${title}" done`;
+}
+
+export function reopenedMessage(title: string): string {
+  return `Reopened "${title}"`;
+}
+
 /**
  * Guards moving a todo into a done-category stage. Resolves true straight away
  * when no subtask is open; otherwise shows one inline prompt and resolves with
