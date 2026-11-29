@@ -138,8 +138,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -222,6 +224,15 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Lists and sharing topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-lists-sharing"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "section help-lists-sharing is shown",
@@ -231,6 +242,15 @@
               "by": "testid",
               "name": "help-lists-sharing"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Notes topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-notes"
           }
         },
         {
@@ -246,6 +266,15 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Attachments topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-attachments"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "section help-attachments is shown",
@@ -255,6 +284,15 @@
               "by": "testid",
               "name": "help-attachments"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Tags and filters topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-tags-filters"
           }
         },
         {
@@ -270,6 +308,15 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Priority and subtasks topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-priority-subtasks"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "section help-priority-subtasks is shown",
@@ -279,6 +326,15 @@
               "by": "testid",
               "name": "help-priority-subtasks"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Views topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-views"
           }
         },
         {
@@ -294,6 +350,15 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Workflow stages topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-stages"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "section help-stages is shown",
@@ -303,6 +368,15 @@
               "by": "testid",
               "name": "help-stages"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Annotations topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-annotations"
           }
         },
         {
@@ -318,6 +392,15 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Planning topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-planning"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "section help-planning is shown",
@@ -327,6 +410,15 @@
               "by": "testid",
               "name": "help-planning"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Comments and activity topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-comments-activity"
           }
         },
         {
@@ -342,15 +434,33 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Theme and wallpaper topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-theme"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "section help-dark-mode is shown",
+          "intent": "section help-theme is shown",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "help-dark-mode"
+              "name": "help-theme"
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the API keys and Claude topic in the Help nav",
+          "target": {
+            "by": "testid",
+            "name": "help-link-api-keys"
           }
         },
         {
@@ -372,7 +482,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Take the tour again"
+            "name": "Take the tour"
           }
         },
         {

@@ -141,7 +141,7 @@
       ]
     },
     {
-      "name": "Todo: done asks once about open subtasks, ticking all does not finish it, delete shows only Undo and Undo restores",
+      "name": "Todo: done asks once about open subtasks, ticking all does not finish it, delete asks first and Undo restores",
       "tags": [
         "happy-path",
         "confirms"
@@ -194,9 +194,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -227,11 +240,11 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "open its subtasks",
+          "intent": "open the todo's details, where its subtasks live",
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Show subtasks of \"QA RUN {{run_id}} form todo\"",
+            "name": "Open details for \"QA RUN {{run_id}} form todo\"",
             "exact": true
           }
         },
@@ -241,7 +254,7 @@
           "intent": "name a subtask",
           "target": {
             "by": "label",
-            "name": "New subtask for \"QA RUN {{run_id}} form todo\"",
+            "name": "New subtask for \"QA RUN {{run_id}} form todo in details\"",
             "exact": true
           },
           "value": "QA RUN {{run_id}} step 1"
@@ -258,7 +271,7 @@
           "intent": "name a subtask",
           "target": {
             "by": "label",
-            "name": "New subtask for \"QA RUN {{run_id}} form todo\"",
+            "name": "New subtask for \"QA RUN {{run_id}} form todo in details\"",
             "exact": true
           },
           "value": "QA RUN {{run_id}} step 2"
@@ -277,6 +290,12 @@
             "kind": "text_present",
             "text": "QA RUN {{run_id}} step 2"
           }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "close the details with Esc",
+          "key": "Escape"
         },
         {
           "kind": "action",
@@ -341,11 +360,22 @@
         {
           "kind": "action",
           "op": "click",
+          "intent": "open the todo's details again",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} form todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
           "intent": "tick subtask one",
           "target": {
             "by": "role",
             "role": "checkbox",
-            "name": "Mark subtask \"QA RUN {{run_id}} step 1\" of \"QA RUN {{run_id}} form todo\" as done",
+            "name": "Mark subtask \"QA RUN {{run_id}} step 1\" of \"QA RUN {{run_id}} form todo in details\" as done",
             "exact": true
           }
         },
@@ -356,7 +386,7 @@
           "target": {
             "by": "role",
             "role": "checkbox",
-            "name": "Mark subtask \"QA RUN {{run_id}} step 2\" of \"QA RUN {{run_id}} form todo\" as done",
+            "name": "Mark subtask \"QA RUN {{run_id}} step 2\" of \"QA RUN {{run_id}} form todo in details\" as done",
             "exact": true
           }
         },
@@ -397,12 +427,43 @@
         },
         {
           "kind": "action",
+          "op": "press",
+          "intent": "close the details with Esc",
+          "key": "Escape"
+        },
+        {
+          "kind": "action",
           "op": "click",
           "intent": "delete the todo",
           "target": {
             "by": "role",
             "role": "button",
             "name": "Delete \"QA RUN {{run_id}} form todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the delete confirmation asks first",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "alertdialog",
+              "name": "Delete \"QA RUN {{run_id}} form todo\"?",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
             "exact": true
           }
         },
@@ -423,7 +484,7 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "no confirmation step was asked",
+          "intent": "the delete confirmation has closed",
           "expected": {
             "kind": "hidden",
             "target": {
@@ -478,7 +539,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Take the tour again",
+            "name": "Take the tour",
             "exact": true
           }
         },
@@ -553,7 +614,7 @@
           "target": {
             "by": "role",
             "role": "button",
-            "name": "Take the tour again",
+            "name": "Take the tour",
             "exact": true
           }
         },

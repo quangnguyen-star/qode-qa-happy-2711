@@ -63,8 +63,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -97,12 +99,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "List is highlighted as the current page",
+          "intent": "List is highlighted as the current view",
           "expected": {
             "kind": "style_match",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "tab",
               "name": "List",
               "exact": true,
               "nth": 0
@@ -118,7 +120,7 @@
           "intent": "open Board from the shared nav",
           "target": {
             "by": "role",
-            "role": "link",
+            "role": "tab",
             "name": "Board",
             "exact": true,
             "nth": 0
@@ -155,7 +157,7 @@
             "kind": "style_match",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "tab",
               "name": "Board",
               "exact": true,
               "nth": 0
@@ -173,7 +175,7 @@
             "kind": "style_match",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "tab",
               "name": "List",
               "exact": true,
               "nth": 0
@@ -189,7 +191,7 @@
           "intent": "open Timeline from the shared nav",
           "target": {
             "by": "role",
-            "role": "link",
+            "role": "tab",
             "name": "Timeline",
             "exact": true,
             "nth": 0
@@ -226,7 +228,7 @@
             "kind": "style_match",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "tab",
               "name": "Timeline",
               "exact": true,
               "nth": 0
@@ -244,7 +246,7 @@
             "kind": "style_match",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "tab",
               "name": "List",
               "exact": true,
               "nth": 0
@@ -292,48 +294,39 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Progress is highlighted as the current page",
+          "intent": "Progress is the page shown",
           "expected": {
-            "kind": "style_match",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "heading",
               "name": "Progress",
               "exact": true,
               "nth": 0
-            },
-            "styles": {
-              "font-weight": "600"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "List is no longer highlighted",
+          "intent": "the todo view tabs are only shown on the todo views",
           "expected": {
-            "kind": "style_match",
+            "kind": "hidden",
             "target": {
-              "by": "role",
-              "role": "link",
-              "name": "List",
-              "exact": true,
-              "nth": 0
-            },
-            "styles": {
-              "font-weight": "400"
+              "by": "testid",
+              "name": "view-switcher"
             }
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "open Profile from the shared nav",
+          "intent": "open Profile from the avatar in the shared nav",
           "target": {
             "by": "role",
             "role": "link",
             "name": "Profile",
-            "exact": true,
+            "exact": false,
             "nth": 0
           }
         },
@@ -363,36 +356,24 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Profile is highlighted as the current page",
+          "intent": "the Profile page shows the signed-in email",
           "expected": {
-            "kind": "style_match",
+            "kind": "visible",
             "target": {
-              "by": "role",
-              "role": "link",
-              "name": "Profile",
-              "exact": true,
-              "nth": 0
-            },
-            "styles": {
-              "font-weight": "600"
+              "by": "testid",
+              "name": "profile-email"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "List is no longer highlighted",
+          "intent": "the todo view tabs are only shown on the todo views",
           "expected": {
-            "kind": "style_match",
+            "kind": "hidden",
             "target": {
-              "by": "role",
-              "role": "link",
-              "name": "List",
-              "exact": true,
-              "nth": 0
-            },
-            "styles": {
-              "font-weight": "400"
+              "by": "testid",
+              "name": "view-switcher"
             }
           }
         },
@@ -434,36 +415,27 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "Settings is highlighted as the current page",
+          "intent": "Settings is the page shown",
           "expected": {
-            "kind": "style_match",
+            "kind": "visible",
             "target": {
               "by": "role",
-              "role": "link",
+              "role": "heading",
               "name": "Settings",
               "exact": true,
               "nth": 0
-            },
-            "styles": {
-              "font-weight": "600"
             }
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "List is no longer highlighted",
+          "intent": "the todo view tabs are only shown on the todo views",
           "expected": {
-            "kind": "style_match",
+            "kind": "hidden",
             "target": {
-              "by": "role",
-              "role": "link",
-              "name": "List",
-              "exact": true,
-              "nth": 0
-            },
-            "styles": {
-              "font-weight": "400"
+              "by": "testid",
+              "name": "view-switcher"
             }
           }
         }
@@ -520,8 +492,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -632,10 +606,10 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "open Board",
+          "intent": "open Board from the view switcher",
           "target": {
             "by": "role",
-            "role": "link",
+            "role": "tab",
             "name": "Board",
             "exact": true,
             "nth": 0
@@ -747,9 +721,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -775,6 +762,17 @@
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} undo me"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -816,13 +814,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the inline confirmation asks once",
+          "intent": "the delete confirmation asks once",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "group",
-              "name": "Confirm action",
+              "role": "alertdialog",
+              "name": "Delete \"QA RUN {{run_id}} undo me\"?",
               "exact": true
             }
           }
@@ -921,13 +919,13 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the inline confirmation asks once",
+          "intent": "the delete confirmation asks once",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "group",
-              "name": "Confirm action",
+              "role": "alertdialog",
+              "name": "Delete \"QA RUN {{run_id}} let go\"?",
               "exact": true
             }
           }
@@ -1005,8 +1003,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -1112,8 +1112,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },

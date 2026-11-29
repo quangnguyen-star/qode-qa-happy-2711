@@ -64,8 +64,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -76,6 +78,17 @@
           "expected": {
             "kind": "text_present",
             "text": "qa+{{run_id}}@gomu.ai"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -154,9 +167,18 @@
           "url": "/"
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "show finished todos: done todos are hidden by default",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the todo is still listed after toggle and reload",
+          "intent": "the todo is still listed after toggle and reload, with Show done on",
           "expected": {
             "kind": "text_present",
             "text": "QA RUN {{run_id}} todo"
@@ -169,6 +191,31 @@
           "target": {
             "by": "testid",
             "name": "todo-delete"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the delete confirmation asks first",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "alertdialog",
+              "name": "Delete \"QA RUN {{run_id}} todo\"?",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
           }
         },
         {
@@ -281,8 +328,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -347,9 +396,22 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -447,8 +509,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -543,8 +607,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },

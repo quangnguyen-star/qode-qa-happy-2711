@@ -14,7 +14,7 @@
   },
   "scenarios": [
     {
-      "name": "A signed-out visitor switches theme on the login page and it persists",
+      "name": "A signed-in person switches between light and dark mode in the Appearance panel and it persists",
       "tags": [
         "happy-path",
         "theme"
@@ -24,31 +24,48 @@
         {
           "kind": "action",
           "op": "navigate",
-          "intent": "open the login page signed out",
-          "url": "/login"
+          "intent": "open sign up",
+          "url": "/signup"
         },
         {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "precondition: the theme switch is in the header",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "testid",
-              "name": "theme-toggle"
-            }
+          "kind": "action",
+          "op": "fill",
+          "intent": "email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-mode@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the switch offers dark while the app is light",
+          "intent": "signed in on the home page",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
               "role": "button",
-              "name": "Switch to dark theme",
+              "name": "New todo",
               "exact": true
             }
           }
@@ -56,142 +73,109 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "click the theme switch to go dark",
+          "intent": "skip the first-run tour so it does not cover the drawer",
           "target": {
-            "by": "testid",
-            "name": "theme-toggle"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "the switch now offers light, so dark is active",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to light theme",
-              "exact": true
-            }
-          }
-        },
-        {
-          "kind": "action",
-          "op": "navigate",
-          "intent": "reload to read the persisted choice",
-          "url": "/login"
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "after reload the dark choice is kept (a saved choice beats the OS light default)",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to light theme",
-              "exact": true
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "the switch no longer offers dark after reload",
-          "expected": {
-            "kind": "hidden",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
-              "exact": true
-            }
+            "by": "role",
+            "role": "button",
+            "name": "Skip",
+            "exact": true
           }
         },
         {
           "kind": "action",
           "op": "click",
-          "intent": "click the switch to go back to light",
+          "intent": "open the Appearance settings with the Appearance button",
           "target": {
-            "by": "testid",
-            "name": "theme-toggle"
+            "by": "role",
+            "role": "button",
+            "name": "Appearance",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "choose Mode Light",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Light",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved appearance",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-mode@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "mode": "$.mode"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the switch offers dark again",
+          "intent": "the light mode is saved",
           "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
-              "exact": true
-            }
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "light"
           }
         },
         {
           "kind": "action",
           "op": "navigate",
-          "intent": "reload again",
-          "url": "/login"
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "after reload the light choice is kept",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
-              "exact": true
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "A signed-in person switches theme on the home page and it persists",
-      "tags": [
-        "happy-path",
-        "theme"
-      ],
-      "session": true,
-      "setup": [],
-      "steps": [
-        {
-          "kind": "action",
-          "op": "navigate",
-          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "intent": "reload the app to read the persisted choice",
           "url": "/"
         },
         {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "precondition: the theme switch is in the header",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "testid",
-              "name": "theme-toggle"
-            }
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved appearance after the reload",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-mode@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "mode": "$.mode"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the switch offers dark while the app is light",
+          "intent": "the light choice is kept after reload",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "light"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Appearance settings after reload",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Appearance",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Mode choices are offered after reload",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
+              "role": "radio",
+              "name": "Light",
               "exact": true
             }
           }
@@ -199,101 +183,64 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "click the theme switch to go dark",
+          "intent": "choose Mode Dark",
           "target": {
-            "by": "testid",
-            "name": "theme-toggle"
+            "by": "role",
+            "role": "radio",
+            "name": "Dark",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the saved appearance after going back to dark",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-mode@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "mode": "$.mode"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the switch now offers light, so dark is active",
+          "intent": "the dark mode is saved",
           "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to light theme",
-              "exact": true
-            }
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "dark"
           }
         },
         {
           "kind": "action",
           "op": "navigate",
-          "intent": "reload to read the persisted choice",
+          "intent": "reload the app again",
           "url": "/"
         },
         {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "after reload the dark choice is kept (a saved choice beats the OS light default)",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to light theme",
-              "exact": true
-            }
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "the switch no longer offers dark after reload",
-          "expected": {
-            "kind": "hidden",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
-              "exact": true
-            }
-          }
-        },
-        {
           "kind": "action",
-          "op": "click",
-          "intent": "click the switch to go back to light",
-          "target": {
-            "by": "testid",
-            "name": "theme-toggle"
+          "op": "shell",
+          "intent": "read the saved appearance after the second reload",
+          "script": "appearance_probe.sh",
+          "args": [
+            "qa+{{run_id}}-mode@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "mode": "$.mode"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the switch offers dark again",
+          "intent": "the dark choice is kept after reload",
           "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
-              "exact": true
-            }
-          }
-        },
-        {
-          "kind": "action",
-          "op": "navigate",
-          "intent": "reload again",
-          "url": "/"
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "after reload the light choice is kept",
-          "expected": {
-            "kind": "visible",
-            "target": {
-              "by": "role",
-              "role": "button",
-              "name": "Switch to dark theme",
-              "exact": true
-            }
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "dark"
           }
         }
       ]

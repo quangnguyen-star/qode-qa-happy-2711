@@ -31,13 +31,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the add field is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -176,12 +189,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "detail panel shows Effort (hours)",
+          "intent": "detail panel shows Planned effort (h)",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "label",
-              "name": "Effort (hours) for \"QA RUN {{run_id}} compact todo\" in details",
+              "name": "Planned effort (h) for \"QA RUN {{run_id}} compact todo\" in details",
               "exact": true
             }
           }
@@ -232,13 +245,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the add field is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -367,6 +393,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "reveal the New list field",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New list",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "name a new list",
           "target": {
@@ -452,7 +489,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "menuitem",
               "name": "Rename list \"QA RUN {{run_id}} list\"",
               "exact": true
             }
@@ -466,7 +503,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "menuitem",
               "name": "Share list \"QA RUN {{run_id}} list\"",
               "exact": true
             }
@@ -480,7 +517,7 @@
             "kind": "visible",
             "target": {
               "by": "role",
-              "role": "button",
+              "role": "menuitem",
               "name": "Delete list \"QA RUN {{run_id}} list\"",
               "exact": true
             }

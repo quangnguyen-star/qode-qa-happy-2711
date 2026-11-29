@@ -63,8 +63,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -303,8 +305,10 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
           }
         },
@@ -426,15 +430,27 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the todo's details, where its notes live",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} mcp todo\"",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "note carries the via Claude badge on the list",
+          "intent": "the appended note carries the via Claude badge in the details",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "text",
               "name": "via Claude",
-              "exact": true
+              "exact": true,
+              "nth": 0
             }
           }
         },

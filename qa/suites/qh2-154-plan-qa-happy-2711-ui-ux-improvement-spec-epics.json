@@ -31,6 +31,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title",
           "target": {
@@ -125,12 +136,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the drawer shows Overdue · 1d",
+          "intent": "the drawer shows 1d overdue",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "text",
-              "name": "Overdue · 1d",
+              "name": "1d overdue",
               "nth": 0
             }
           }
@@ -144,12 +155,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the list row shows Overdue · 1d",
+          "intent": "the list row shows 1d overdue",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "text",
-              "name": "Overdue · 1d",
+              "name": "1d overdue",
               "nth": 0
             }
           }
@@ -200,7 +211,32 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "a toast appears with no confirm step",
+          "intent": "the delete confirmation asks first",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "alertdialog",
+              "name": "Delete \"QA RUN {{run_id}} drawer edited\"?",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a toast appears after the delete is confirmed",
           "expected": {
             "kind": "visible",
             "target": {
@@ -261,6 +297,31 @@
             "by": "testid",
             "name": "todo-delete",
             "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the delete confirmation asks first",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "alertdialog",
+              "name": "Delete \"QA RUN {{run_id}} drawer edited\"?",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
           }
         }
       ]
@@ -869,6 +930,17 @@
         },
         {
           "kind": "action",
+          "op": "fill",
+          "intent": "type the new password again to confirm it",
+          "target": {
+            "by": "label",
+            "name": "Confirm new password",
+            "exact": true
+          },
+          "value": "Qa-{{run_id}}-pw2"
+        },
+        {
+          "kind": "action",
           "op": "click",
           "intent": "submit the change",
           "target": {
@@ -965,11 +1037,20 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the delete account form",
+          "target": {
+            "by": "testid",
+            "name": "delete-toggle"
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type our email to confirm",
           "target": {
-            "by": "label",
-            "name": "Confirm your email"
+            "by": "testid",
+            "name": "delete-confirm"
           },
           "value": "qa+{{run_id}}-prof@gomu.ai"
         },
@@ -1033,6 +1114,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "type a title",
           "target": {
@@ -1046,6 +1138,17 @@
           "op": "press",
           "intent": "add the todo",
           "key": "Enter"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -1124,12 +1227,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the Board card shows Overdue · 1d",
+          "intent": "the Board card shows 1d overdue",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "text",
-              "name": "Overdue · 1d",
+              "name": "1d overdue",
               "nth": 0
             }
           }
@@ -1183,12 +1286,12 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the Timeline shows Overdue · 1d",
+          "intent": "the Timeline shows 1d overdue",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "text",
-              "name": "Overdue · 1d",
+              "name": "1d overdue",
               "nth": 0
             }
           }
@@ -1196,10 +1299,23 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "switch theme",
+          "intent": "open the Appearance tab with its rail button",
           "target": {
-            "by": "testid",
-            "name": "theme-toggle"
+            "by": "role",
+            "role": "button",
+            "name": "Appearance",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch to the Light mode",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Light",
+            "exact": true
           }
         },
         {
@@ -1252,10 +1368,23 @@
         {
           "kind": "action",
           "op": "click",
-          "intent": "switch back",
+          "intent": "open the Appearance tab with its rail button",
           "target": {
-            "by": "testid",
-            "name": "theme-toggle"
+            "by": "role",
+            "role": "button",
+            "name": "Appearance",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "switch back to the Dark mode",
+          "target": {
+            "by": "role",
+            "role": "radio",
+            "name": "Dark",
+            "exact": true
           }
         },
         {
@@ -1263,6 +1392,17 @@
           "op": "navigate",
           "intent": "open the list where the lists panel lives",
           "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "reveal the New list field",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New list",
+            "exact": true
+          }
         },
         {
           "kind": "action",
@@ -1359,7 +1499,32 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "a toast with Undo appears with no confirm",
+          "intent": "the delete confirmation asks first",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "alertdialog",
+              "name": "Delete List \"QA RUN {{run_id}} list\"?",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "confirm the delete",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Delete",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a toast with Undo appears after the delete is confirmed",
           "expected": {
             "kind": "visible",
             "target": {

@@ -31,13 +31,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "add form is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -202,13 +215,26 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "add form is shown",
+          "intent": "the New todo button is shown",
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "testid",
-              "name": "todo-input"
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
             }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
           }
         },
         {
@@ -291,14 +317,23 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "expand the Today band, which starts collapsed on this page",
+          "target": {
+            "by": "testid",
+            "name": "today-collapse"
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
-          "intent": "the overdue tile stays",
+          "intent": "the Overdue count stays available in the Today band",
           "expected": {
             "kind": "visible",
             "target": {
               "by": "testid",
-              "name": "progress-tile-overdue"
+              "name": "stat-overdue"
             }
           }
         }
