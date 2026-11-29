@@ -393,7 +393,13 @@ export default function HomePage() {
                           {FIELD_LABELS.dueDate}: {formatDate(t.dueDate)}
                         </span>
                       )}
-                      <DueChip todo={t} plain />
+                      {overdue ? (
+                        <span data-testid="todo-overdue" className="shrink-0">
+                          <DueChip todo={t} plain />
+                        </span>
+                      ) : (
+                        <DueChip todo={t} plain />
+                      )}
                       {(t.tags ?? []).map((tag) => (
                         <span key={tag} data-testid={`todo-row-tag-${t.id}-${tag}`}>
                           #{tag}

@@ -16,7 +16,7 @@ const SECTIONS: HelpSection[] = [
     title: "Todos",
     summary: "Todos are the tasks on your List page.",
     steps: [
-      "Type a description in New todo and press Add.",
+      "Type a description in New todo and press Enter.",
       "Tick a todo to mark it done, or open it to see its details.",
       "Delete a todo and use Undo if you change your mind.",
     ],
