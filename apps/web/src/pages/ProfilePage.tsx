@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -54,9 +53,9 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
   }
 
   return (
-    <Card>
-      <CardContent className="space-y-4 py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
+      <div className="card space-y-4 p-4">
         <p className="text-sm">
           Email: <span data-testid="profile-email">{user.email}</span>
         </p>
@@ -81,10 +80,10 @@ export default function ProfilePage({ user }: { user: ProfileUser }) {
             Save
           </Button>
         </form>
-        <ChangePasswordForm />
-        <DeleteAccountZone email={user.email} />
-      </CardContent>
-    </Card>
+      </div>
+      <ChangePasswordForm />
+      <DeleteAccountZone email={user.email} />
+    </div>
   );
 }
 
@@ -130,7 +129,7 @@ function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-3 border-t border-[var(--color-border)] pt-4">
+    <form onSubmit={onSubmit} noValidate className="card space-y-3 p-4">
       <h2 className="text-lg font-semibold">Change password</h2>
       <Field id="current-password" label="Current password" error={errors.current}>
         <PasswordInput
@@ -194,7 +193,7 @@ function DeleteAccountZone({ email }: { email: string }) {
       onSubmit={onSubmit}
       noValidate
       data-testid="danger-zone"
-      className="space-y-3 rounded-lg border border-[var(--color-destructive)] p-4"
+      className="card space-y-3 border border-[var(--color-destructive)] p-4"
     >
       <h2 className="text-lg font-semibold text-[var(--color-destructive)]">Delete account</h2>
       <p className="text-sm">

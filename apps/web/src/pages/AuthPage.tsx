@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -154,58 +153,56 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
   if (isLogin && forgot) return <ForgotForm onBack={() => setForgot(false)} />;
 
   return (
-    <Card data-testid="auth-card" className="mx-auto w-full max-w-[400px]">
-      <CardContent className="space-y-4 py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{isLogin ? "Log in" : "Sign up"}</h1>
-        <form onSubmit={onSubmit} noValidate className="space-y-3">
-          <Field id="email" label="Email" error={fieldErrors.email}>
-            <Input
-              data-testid="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (fieldErrors.email && !validateEmail(e.target.value, isLogin)) {
-                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
-                }
-              }}
-            />
-          </Field>
-          <Field id="password" label="Password" error={fieldErrors.password} hint={isLogin ? undefined : PASSWORD_MIN}>
-            <PasswordInput
-              id="password"
-              name="password"
-              testId="password"
-              autoComplete={isLogin ? "current-password" : "new-password"}
-              value={password}
-              onChange={(value) => {
-                setPassword(value);
-                if (fieldErrors.password && !validatePassword(value, isLogin)) {
-                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                }
-              }}
-            />
-          </Field>
-          {error && <ErrorNotice title={isLogin ? "Could not log in" : "Could not sign up"} message={error} />}
-          <Button type="submit" variant="primary" data-testid="submit" disabled={auth.isPending}>
-            {auth.isPending ? (isLogin ? "Logging in…" : "Creating account…") : isLogin ? "Log in" : "Sign up"}
-          </Button>
-        </form>
-        {isLogin && (
-          <button type="button" className="min-h-11 text-sm underline" onClick={() => setForgot(true)}>
-            Forgot password
-          </button>
-        )}
-        <p className="text-sm text-[var(--color-muted-foreground)]">
-          {isLogin ? "No account yet? " : "Already have an account? "}
-          <Link href={isLogin ? "/signup" : "/login"} className="inline-flex min-h-11 items-center underline">
-            {isLogin ? "Sign up" : "Log in"}
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+    <div data-testid="auth-card" className="mx-auto w-full max-w-[400px] space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">{isLogin ? "Log in" : "Sign up"}</h1>
+      <form onSubmit={onSubmit} noValidate className="space-y-3">
+        <Field id="email" label="Email" error={fieldErrors.email}>
+          <Input
+            data-testid="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email && !validateEmail(e.target.value, isLogin)) {
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }
+            }}
+          />
+        </Field>
+        <Field id="password" label="Password" error={fieldErrors.password} hint={isLogin ? undefined : PASSWORD_MIN}>
+          <PasswordInput
+            id="password"
+            name="password"
+            testId="password"
+            autoComplete={isLogin ? "current-password" : "new-password"}
+            value={password}
+            onChange={(value) => {
+              setPassword(value);
+              if (fieldErrors.password && !validatePassword(value, isLogin)) {
+                setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }
+            }}
+          />
+        </Field>
+        {error && <ErrorNotice title={isLogin ? "Could not log in" : "Could not sign up"} message={error} />}
+        <Button type="submit" variant="primary" data-testid="submit" disabled={auth.isPending}>
+          {auth.isPending ? (isLogin ? "Logging in…" : "Creating account…") : isLogin ? "Log in" : "Sign up"}
+        </Button>
+      </form>
+      {isLogin && (
+        <button type="button" className="min-h-11 text-sm underline" onClick={() => setForgot(true)}>
+          Forgot password
+        </button>
+      )}
+      <p className="text-sm text-[var(--color-muted-foreground)]">
+        {isLogin ? "No account yet? " : "Already have an account? "}
+        <Link href={isLogin ? "/signup" : "/login"} className="inline-flex min-h-11 items-center underline">
+          {isLogin ? "Sign up" : "Log in"}
+        </Link>
+      </p>
+    </div>
   );
 }
 
@@ -232,34 +229,32 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <Card data-testid="auth-card" className="mx-auto w-full max-w-[400px]">
-      <CardContent className="space-y-4 py-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
-        {sent ? (
-          <p role="status" data-testid="forgot-sent" className="text-sm">
-            {FORGOT_CONFIRMATION}
-          </p>
-        ) : (
-          <form onSubmit={onSubmit} noValidate className="space-y-3">
-            <Field id="email" label="Email" error={emailError}>
-              <Input
-                data-testid="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </Field>
-            <Button type="submit" variant="primary" data-testid="submit" disabled={forgot.isPending}>
-              {forgot.isPending ? "Sending…" : "Send reset link"}
-            </Button>
-          </form>
-        )}
-        <button type="button" className="min-h-11 text-sm underline" onClick={onBack}>
-          Back to log in
-        </button>
-      </CardContent>
-    </Card>
+    <div data-testid="auth-card" className="mx-auto w-full max-w-[400px] space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
+      {sent ? (
+        <p role="status" data-testid="forgot-sent" className="text-sm">
+          {FORGOT_CONFIRMATION}
+        </p>
+      ) : (
+        <form onSubmit={onSubmit} noValidate className="space-y-3">
+          <Field id="email" label="Email" error={emailError}>
+            <Input
+              data-testid="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" variant="primary" data-testid="submit" disabled={forgot.isPending}>
+            {forgot.isPending ? "Sending…" : "Send reset link"}
+          </Button>
+        </form>
+      )}
+      <button type="button" className="min-h-11 text-sm underline" onClick={onBack}>
+        Back to log in
+      </button>
+    </div>
   );
 }
