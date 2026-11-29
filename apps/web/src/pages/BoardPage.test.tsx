@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo, Stage } from "@/lib/api";
-import BoardPage, { columnCards, planMove } from "./BoardPage";
+import BoardPage, { LANE_LIMIT, columnCards, laneCards, planMove } from "./BoardPage";
 
 const stages: Stage[] = [
   { id: "s-todo", name: "To do", color: "#111111", position: 0, category: "not_started", allowedNext: null },
@@ -134,18 +134,118 @@ test("add input requires a title, then creates in that column", async () => {
   );
 });
 
-test("card planning fields patch the todo and a validation error leaves the card in place", async () => {
-  mocks.setTodoDates.mockResolvedValue(todo("a", "s-todo", 0));
+test("a card draws only the title, a static flag, the due pill, the subtask count and one Move control", async () => {
+  mocks.listTodos.mockResolvedValue([
+    { ...todo("a", "s-todo", 0), priority: "high", dueDate: "2000-01-01", subtaskCount: 3, subtasksDone: 1 },
+    todo("b", "s-todo", 1),
+  ]);
   renderBoard();
-  const effort = await screen.findByLabelText('Planned effort (h) for "T-a"');
-  fireEvent.change(effort, { target: { value: "4" } });
-  fireEvent.blur(effort);
-  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { effortHours: 4 }));
-  fireEvent.change(effort, { target: { value: "1000" } });
-  fireEvent.blur(effort);
-  expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
-  expect(mocks.moveBoard).not.toHaveBeenCalled();
-  expect(screen.getByTestId("board-column-s-todo").textContent).toContain("T-a");
+  const [card, plain] = await screen.findAllByTestId("board-card");
+  expect(within(card).getByRole("button", { name: 'Open details for "T-a"' })).toBeTruthy();
+  expect(within(card).getByRole("img", { name: 'Priority of "T-a": High' })).toBeTruthy();
+  expect(within(card).queryByRole("button", { name: /Priority of/ })).toBeNull();
+  expect(within(card).getByTestId("due-chip").getAttribute("data-due-kind")).toBe("overdue");
+  expect(within(plain).queryByTestId("due-chip")).toBeNull();
+  expect(within(card).getByTestId("subtask-progress-a").textContent).toBe("1/3");
+  expect(within(card).getAllByRole("button", { name: 'Move "T-a" to' })).toHaveLength(1);
+  expect(within(card).queryByLabelText(/Planned effort|Start date|Expected end/)).toBeNull();
+  expect(within(card).queryByRole("button", { name: /subtasks of/ })).toBeNull();
+  expect(within(card).queryByText("Move")).toBeNull();
+});
+
+test("the page has no List | Board text nav; the view switcher owns that", async () => {
+  renderBoard();
+  await screen.findByTestId("board-column-s-todo");
+  expect(screen.queryByRole("navigation", { name: "View" })).toBeNull();
+  expect(screen.getByRole("heading", { level: 1, name: "Board" })).toBeTruthy();
+});
+
+test("Annotate is a card action that stays drawn once the card has a note", async () => {
+  mocks.listAnnotations.mockResolvedValue([{ id: "n1", todoId: "a", view: "board", body: "note", createdAt: "x", updatedAt: "x" }]);
+  renderBoard();
+  await screen.findAllByTestId("annotation-marker");
+  const [withNote, without] = screen.getAllByTestId("board-card");
+  expect(within(withNote).getByTestId("annotate-button").closest(".bcard-note")?.hasAttribute("data-annotated")).toBe(true);
+  expect(within(without).getByTestId("annotate-button").closest(".bcard-note")?.hasAttribute("data-annotated")).toBe(false);
+});
+
+const laneOf = (id: string) =>
+  within(screen.getByTestId(`board-column-${id}`))
+    .queryAllByTestId("board-card")
+    .map((c) => c.textContent);
+
+test("a lane shows five cards, then Show more reveals the rest and Show fewer folds them again", async () => {
+  mocks.listTodos.mockResolvedValue(Array.from({ length: LANE_LIMIT + 2 }, (_, i) => todo(`t${i}`, "s-todo", i)));
+  renderBoard();
+  await screen.findByTestId("board-column-s-todo");
+  expect(laneOf("s-todo")).toHaveLength(5);
+  expect(within(screen.getByTestId("board-column-s-todo")).getByRole("heading", { level: 2 }).textContent).toBe("To do7");
+  const more = screen.getByRole("button", { name: "Show 2 more" });
+  expect(more.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByTestId("board-more-s-prog")).toBeNull();
+  await userEvent.click(more);
+  expect(laneOf("s-todo")).toHaveLength(7);
+  await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+  expect(laneOf("s-todo")).toHaveLength(5);
+  expect(screen.getByRole("button", { name: "Show 2 more" })).toBeTruthy();
+});
+
+test("a lane with five cards or fewer has no Show more", async () => {
+  mocks.listTodos.mockResolvedValue(Array.from({ length: LANE_LIMIT }, (_, i) => todo(`t${i}`, "s-todo", i)));
+  renderBoard();
+  await screen.findByTestId("board-column-s-todo");
+  expect(laneOf("s-todo")).toHaveLength(5);
+  expect(screen.queryByRole("button", { name: /^Show (\d+ more|fewer)$/ })).toBeNull();
+});
+
+test("the Done lane lists the newest card first and the other lanes keep their order", async () => {
+  mocks.listTodos.mockResolvedValue([
+    todo("d0", "s-done", 0),
+    todo("d1", "s-done", 1),
+    todo("d2", "s-done", 2),
+    todo("a", "s-todo", 0),
+    todo("b", "s-todo", 1),
+  ]);
+  renderBoard();
+  await screen.findByTestId("board-column-s-done");
+  expect(laneOf("s-done")).toEqual(["T-d2", "T-d1", "T-d0"].map((t) => expect.stringContaining(t)));
+  expect(laneOf("s-todo")).toEqual(["T-a", "T-b"].map((t) => expect.stringContaining(t)));
+});
+
+test("laneCards reverses only the Done lane, breaks ties by creation time, and leaves a chosen sort alone", () => {
+  const done = stageOf("s-done");
+  const cards = [
+    { ...todo("old", "s-done", 0), createdAt: "2026-01-01" },
+    { ...todo("new", "s-done", 0), createdAt: "2026-02-01" },
+    todo("last", "s-done", 3),
+  ];
+  expect(laneCards(cards, done).map((t) => t.id)).toEqual(["last", "new", "old"]);
+  expect(laneCards(cards, done, true).map((t) => t.id)).toEqual(["old", "new", "last"]);
+  expect(laneCards(data(), stageOf("s-todo")).map((t) => t.id)).toEqual(["a", "b"]);
+});
+
+test("dropping a card on a Done card puts it where that card is drawn, above it", async () => {
+  mocks.listTodos.mockResolvedValue([
+    todo("d0", "s-done", 0),
+    todo("d1", "s-done", 1),
+    todo("d2", "s-done", 2),
+    todo("a", "s-todo", 0),
+  ]);
+  mocks.moveBoard.mockResolvedValue(undefined);
+  renderBoard();
+  await screen.findByTestId("board-column-s-done");
+  const target = within(screen.getByTestId("board-column-s-done")).getAllByTestId("board-card")[1];
+  expect(target.textContent).toContain("T-d1");
+  fireEvent.drop(target, { dataTransfer: { getData: () => "a" } });
+  await waitFor(() => expect(mocks.moveBoard).toHaveBeenCalledWith("s-done", ["d0", "d1", "a", "d2"]));
+});
+
+test("an empty lane has an Add a todo button that opens the add field", async () => {
+  renderBoard();
+  await screen.findByTestId("board-column-s-done");
+  await userEvent.click(within(screen.getByTestId("board-column-s-done")).getByRole("button", { name: "Add a todo" }));
+  expect(screen.getByLabelText("New todo title in Done")).toBeTruthy();
+  expect(screen.getByTestId("board-column-s-done").textContent).not.toContain("No todos");
 });
 
 test("a priority filter and a sort are sent to the server, and clearing drops the sort-free request", async () => {
@@ -195,6 +295,7 @@ test("the move menu lists every other stage and closes on Escape", async () => {
   expect(items).toEqual(["In progress", "Done"]);
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: 'Move "T-a" to' }));
 });
 
 test("mobile tabs show one column at a time, one tab per stage", async () => {

@@ -4,31 +4,35 @@ import { useDraft } from "@/lib/drafts";
 import { TODO_ADD_FAILED, TODO_MOVE_FAILED } from "@/lib/messages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
-import { Field } from "@/components/ui/field";
+import { Flag } from "@/components/ui/flag";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
+import { MenuItem, Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnnotateControl } from "@/components/Annotation";
-import { PriorityIcon } from "@/components/PriorityIcon";
-import { SubtaskProgress, SubtasksToggle } from "@/components/Subtasks";
+import { PRIORITY_LABEL } from "@/components/PriorityIcon";
+import { SubtaskProgress } from "@/components/Subtasks";
 import { DueChip } from "@/components/DueChip";
-import { dueState } from "@/lib/due";
 import { FilterBar } from "@/components/FilterBar";
 import { SortMenu } from "@/components/SortMenu";
 import { SavedFilters } from "@/components/SavedFilters";
 import { useTodoFilters } from "@/lib/useTodoFilters";
-import { PlanningFields } from "@/components/PlanningFields";
 import { api, type DueTodo, type Stage } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
+import { useAnnotations } from "@/lib/useAnnotations";
 import { useConfirmDone } from "@/lib/confirm-done";
+import { cn } from "@/lib/utils";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
+import "./board.css";
 
 export const BOARD_KEY = ["todos", "board"] as const;
 export const STAGES_KEY = ["stages"] as const;
+
+// A lane shows this many cards until "Show more" is pressed.
+export const LANE_LIMIT = 5;
 
 // With `sorted`, the server's order is kept as the display order; stored positions are untouched.
 export function columnCards(todos: DueTodo[], stageId: string, sorted = false): DueTodo[] {
@@ -36,6 +40,19 @@ export function columnCards(todos: DueTodo[], stageId: string, sorted = false): 
   if (sorted) return column;
   return column.sort(
     (a, b) => (a.position ?? 0) - (b.position ?? 0) || b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
+// The Done lane lists the card that arrived last first; the other lanes keep their stored order.
+// An explicit sort wins in every lane, Done included.
+export const isNewestFirst = (stage: Stage, sorted: boolean): boolean => !sorted && stage.category === "done";
+
+// A lane's cards in the order they are drawn.
+export function laneCards(todos: DueTodo[], stage: Stage, sorted = false): DueTodo[] {
+  const column = columnCards(todos, stage.id, sorted);
+  if (!isNewestFirst(stage, sorted)) return column;
+  return column.sort(
+    (a, b) => (b.position ?? 0) - (a.position ?? 0) || b.createdAt.localeCompare(a.createdAt),
   );
 }
 
@@ -84,14 +101,16 @@ export function MoveMenu({
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const targets = stages.filter((c) => c.id !== current);
+  const label = `Move "${title}" to`;
+
+  function close() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
-      setOpen(false);
-      wrapRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
-      return;
-    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const items = Array.from(wrapRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
@@ -101,40 +120,36 @@ export function MoveMenu({
   }
 
   return (
-    <div ref={wrapRef} className="relative" onKeyDown={onKeyDown}>
+    <div ref={wrapRef} className="bcard-move" onKeyDown={onKeyDown}>
       <Button
+        ref={triggerRef}
         type="button"
-        size="sm"
+        size="icon-sm"
         variant="ghost"
+        title="Move"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Move "${title}" to`}
+        aria-label={label}
         onClick={() => setOpen((o) => !o)}
       >
-        Move
+        <Icon name="swap_horiz" size={16} />
       </Button>
       {open && (
-        <div
-          role="menu"
-          aria-label={`Move "${title}" to`}
-          className="absolute left-0 z-30 mt-1 min-w-36 rounded-[var(--r-sm)] border border-[var(--color-input)] bg-[var(--frame-solid)] p-1 shadow-md"
-        >
+        <Popover role="menu" aria-label={label} onClose={close} style={{ top: 34, left: 0, width: 150 }}>
           {targets.map((c, i) => (
-            <button
+            <MenuItem
               key={c.id}
-              type="button"
               role="menuitem"
               autoFocus={i === 0}
-              className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[var(--color-muted)] pointer-coarse:min-h-11"
               onClick={() => {
-                setOpen(false);
+                close();
                 onMove(c.id);
               }}
             >
               {c.name}
-            </button>
+            </MenuItem>
           ))}
-        </div>
+        </Popover>
       )}
     </div>
   );
@@ -145,6 +160,7 @@ function Column({
   stage,
   stages,
   cards,
+  newestFirst,
   dragId,
   onDragId,
   onDrop,
@@ -152,7 +168,10 @@ function Column({
   hiddenOnMobile: boolean;
   stage: Stage;
   stages: Stage[];
+  /** In the order they are drawn. */
   cards: DueTodo[];
+  /** The cards are drawn in the reverse of their stored order, so a drop "before" a card is stored after it. */
+  newestFirst: boolean;
   dragId: string | null;
   onDragId: (id: string | null) => void;
   onDrop: (id: string, stageId: string, beforeId: string | null) => void | Promise<void>;
@@ -161,9 +180,11 @@ function Column({
   const queryClient = useQueryClient();
   const panel = useTodoPanel();
   const toast = useToast();
+  const { annotationFor } = useAnnotations("board");
   const [newTitle, setNewTitle] = useDraft(`add-todo:board:${stage.id}`);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const add = useMutation({
     mutationFn: (t: string) => api.addTodo(t, undefined, undefined, undefined, stage.id),
@@ -177,6 +198,8 @@ function Column({
       toast.show({ message: TODO_ADD_FAILED, tone: "error" });
     },
   });
+  const capped = !expanded && cards.length > LANE_LIMIT;
+  const shown = capped ? cards.slice(0, LANE_LIMIT) : cards;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -193,13 +216,19 @@ function Column({
     return e.dataTransfer?.getData("text/plain") || dragId;
   }
 
+  // Dropping on a card puts the dragged one where that card is drawn: before it, or after it in a newest-first lane.
+  function beforeIdFor(index: number): string | null {
+    return newestFirst ? (shown[index - 1]?.id ?? null) : shown[index].id;
+  }
+
+  const errorId = `new-todo-${stage.id}-error`;
+
   return (
     <section
       data-testid={`board-column-${stage.id}`}
       aria-label={title}
       id={`board-panel-${stage.id}`}
-      className={`${hiddenOnMobile ? "hidden md:block" : ""} card min-w-0 space-y-3 border border-[var(--line)] border-t-4 p-3`}
-      style={{ borderTopColor: stage.color }}
+      className={cn("col", hiddenOnMobile && "hidden md:flex")}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -208,112 +237,138 @@ function Column({
         if (id) void onDrop(id, stage.id, null);
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-medium">
-          {title} <span className="text-sm font-normal text-[var(--color-muted-foreground)]">{cards.length}</span>
+      <div className="col-head">
+        <h2 className="h col-title">
+          <i className="dot2" aria-hidden="true" style={{ background: stage.color }} />
+          {title}
+          <span className="font-normal text-[var(--color-muted-foreground)]">{cards.length}</span>
         </h2>
         <Button
           type="button"
-          size="sm"
+          size="icon-sm"
           variant="ghost"
+          title="Add"
           aria-label={`Add to ${title}`}
           aria-expanded={adding}
           onClick={() => (adding ? titleRef.current?.focus() : setAdding(true))}
         >
-          + Add
+          <Icon name="add" size={16} />
         </Button>
       </div>
       {adding ? (
-        <form onSubmit={submit} noValidate className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <Field id={`new-todo-${stage.id}`} label={`New todo title in ${title}`} error={error ?? undefined}>
+        <>
+          <form onSubmit={submit} noValidate className="col-add">
+            <label className="fld flex-1">
+              <span className="sr-only">{`New todo title in ${title}`}</span>
               <Input
                 ref={titleRef}
+                sm
                 autoFocus
                 placeholder="Title"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? errorId : undefined}
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setAdding(false);
                 }}
               />
-            </Field>
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            aria-label={`Create in ${title}`}
-            disabled={add.isPending}
-            className="mt-6"
-          >
-            Create
-          </Button>
-        </form>
+            </label>
+            <Button type="submit" size="sm" aria-label={`Create in ${title}`} disabled={add.isPending}>
+              Create
+            </Button>
+          </form>
+          {error ? (
+            <span id={errorId} className="err">
+              {error}
+            </span>
+          ) : null}
+        </>
       ) : null}
-      {cards.length === 0 ? (
-        <EmptyState
-          title="No todos"
-          body={`Nothing in ${title} yet.`}
-          action={{ label: "Add a todo", onClick: () => setAdding(true) }}
-        />
-      ) : (
-        <ul className="space-y-2">
-          {cards.map((t) => (
-            <li
-              key={t.id}
-              data-testid="board-card"
-              draggable
-              className={`space-y-1 rounded-[var(--r-sm)] border border-[var(--line)] p-2 ${dueState(t).kind === "overdue" ? "border-l-[3px] border-l-[var(--color-destructive)]" : ""}`}
-              {...panel.rowProps(t.id)}
-              onDragStart={(e) => {
-                markDragged();
-                e.dataTransfer?.setData("text/plain", t.id);
-                onDragId(t.id);
-              }}
-              onDragEnd={() => {
-                markDragged();
-                onDragId(null);
-              }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const id = dropId(e);
-                onDragId(null);
-                if (id) void onDrop(id, stage.id, t.id);
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                <OpenTodoButton
-                  todoId={t.id}
-                  title={t.title}
-                  className={isDoneTodo(t) ? DONE_CLASS : ""}
-                />
-                <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
-              </div>
-              <DueChip todo={t} />
-              <div className="flex flex-wrap items-center gap-2">
-                <MoveMenu
-                  title={t.title}
-                  current={stage.id}
-                  stages={stages}
-                  onMove={(stageId) => void onDrop(t.id, stageId, null)}
-                />
-                <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
-                <SubtasksToggle todoId={t.id} todoTitle={t.title} />
-              </div>
-              <PlanningFields
-                todo={t}
-                onSave={async (patch) => {
-                  await api.setTodoDates(t.id, patch);
-                  await queryClient.invalidateQueries({ queryKey: ["todos"] });
+      {cards.length === 0 && !adding ? (
+        <div className="empty">
+          <h3>No todos</h3>
+          <p>{`Nothing in ${title} yet.`}</p>
+          <Button type="button" size="sm" onClick={() => setAdding(true)}>
+            Add a todo
+          </Button>
+        </div>
+      ) : null}
+      {shown.length > 0 ? (
+        <ul className="col-cards">
+          {shown.map((t, i) => {
+            const level = t.priority ?? "none";
+            const done = isDoneTodo(t);
+            return (
+              <li
+                key={t.id}
+                data-testid="board-card"
+                draggable
+                className={cn("bcard", done && "done")}
+                {...panel.rowProps(t.id)}
+                onDragStart={(e) => {
+                  markDragged();
+                  e.dataTransfer?.setData("text/plain", t.id);
+                  onDragId(t.id);
                 }}
-              />
-            </li>
-          ))}
+                onDragEnd={() => {
+                  markDragged();
+                  onDragId(null);
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const id = dropId(e);
+                  onDragId(null);
+                  if (id) void onDrop(id, stage.id, beforeIdFor(i));
+                }}
+              >
+                <div className="bcard-top">
+                  <span
+                    role="img"
+                    aria-label={`Priority of "${t.title}": ${PRIORITY_LABEL[level]}`}
+                    className="bcard-prio"
+                  >
+                    <Flag decorative priority={level} size={14} />
+                  </span>
+                  <OpenTodoButton
+                    todoId={t.id}
+                    title={t.title}
+                    className={cn("bcard-title", done && DONE_CLASS)}
+                  />
+                  <SubtaskProgress todoId={t.id} count={t.subtaskCount} done={t.subtasksDone} />
+                </div>
+                <DueChip todo={t} />
+                <div className="bcard-act" data-no-panel="">
+                  <MoveMenu
+                    title={t.title}
+                    current={stage.id}
+                    stages={stages}
+                    onMove={(stageId) => void onDrop(t.id, stageId, null)}
+                  />
+                  <span className="bcard-note" data-annotated={annotationFor(t.id) ? "" : undefined}>
+                    <AnnotateControl todoId={t.id} todoTitle={t.title} view="board" />
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
-      )}
+      ) : null}
+      {cards.length > LANE_LIMIT ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="self-center"
+          data-testid={`board-more-${stage.id}`}
+          aria-expanded={!capped}
+          onClick={() => setExpanded((o) => !o)}
+        >
+          {capped ? `Show ${cards.length - LANE_LIMIT} more` : "Show fewer"}
+        </Button>
+      ) : null}
     </section>
   );
 }
@@ -332,6 +387,7 @@ export default function BoardPage() {
   const stages = [...(stagesQuery.data ?? [])].sort((a, b) => a.position - b.position);
   const items = todos.data ?? [];
   const activeTab = stages.some((c) => c.id === tab) ? tab : (stages[0]?.id ?? null);
+  const sorted = f.sortBy !== null;
 
   const toast = useToast();
   const move = useMutation({
@@ -365,52 +421,43 @@ export default function BoardPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Board</h1>
-        <nav aria-label="View" className="flex gap-2 text-sm">
-          <Link href="/" className="inline-flex items-center underline pointer-coarse:min-h-11">
-            List
-          </Link>
-          <span aria-hidden="true">|</span>
-          <span aria-current="page" className="font-medium">
-            Board
-          </span>
-        </nav>
+    <div className="board">
+      <div className="plain">
+        <h1 className="h h1">Board</h1>
+        <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-2">
+          <FilterBar
+            tags={allTags}
+            selected={f.selectedTags}
+            search={f.searchInput}
+            onSearch={f.setSearchInput}
+            onToggle={f.toggleTag}
+            onClear={f.clear}
+            priority={f.priority}
+            onPriority={f.togglePriority}
+            stageCategory={f.stageCategory}
+            onStageCategory={f.toggleStageCategory}
+          />
+          <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
+          <SavedFilters
+            current={{
+              name: "",
+              tags: f.selectedTags,
+              q: f.search,
+              priority: f.priority,
+              stageCategory: f.stageCategory,
+              sortBy: f.sortBy ?? "createdAt",
+              sortDir: f.sortBy ? f.sortDir : "desc",
+            }}
+            onApply={f.apply}
+          />
+        </div>
+        {confirmDialog}
+        {error && (
+          <p role="alert" className="err">
+            {error}
+          </p>
+        )}
       </div>
-      <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-2">
-      <FilterBar
-        tags={allTags}
-        selected={f.selectedTags}
-        search={f.searchInput}
-        onSearch={f.setSearchInput}
-        onToggle={f.toggleTag}
-        onClear={f.clear}
-        priority={f.priority}
-        onPriority={f.togglePriority}
-        stageCategory={f.stageCategory}
-        onStageCategory={f.toggleStageCategory}
-      />
-      <SortMenu sortBy={f.sortBy} sortDir={f.sortDir} onChange={f.setSort} />
-      <SavedFilters
-        current={{
-          name: "",
-          tags: f.selectedTags,
-          q: f.search,
-          priority: f.priority,
-          stageCategory: f.stageCategory,
-          sortBy: f.sortBy ?? "createdAt",
-          sortDir: f.sortBy ? f.sortDir : "desc",
-        }}
-        onApply={f.apply}
-      />
-      </div>
-      {confirmDialog}
-      {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {error}
-        </p>
-      )}
       {stagesQuery.isError && (
         <ErrorNotice
           message="The board columns could not be loaded. Check your connection and try again."
@@ -424,48 +471,45 @@ export default function BoardPage() {
         />
       )}
       {todos.isLoading || stagesQuery.isLoading ? (
-        <div role="status" aria-busy="true" aria-label="Loading board" className="grid gap-4 md:grid-cols-3">
+        <div role="status" aria-busy="true" aria-label="Loading board" className="board-grid">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-48 w-full" />
           ))}
         </div>
       ) : (
         <>
-        <div role="tablist" aria-label="Columns" className="flex gap-1 overflow-x-auto md:hidden">
-          {stages.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              id={`board-tab-${c.id}`}
-              aria-selected={c.id === activeTab}
-              aria-controls={`board-panel-${c.id}`}
-              data-testid={`board-tab-${c.id}`}
-              onClick={() => setTab(c.id)}
-              className={`min-h-11 shrink-0 rounded-[var(--r-sm)] border px-3 text-sm ${
-                c.id === activeTab
-                  ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-primary-foreground)]"
-                  : "border-[var(--color-input)]"
-              }`}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {stages.map((c) => (
-            <Column
-              key={c.id}
-              hiddenOnMobile={c.id !== activeTab}
-              stage={c}
-              stages={stages}
-              cards={columnCards(items, c.id, f.sortBy !== null)}
-              dragId={dragId}
-              onDragId={setDragId}
-              onDrop={onDrop}
-            />
-          ))}
-        </div>
+          <div role="tablist" aria-label="Columns" className="flex gap-1 overflow-x-auto md:hidden">
+            {stages.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                id={`board-tab-${c.id}`}
+                aria-selected={c.id === activeTab}
+                aria-controls={`board-panel-${c.id}`}
+                data-testid={`board-tab-${c.id}`}
+                onClick={() => setTab(c.id)}
+                className={cn("chipt min-h-11 shrink-0 px-3", c.id === activeTab && "on")}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+          <div className="board-grid">
+            {stages.map((c) => (
+              <Column
+                key={c.id}
+                hiddenOnMobile={c.id !== activeTab}
+                stage={c}
+                stages={stages}
+                cards={laneCards(items, c, sorted)}
+                newestFirst={isNewestFirst(c, sorted)}
+                dragId={dragId}
+                onDragId={setDragId}
+                onDrop={onDrop}
+              />
+            ))}
+          </div>
         </>
       )}
       <TodoPanel />

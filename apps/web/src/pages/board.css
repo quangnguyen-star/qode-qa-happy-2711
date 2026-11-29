@@ -1,0 +1,166 @@
+/* Board page: the design's page card, stage lanes and cards (docs/design/whole-app/Main.dc.html D:81-83, 128, 242, 291-292, 543-581).
+   Block classes owned by blocks.css (.plain, .btn, .inp, .fld, .err, .pill, .flag, .empty) and overlays.css (.pop, .mi)
+   are used by name. Everything is in the components layer so a Tailwind utility on a call site still wins, which is what
+   lets a lane be `hidden md:flex` for the mobile stage tabs. The layer order is restated so this file cannot lower itself
+   below base if it is ever imported first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .board {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .board .h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* Three lanes from 768px; below that the stage tabs show one lane at a time. */
+  .board-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  @media (min-width: 768px) {
+    .board-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .board .col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 200px;
+    padding: 12px;
+    border: 0;
+    border-radius: calc(var(--R) - 4px);
+    background: var(--card);
+  }
+  .board .col-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .board .col-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .board .dot2 {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+  }
+  .board .col-add {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .board .col-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .board .col .empty {
+    padding: 20px;
+  }
+  .board .col .empty h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .board .col .empty p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+
+  /* A card shows the title, a static flag, the due pill, the subtask count and the move control; nothing else is drawn. */
+  .board .bcard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--muted);
+    cursor: pointer;
+  }
+  .board .bcard-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .board .bcard-prio {
+    display: inline-flex;
+    flex: none;
+  }
+  .board .bcard .flag {
+    width: 20px;
+    height: 20px;
+  }
+  .board .bcard-title {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .board .bcard > .pill {
+    align-self: flex-start;
+  }
+  .board .bcard-act {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .board .bcard-move {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* Annotate is a hover action: on a hover-capable wide screen it fades in with the card's hover or focus, and stays
+     drawn once the card has a note. It stays in the DOM and in the tab order either way. */
+  .board .bcard-note {
+    display: inline-flex;
+    transition: opacity 0.12s;
+  }
+  @media (hover: hover) and (min-width: 640px) {
+    .board .bcard:not(:hover):not(:focus-within) .bcard-note:not([data-annotated]) {
+      opacity: 0;
+    }
+  }
+
+  /* The 44px touch floor of index.css loses to the block heights above it, so the lane controls restate it. */
+  @media (pointer: coarse), (max-width: 767px) {
+    .board .col :is(.btn, .mi, .inp) {
+      min-height: 44px;
+    }
+    .board .col .btn.ib {
+      min-width: 44px;
+    }
+  }
+}
