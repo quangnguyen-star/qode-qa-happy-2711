@@ -62,9 +62,8 @@ export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** Scrim over the wallpaper inside the screen: dark mode is rgba(0,0,0,.12), light mode is rgba(255,255,255,.08). */
 export const SCRIM_DARK = 0.12;
 export const SCRIM_LIGHT = 0.08;
-/** Opacity of the Glass frame over the wallpaper in dark mode; light mode is a touch more opaque. */
-export const GLASS_ALPHA = 0.6;
-export const GLASS_ALPHA_LIGHT = 0.62;
+/** Opacity of a Glass content box over the blurred wallpaper; appearance.css paints the same 72% with color-mix. */
+export const GLASS_CARD_ALPHA = 0.72;
 /** A seed under this saturation is read as grey: its hue says nothing, so every tone is nearly neutral. */
 export const GREY_SATURATION = 0.12;
 
@@ -169,23 +168,27 @@ function ensure(h: number, s: number, l: number, bgs: string[], min: number, dir
   return dir === 1 ? "#ffffff" : "#000000";
 }
 
-/** The opaque surface the unmigrated pages still read as `--muted` and `--secondary`, and the chip derived from it. */
+/**
+ * The opaque surface the unmigrated pages still read as `--muted` and `--secondary`, the chip derived from it, and the
+ * design's opaque border: lightness `border` at the saturation `min(seed saturation * satK, satMax)`.
+ */
 interface Palette {
   surface2: number;
+  border: number;
   satK: number;
   satMax: number;
 }
 
 const DARK_PALETTES: Record<Style, Palette> = {
-  solid: { surface2: 0.19, satK: 0.3, satMax: 0.28 },
-  glass: { surface2: 0.17, satK: 0.3, satMax: 0.28 },
-  material: { surface2: 0.23, satK: 0.3, satMax: 0.28 },
-  terminal: { surface2: 0.12, satK: 0.5, satMax: 0.35 },
+  solid: { surface2: 0.19, border: 0.27, satK: 0.3, satMax: 0.28 },
+  glass: { surface2: 0.17, border: 0.3, satK: 0.3, satMax: 0.28 },
+  material: { surface2: 0.23, border: 0.3, satK: 0.3, satMax: 0.28 },
+  terminal: { surface2: 0.12, border: 0.22, satK: 0.5, satMax: 0.35 },
 };
 const LIGHT_PALETTES: Record<Exclude<Style, "terminal">, Palette> = {
-  solid: { surface2: 0.93, satK: 0.3, satMax: 0.28 },
-  glass: { surface2: 0.94, satK: 0.3, satMax: 0.28 },
-  material: { surface2: 0.91, satK: 0.35, satMax: 0.3 },
+  solid: { surface2: 0.93, border: 0.85, satK: 0.3, satMax: 0.28 },
+  glass: { surface2: 0.94, border: 0.8, satK: 0.3, satMax: 0.28 },
+  material: { surface2: 0.91, border: 0.82, satK: 0.35, satMax: 0.3 },
 };
 
 /** Terminal is dark-only: whatever the preference, it resolves to dark. */
@@ -246,7 +249,6 @@ interface Tones {
   frameSolid: Tone;
   frame: Tone;
   card: Tone;
-  border: Tone | null;
 }
 
 /** The design's colour formulas for one seed hue and saturation `s` (spec section 3). */
@@ -260,11 +262,7 @@ function designTones(h: number, s: number, grey: boolean, style: Style, light: b
       muted: tone(h, 0.12, 0.38),
       line: tone(h, 0.3, 0.2, 0.1),
       frameSolid,
-      border: null,
     };
-    if (style === "glass") {
-      return { ...shared, frame: tone(h, s * 0.3, 0.96, GLASS_ALPHA_LIGHT), card: tone(h, 0.3, 0.3, 0.07) };
-    }
     if (style === "material") return { ...shared, frame: tone(h, s * 0.5, 0.93), card: tone(h, s * 0.6, 0.86) };
     return { ...shared, frame: frameSolid, card: tone(h, s * 0.3, 0.9) };
   }
@@ -276,24 +274,23 @@ function designTones(h: number, s: number, grey: boolean, style: Style, light: b
     muted: tone(h, 0.12, 0.7),
     line: tone(h, 0.3, 0.9, 0.09),
     frameSolid,
-    border: null,
   };
-  if (style === "glass") {
-    return { ...shared, frame: tone(h, s * 0.4, 0.07, GLASS_ALPHA), card: tone(h, 0.4, 0.9, 0.07) };
-  }
   if (style === "material") return { ...shared, frame: tone(h, s * 0.5, 0.1), card: tone(h, s * 0.6, 0.16) };
-  if (style === "terminal") {
-    return { ...shared, frame: tone(h, s * 0.4, 0.04), card: tone(h, 0.4, 0.6, 0.04), border: tone(h, s, 0.65, 0.45) };
-  }
+  if (style === "terminal") return { ...shared, frame: tone(h, s * 0.4, 0.04), card: tone(h, 0.4, 0.6, 0.04) };
   return { ...shared, frame: frameSolid, card: tone(h, s * 0.28, 0.135) };
 }
 
 /**
  * Derives the full token set from one seed colour. Terminal is dark-only; the other styles have light variants.
  *
- * The shell tokens (`--accent --ink --text --line --frame --frame-solid --card --border`) follow the design formulas.
+ * The shell tokens (`--accent --ink --text --line --frame --frame-solid --card`) follow the design formulas. The frame
+ * is opaque in every style and so is the Glass card: Glass translucency comes from appearance.css, which paints the
+ * content boxes at `GLASS_CARD_ALPHA` over a blur, so the contrast floors are checked against that blend too.
+ * `--border` is the design's opaque border colour; `--line` stays the translucent hairline.
  * The tokens the pages already read keep their names: `--primary` and `--ring` take the accent, `--foreground` the
  * text, `--muted-foreground` the design's muted text, and `--muted`, `--secondary` and `--chip` stay opaque surfaces.
+ * The status colours follow the look: `--destructive` is `--due-over`, `--warning` is `--due-today`, and `--info`,
+ * `--success` and `--due-soon` are the accent.
  */
 export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   const base = hexToHsl(isHex(seed) ? seed : FALLBACK_SEED);
@@ -306,11 +303,13 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
 
   const sat = Math.min(base.s * p.satK, p.satMax);
   const surface2 = hslToHex(h, sat, p.surface2);
+  const border = hslToHex(h, sat, p.border);
 
   const worst = WORST_BACKDROPS[light ? "light" : "dark"];
   const frameSolid = toneHex(design.frameSolid);
   const frames = [frameSolid, toneOver(design.frame, worst)];
-  const backs = [...frames, ...frames.map((f) => toneOver(design.card, f)), surface2];
+  const glassBlend = style === "glass" ? [over(toneHex(design.card), GLASS_CARD_ALPHA, worst)] : [];
+  const backs = [...frames, ...frames.map((f) => toneOver(design.card, f)), ...glassBlend, surface2];
   const dir = light ? -1 : 1;
 
   const text = fit(design.text, backs, 7, dir);
@@ -342,7 +341,7 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
     "--done-foreground": muted.css,
     "--primary": accent.css,
     "--primary-foreground": ink,
-    "--border": design.border ? toneCss(design.border) : "transparent",
+    "--border": border,
     "--secondary": surface2,
     "--secondary-foreground": text.css,
     "--muted": surface2,
@@ -351,7 +350,11 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
     "--chip-foreground": chipForeground,
     "--due-over": dueOver,
     "--due-today": dueToday,
-    "--due-soon": due(200, 0.75),
+    "--due-soon": accent.css,
+    "--destructive": dueOver,
+    "--warning": dueToday,
+    "--info": accent.css,
+    "--success": accent.css,
     "--accent": accent.css,
     "--ink": ink,
     "--text": text.css,
@@ -478,11 +481,25 @@ export function writeCache(a: Appearance, vars: Vars): void {
 }
 
 /** The vars a cache written by the current engine carries and one written before the shell redesign lacks. */
-export const SHELL_VARS = ["--accent", "--ink", "--text", "--line", "--frame", "--frame-solid", "--c-over", "--c-today"];
+export const SHELL_VARS = [
+  "--accent",
+  "--ink",
+  "--text",
+  "--line",
+  "--frame",
+  "--frame-solid",
+  "--c-over",
+  "--c-today",
+  "--destructive",
+  "--warning",
+  "--info",
+  "--success",
+];
 
 /**
- * Re-derives a cache written before the shell tokens existed. The server sync only re-applies a look that changed,
- * so without this an unchanged look would keep painting from the old vars until the user picked another one.
+ * Re-derives a cache written before the shell or status tokens existed. The server sync only re-applies a look that
+ * changed, so without this an unchanged look would keep painting from the old vars (a transparent `--border`, a
+ * see-through Glass card) until the user picked another one.
  */
 export function upgradeCache(): void {
   const c = readCache();

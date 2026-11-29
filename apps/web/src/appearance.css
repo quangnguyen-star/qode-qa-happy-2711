@@ -3,8 +3,9 @@
 :root {
   --wallpaper: none;
   --R: 20px;
-  --r-card: 16px;
+  --r-card: calc(var(--R) - 4px);
   --r-sm: 12px;
+  /* The frames are opaque in every style. shell.css still reads --fx for its filters until it drops them. */
   --fx: none;
   --font: "Rubik", system-ui, sans-serif;
 }
@@ -37,73 +38,50 @@
   --wallpaper: var(--wallpaper-url, none);
 }
 
-/* Style shapes. --radius feeds the utility classes the pages still use; --R, --r-card and --r-sm feed the shell. */
+/* Style shapes. --radius feeds the utility classes the pages still use; --R, --r-card and --r-sm feed the shell.
+   Terminal's --r-card is R - 4px, which clamps to square. */
 :root[data-style="glass"] {
   --radius: 1rem;
 }
 :root[data-style="material"] {
   --radius: 0.75rem;
-  --R: 24px;
-  --r-card: 20px;
-  --r-sm: 14px;
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), 0 1px 2px -1px rgb(0 0 0 / 0.6);
   --shadow-md: 0 6px 16px -2px rgb(0 0 0 / 0.7);
 }
 :root[data-style="terminal"] {
   --radius: 0.125rem;
-  --R: 4px;
-  --r-card: 3px;
+  --R: 3px;
   --r-sm: 2px;
-  --font: "JetBrains Mono", ui-monospace, monospace;
+  --font: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 body {
   font-family: var(--font);
+  font-size: 14px;
 }
 :root[data-style="terminal"] .card {
   border: 1px solid var(--border);
 }
-:root[data-style="terminal"] :is(h1, h2, h3, .h) {
-  text-transform: lowercase;
-}
-:root[data-style="terminal"] :is(h1, h2, h3, .h)::before {
+:root[data-style="terminal"] .h::before {
   content: "[ ";
-  color: var(--accent);
+  color: var(--primary);
 }
-:root[data-style="terminal"] :is(h1, h2, h3, .h)::after {
+:root[data-style="terminal"] .h::after {
   content: " ]";
-  color: var(--accent);
+  color: var(--primary);
 }
 
-/* Glass blurs the wallpaper behind every frame, so the wallpaper also sits behind the desk. It falls back to
-   solid when blur is off, on narrow screens and under reduced transparency; --frame is set on the desk because
-   the derived value on :root is an inline style a stylesheet rule cannot override. The signed-out desk keeps
-   its Dusk wallpaper whatever the look. */
-:root[data-style="glass"] .desk {
-  --fx: blur(22px) saturate(150%);
-  background-image: var(--wallpaper);
-}
-:root[data-style="glass"][data-noblur] .desk {
-  --fx: none;
-  --frame: var(--frame-solid);
-}
-:root[data-style="glass"][data-noblur] .desk:not(.desk-auth) {
-  background-image: none;
-}
-@media (max-width: 899px) {
-  :root[data-style="glass"] .desk {
-    --fx: none;
-    --frame: var(--frame-solid);
-  }
-  :root[data-style="glass"] .desk:not(.desk-auth) {
-    background-image: none;
-  }
+/* Glass: the frame stays opaque and the content boxes blur the wallpaper behind them. The 72% is GLASS_CARD_ALPHA
+   in lib/appearance.ts, which checks text contrast against that blend. With blur off, or under reduced
+   transparency, a box keeps its opaque --card. */
+:root[data-style="glass"]:not([data-noblur]) :is(.plain, .card, .col, .dsec) {
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-style="glass"] .desk {
-    --fx: none;
-    --frame: var(--frame-solid);
-  }
-  :root[data-style="glass"] .desk:not(.desk-auth) {
-    background-image: none;
+  :root[data-style="glass"]:not([data-noblur]) :is(.plain, .card, .col, .dsec) {
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
