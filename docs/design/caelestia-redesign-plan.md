@@ -8,7 +8,7 @@ Target repo `quangnguyen-star/qode-qa-happy-2711`, base `main` @ `b729e46` (df2f
 |---|---|
 | Backend | **No change.** No endpoint, column or OpenAPI edit. If you think one is needed, stop and raise it. |
 | Frontend | Shell rewrite + List page restyle, other pages re-tokened |
-| QA suites | `qa/suites/*.json` must pass with **no edits to the suites** |
+| QA suites | `qa/suites/*.json` must pass. Edits allowed only under the rule in §11 |
 | New deps | `@fontsource/rubik` (400/500/600/700), `@fontsource/jetbrains-mono` (400/500/700) |
 
 ---
@@ -159,7 +159,16 @@ Each route renders its current content in the same bottom-attached `.att-bot.fra
 
 Follow the reference's `@media (max-width:900px)` block: desk stacks; rail = top row (views pill horizontal; dots, vertical label, clock hidden; keep `menu-toggle` for secondary links); screen margin `0 10px 10px`; attached panels static full width with plain radius; column renders below the screen full width and the bell scrolls it into view; Glass loses blur. No horizontal scroll at 390px.
 
-## 11. Locator contract (must still resolve; exact unless "contains")
+## 11. Locator contract and QA suite edits
+
+These locators are what `qa/suites/*.json` uses today (exact unless "contains"). Keep them resolving by default.
+
+**When a suite may change:**
+- The redesign deliberately changes what a step checks (a role, a name, a control that moved or went away). Then update that step to the new UI.
+- The step itself is wrong (checks something the app never did, or a wrong name). Then fix it.
+
+**How:** in the ticket's PR, list every edited step as suite · step intent · old → new · reason (spec item, or why the step was wrong). Never edit a step to make broken behaviour pass. If unsure whether the app or the suite is wrong, ask the operator instead of picking one.
+
 
 | Role / testid | Name | Where |
 |---|---|---|
@@ -209,7 +218,7 @@ Also keep every testid named in §5–9 and all `data-tour` anchors.
 3. Every §8 route renders in its panel without overlapping the band at 1280×720 and 1440×960.
 4. 390×844: no horizontal scroll; rail top row; column below; all controls reachable.
 5. Keyboard: Tab order rail → band → page → column; Esc closes column; Ctrl K, `n`, `/`, `?` work.
-6. `qa/suites/qh2-170-*.json`, `qh2-178-*.json` and every other suite pass with no suite edits.
+6. `qa/suites/qh2-170-*.json`, `qh2-178-*.json` and every other suite pass; any suite edit follows §11 and is listed in the PR.
 7. Unit tests updated for new markup; new tests for next-up/focus ordering, meter categories, Week scoping, launcher `>` and filter.
 8. Real app end to end (API + web + DB) before merge: sign up, add dated todos, all 8 themes, upload wallpaper, reload, sign out.
 
