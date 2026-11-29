@@ -144,3 +144,13 @@ test("clicks and pointer events do not bubble to a parent", async () => {
   await userEvent.click(screen.getByTestId("annotate-button"));
   expect(onParentClick).not.toHaveBeenCalled();
 });
+
+test("the note and the editor are design popovers, and a Claude note carries the pill", async () => {
+  setup([{ ...ann("old"), source: "claude" }]);
+  await userEvent.click(await screen.findByTestId("annotation-marker"));
+  expect(screen.getByTestId("annotation-note")).toHaveClass("pop", "pad");
+  expect(screen.getByTestId("annotation-claude-a1")).toHaveClass("pill");
+  await userEvent.click(screen.getByTestId("annotation-edit"));
+  expect(screen.getByTestId("annotation-editor")).toHaveClass("pop", "pad");
+  expect(screen.getByTestId("annotation-input")).toHaveClass("inp");
+});

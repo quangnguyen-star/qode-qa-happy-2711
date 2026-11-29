@@ -1,0 +1,115 @@
+/* The Todo details panel of the whole-app design: a fixed right sheet with its own sections, and a bottom sheet under
+   900px. Ported from docs/design/whole-app/Main.dc.html (.panel, .sec, .h3s, .small, the markup at 886-916). Controls
+   inside it are the blocks of ui/blocks.css; this file owns the shell, the section rhythm and the thread. */
+
+.todo-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 448px;
+  max-width: 100%;
+  padding: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: var(--R) 0 0 var(--R);
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 6px 16px -2px rgb(0 0 0 / 0.7);
+  animation: m-slide 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.todo-panel:focus-visible {
+  outline: none;
+}
+.todo-panel > * {
+  flex: none;
+}
+
+.tp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tp-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.tp-small {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* The editable sections sit in a fieldset so a shared todo can disable them all at once. */
+.tp-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The design's `.sec h3` outranks `.h3s`, so a section heading renders 14px/500 in the muted colour. */
+.tp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tp-sec > h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.todo-panel textarea.inp {
+  resize: vertical;
+}
+.todo-panel .empty {
+  padding: 16px;
+}
+.todo-panel .empty h2 {
+  font-size: 15px;
+}
+.todo-panel .empty p {
+  font-size: 13px;
+}
+
+.tp-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.tp-thread-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (max-width: 899px) {
+  .todo-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: auto;
+    max-width: none;
+    max-height: 80%;
+    border-radius: 16px 16px 0 0;
+  }
+}

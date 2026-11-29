@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { Field } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
+import { Tag } from "@/components/ui/tag";
 import { useAutoCommit } from "@/lib/useTodoPanel";
 
 export const TAG_MAX_LENGTH = 30;
@@ -59,50 +60,55 @@ export function TagEditor({
   // Typed-but-unsubmitted text is committed on blur and on panel close, never on idle (a half-typed tag is not a tag).
   const { flush } = useAutoCommit(() => (draft.trim() === "" ? true : add(false)), { idle: false });
 
+  const errorId = error ? `${fieldId}-error` : undefined;
+
   return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
         {tags.map((tag) => (
-          <span
-            key={tag}
-            data-testid="todo-tag"
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--color-input)] px-2 py-0.5 text-xs"
-          >
+          <Tag key={tag} data-testid="todo-tag">
             {tag}
             <button
               type="button"
-              className="inline-flex size-5 items-center justify-center rounded-full pointer-coarse:size-11"
+              className="link"
               data-testid="todo-tag-remove"
               aria-label={`Remove tag ${tag} from "${title}"${sfx}`}
               onClick={() => onChange(tags.filter((t) => t !== tag))}
             >
-              ×
+              <Icon name="close" size={12} />
             </button>
-          </span>
+          </Tag>
         ))}
-        <Field id={fieldId} label="Tag" error={error ?? undefined}>
-          <Input
-            ref={input}
-            data-testid="todo-tag-input"
-            className="h-7 w-32 max-w-full text-xs pointer-coarse:min-h-11"
-            aria-label={`Add tag to "${title}"${sfx}`}
-            placeholder="Add tag"
-            value={draft}
-            onBlur={() => void flush()}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              if (e.target.value.trim().length <= TAG_MAX_LENGTH && error === "Enter a tag") setError(null);
-              if (normalizeTag(e.target.value).length <= TAG_MAX_LENGTH && error?.startsWith("Tags can")) setError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                add();
-              }
-            }}
-          />
-        </Field>
+        <Input
+          ref={input}
+          id={fieldId}
+          sm
+          data-testid="todo-tag-input"
+          className="h-7 w-32 max-w-full pointer-coarse:min-h-11"
+          aria-label={`Add tag to "${title}"${sfx}`}
+          aria-describedby={errorId}
+          aria-invalid={error ? true : undefined}
+          placeholder="Add tag"
+          value={draft}
+          onBlur={() => void flush()}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (e.target.value.trim().length <= TAG_MAX_LENGTH && error === "Enter a tag") setError(null);
+            if (normalizeTag(e.target.value).length <= TAG_MAX_LENGTH && error?.startsWith("Tags can")) setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
       </div>
+      {error && (
+        <p id={errorId} className="err">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

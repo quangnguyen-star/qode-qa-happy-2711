@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as 
 import { Button } from "@/components/ui/button";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Attachments } from "@/components/Attachments";
@@ -18,6 +19,7 @@ import { TodoThread } from "@/components/TodoThread";
 import { ApiError, api, type PlanningPatch, type TodoDetail } from "@/lib/api";
 import { PanelSaveProvider, useAutoCommit, useSaveTracker, useTodoPanel, type SaveStatus } from "@/lib/useTodoPanel";
 import { useConfirmDone } from "@/lib/confirm-done";
+import "./todo-panel.css";
 
 export const THREAD_MOUNT_TESTID = "todo-thread-mount";
 const SCOPE = "details";
@@ -31,7 +33,7 @@ export const todoThreadKey = (id: string) => ["todo", id, "thread"] as const;
 function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-[var(--color-destructive)]">
+    <p role="alert" className="err">
       {error}
     </p>
   );
@@ -72,24 +74,22 @@ function TitleField({ todo, onSave }: { todo: TodoDetail; onSave: (title: string
   const { touch, flush } = useAutoCommit(commitDraft);
 
   return (
-    <div className="space-y-1">
-      <Field id={`${fieldId}-title`} label="Title" error={error ?? undefined}>
-        <Input
-          data-testid={`todo-panel-title-${todo.id}`}
-          aria-label="Title in details"
-          className="pointer-coarse:h-11"
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            touch();
-          }}
-          onBlur={() => void flush()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-        />
-      </Field>
-    </div>
+    <Field id={`${fieldId}-title`} label="Title" error={error ?? undefined}>
+      <Input
+        data-testid={`todo-panel-title-${todo.id}`}
+        aria-label="Title in details"
+        className="pointer-coarse:h-11"
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          touch();
+        }}
+        onBlur={() => void flush()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+    </Field>
   );
 }
 
@@ -113,12 +113,12 @@ function StageField({ todo, onSave }: { todo: TodoDetail; onSave: (stageId: stri
   }
 
   return (
-    <div className="space-y-1">
+    <>
       <Field id={`${fieldId}-stage`} label="Stage">
         <select
           data-testid={`todo-panel-stage-${todo.id}`}
           aria-label="Stage in details"
-          className="h-9 w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:h-11"
+          className="inp w-full pointer-coarse:h-11"
           value={current}
           onChange={(e) => void change(e.target.value)}
         >
@@ -134,16 +134,16 @@ function StageField({ todo, onSave }: { todo: TodoDetail; onSave: (stageId: stri
       </Field>
       {dialog}
       <ErrorLine error={error} />
-    </div>
+    </>
   );
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-[var(--color-muted-foreground)]">{label}</h3>
+    <section className="tp-sec">
+      <h3>{label}</h3>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -192,20 +192,15 @@ function PanelBody({
 
   return (
     <PanelSaveProvider value={register}>
-      <header className="flex items-center justify-between gap-2">
+      <header className="tp-head">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 id="todo-panel-heading" className="text-lg font-semibold">Todo details</h2>
-          <span
-            role="status"
-            aria-live="polite"
-            data-testid="todo-panel-save-status"
-            className="text-xs text-[var(--color-muted-foreground)]"
-          >
+          <h2 id="todo-panel-heading" className="h tp-title">Todo details</h2>
+          <span role="status" aria-live="polite" data-testid="todo-panel-save-status" className="tp-small">
             {STATUS_TEXT[status]}
           </span>
         </div>
-        <Button type="button" variant="ghost" size="sm" data-testid="todo-panel-close" aria-label="Close details" onClick={onClose}>
-          Close
+        <Button type="button" variant="ghost" size="icon" data-testid="todo-panel-close" aria-label="Close details" title="Close" onClick={onClose}>
+          <Icon name="close" size={16} />
         </Button>
       </header>
       {status === "error" && (
@@ -221,7 +216,7 @@ function PanelBody({
           Shared with you. Read-only.
         </p>
       )}
-      <fieldset disabled={readOnly} className="min-w-0 space-y-4 border-0 p-0">
+      <fieldset disabled={readOnly} className="tp-fields">
         <TitleField todo={todo} onSave={(title) => saving("title", () => api.setTodoTitle(todo.id, title))()} />
         <NoteEditor
           key={`${todo.id}:${todo.note ?? ""}`}
@@ -247,7 +242,7 @@ function PanelBody({
         </Section>
         <Section label="Subtasks">
           {readOnly ? (
-            <ul data-testid={`todo-panel-subtasks-${todo.id}`} className="space-y-1 break-words text-sm">
+            <ul data-testid={`todo-panel-subtasks-${todo.id}`} className="m-0 flex list-none flex-col gap-1 break-words p-0 text-sm">
               {(todo.subtasks ?? []).map((s) => (
                 <li key={s.id} className={s.done ? DONE_CLASS : ""}>
                   {s.title}
@@ -263,19 +258,15 @@ function PanelBody({
         </Section>
       </fieldset>
       <Section label="Progress">
-        <DueChip todo={todo} />
-        <p data-testid={`todo-panel-actual-end-${todo.id}`} className="text-sm">
-          Actual end: {formatDate(todo.endDate) || "Not finished"}
-        </p>
-        <p data-testid={`todo-panel-annotations-${todo.id}`} className="text-sm">
-          Annotations: {todo.annotationCount}
-        </p>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <DueChip todo={todo} />
+          <span data-testid={`todo-panel-actual-end-${todo.id}`}>
+            Actual end: {formatDate(todo.endDate) || "Not finished"}
+          </span>
+          <span data-testid={`todo-panel-annotations-${todo.id}`}>Annotations: {todo.annotationCount}</span>
+        </div>
       </Section>
-      <section
-        data-testid={THREAD_MOUNT_TESTID}
-        aria-label="Thread"
-        className="space-y-2 border-t border-[var(--color-input)] pt-4"
-      >
+      <section data-testid={THREAD_MOUNT_TESTID} aria-label="Thread" className="tp-thread">
         <TodoThread todoId={todo.id} access={todo.access} />
       </section>
     </PanelSaveProvider>
@@ -326,6 +317,8 @@ export function TodoPanel() {
     if (await flushRef.current()) close();
   }, [close]);
 
+  // On window, after every document listener: a modal (the delete confirmation) or a menu that takes Esc has
+  // already handled it and set defaultPrevented, so one press never closes both it and the panel.
   useEffect(() => {
     if (!openId) return;
     const onKey = (e: KeyboardEvent) => {
@@ -333,8 +326,8 @@ export function TodoPanel() {
       if (document.querySelector('[role="dialog"][aria-label^="Full-size image"]')) return;
       void requestClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [openId, requestClose]);
 
   useEffect(() => {
@@ -377,7 +370,7 @@ export function TodoPanel() {
       tabIndex={-1}
       data-testid="todo-panel"
       onKeyDown={trapFocus}
-      className="fixed inset-y-0 right-0 z-40 w-full max-w-md space-y-4 overflow-y-auto overflow-x-hidden break-words border-l border-[var(--color-input)] bg-[var(--color-background)] p-4 text-[var(--color-foreground)] shadow-lg focus-visible:outline-none"
+      className="todo-panel"
     >
       {detail.isLoading ? (
         <div role="status" aria-busy="true" aria-label="Loading todo details" className="space-y-4">

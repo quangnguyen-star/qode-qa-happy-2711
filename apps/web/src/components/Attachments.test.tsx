@@ -123,3 +123,21 @@ test("no native file input is visible", () => {
   expect(input.type).toBe("file");
   expect(input.hidden).toBe(true);
 });
+
+test("Add image is the design's small outline button with the image icon, below the empty state", () => {
+  setup([]);
+  const add = screen.getByTestId("image-picker-button");
+  expect(add).toHaveClass("btn", "sm", "out");
+  expect(add.querySelector("svg")).not.toBeNull();
+  const empty = screen.getByText("No images yet").closest(".empty") as HTMLElement;
+  expect(empty).not.toBeNull();
+  expect(empty.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("a thumbnail's delete is an icon button and the empty state is gone once an image exists", () => {
+  setup([att("a1")]);
+  const remove = screen.getByTestId("attachment-delete");
+  expect(remove.textContent).toBe("");
+  expect(remove.querySelector("svg")).not.toBeNull();
+  expect(screen.queryByText("No images yet")).toBeNull();
+});

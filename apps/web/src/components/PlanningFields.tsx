@@ -37,7 +37,7 @@ function useSave(onSave: Save, quiet = false) {
 function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="w-full text-sm text-[var(--color-destructive)]">
+    <p role="alert" className="err w-full">
       {error}
     </p>
   );
@@ -89,6 +89,7 @@ function EffortInput({
   return (
     <Input
       type="number"
+      sm
       id={id}
       aria-describedby={describedBy}
       min={0}
@@ -97,7 +98,7 @@ function EffortInput({
       data-testid={testId}
       placeholder="Planned effort (h)"
       aria-label={`Planned effort (h) for "${todo.title}"${sfx}`}
-      className="h-8 w-24 pointer-coarse:h-11"
+      className="w-24 pointer-coarse:h-11"
       value={draft}
       onChange={(e) => {
         setDraft(e.target.value);
@@ -127,7 +128,7 @@ export function EffortField({
   const { error, setError, run } = useSave(onSave);
   const fieldId = useId();
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-1 [&_.fld]:text-[13px]">
       <Field id={`effort-${fieldId}`} label="Planned effort (h)">
         <EffortInput todo={todo} setError={setError} run={run} testId={testId} sfx="" />
       </Field>
@@ -165,7 +166,7 @@ export function PlanningFields({
   return (
     <div
       data-testid={`planning-fields${tid}`}
-      className="flex flex-wrap items-start gap-3"
+      className="flex flex-wrap items-start gap-3 [&_.fld]:text-[13px]"
       draggable={false}
       onDragStart={(e) => {
         e.preventDefault();
@@ -175,7 +176,8 @@ export function PlanningFields({
       <Field id={`planning-start-field-${todo.id}${tid}`} label="Start date">
         <Input
           type="date"
-          className="h-8 w-auto pointer-coarse:h-11"
+          sm
+          className="w-auto pointer-coarse:h-11"
           data-testid={`planning-start${tid}`}
           aria-label={`Start date for "${todo.title}"${sfx}`}
           value={todo.startDate ?? ""}
@@ -185,7 +187,8 @@ export function PlanningFields({
       <Field id={`planning-end-field-${todo.id}${tid}`} label="Expected end">
         <Input
           type="date"
-          className="h-8 w-auto pointer-coarse:h-11"
+          sm
+          className="w-auto pointer-coarse:h-11"
           data-testid={`planning-end${tid}`}
           aria-label={`Expected end for "${todo.title}"${sfx}`}
           value={todo.dueDate ?? ""}

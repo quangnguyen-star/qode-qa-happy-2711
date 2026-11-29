@@ -74,3 +74,11 @@ test("a drag starting in the controls does not reach the card", () => {
   fireEvent.dragStart(screen.getByTestId("planning-fields"));
   expect(onDragStart).not.toHaveBeenCalled();
 });
+
+test("fields are compact design inputs and the effort field keeps its hint", () => {
+  render(<PlanningFields todo={planned} onSave={vi.fn()} />);
+  for (const name of ['Start date for "Plan"', 'Expected end for "Plan"', 'Planned effort (h) for "Plan"']) {
+    expect(screen.getByLabelText(name)).toHaveClass("inp", "sm");
+  }
+  expect(screen.getByText("0 to 999")).toHaveClass("hint");
+});

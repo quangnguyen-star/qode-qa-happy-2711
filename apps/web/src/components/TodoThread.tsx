@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Note } from "@/components/Note";
+import { useConfirmDelete } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useToast } from "@/components/ui/toast";
@@ -14,6 +16,7 @@ import { useDraft } from "@/lib/drafts";
 import { COMMENT_POST_FAILED } from "@/lib/messages";
 
 const COMMENT_MAX = 2000;
+const COMMENT_LABEL = "Comment";
 const threadKey = (id: string) => ["todo", id, "thread"] as const;
 
 const show = (v: unknown) => (v === null || v === undefined || v === "" ? "none" : String(v));
@@ -71,9 +74,7 @@ function formatTime(iso: string): string {
 
 function ViaClaude({ source }: { source: string }) {
   if (source !== "claude") return null;
-  return (
-    <span className="rounded bg-[var(--color-muted)] px-1.5 py-0.5 text-xs text-[var(--color-muted-foreground)]">via Claude</span>
-  );
+  return <span className="pill">via Claude</span>;
 }
 
 function validate(body: string): string | null {
@@ -100,8 +101,9 @@ function CommentItem({
   const editRef = useRef<HTMLTextAreaElement>(null);
   const [hidden, setHidden] = useState(false);
   const name = `${comment.body} (${comment.id})`;
+  const { confirmDelete, dialog } = useConfirmDelete();
   const { remove } = useUndoableDelete({
-    label: "Comment",
+    label: COMMENT_LABEL,
     onHide: () => setHidden(true),
     onRestore: () => setHidden(false),
     commit: async () => {
@@ -135,88 +137,93 @@ function CommentItem({
   }
 
   return (
-    <li
-      data-testid={`thread-comment-${comment.id}`}
-      hidden={hidden}
-      className="space-y-1 rounded-lg border border-[var(--color-input)] p-2"
-    >
-      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
-        <span>Comment</span>
-        <time dateTime={comment.createdAt}>{formatTime(comment.createdAt)}</time>
-        {comment.editedAt && <span data-testid={`thread-comment-edited-${comment.id}`}>edited</span>}
-        <ViaClaude source={comment.source} />
-      </div>
-      {editing ? (
-        <div className="space-y-1">
-          <Field id={`thread-comment-edit-field-${comment.id}`} label="Edit comment" error={error ?? undefined}>
-            <textarea
-              ref={editRef}
-              data-testid={`thread-comment-edit-input-${comment.id}`}
-              aria-label={`Edit comment ${comment.id}`}
-              className="min-h-24 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                if (!validate(e.target.value)) setError(null);
+    <li data-testid={`thread-comment-${comment.id}`} hidden={hidden}>
+      <div className="flex flex-col gap-1 rounded-xl bg-[var(--color-muted)] px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
+          <time dateTime={comment.createdAt}>{formatTime(comment.createdAt)}</time>
+          {comment.editedAt && <span data-testid={`thread-comment-edited-${comment.id}`}>edited</span>}
+          <ViaClaude source={comment.source} />
+        </div>
+        {editing ? (
+          <div className="flex flex-col gap-1">
+            <Field id={`thread-comment-edit-field-${comment.id}`} label="Edit comment" error={error ?? undefined}>
+              <textarea
+                ref={editRef}
+                data-testid={`thread-comment-edit-input-${comment.id}`}
+                aria-label={`Edit comment ${comment.id}`}
+                className="inp min-h-24 w-full"
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (!validate(e.target.value)) setError(null);
+                }}
+              />
+            </Field>
+            <div className="flex gap-2">
+              <Button type="button" variant="primary" size="sm" disabled={busy} data-testid={`thread-comment-save-${comment.id}`} aria-label={`Save comment ${comment.id}`} onClick={save}>
+                Save
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-testid={`thread-comment-cancel-${comment.id}`}
+                aria-label={`Cancel editing comment ${comment.id}`}
+                onClick={() => {
+                  setEditing(false);
+                  setDraft(comment.body);
+                  setError(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Note source={comment.body} />
+        )}
+        {error && !editing && (
+          <p role="alert" className="err">
+            {error}. Your change was not saved - try again.
+          </p>
+        )}
+        {canModify && !editing && (
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              title="Edit"
+              data-testid={`thread-comment-edit-${comment.id}`}
+              aria-label={`Edit comment: ${name}`}
+              onClick={() => {
+                setDraft(comment.body);
+                setEditing(true);
               }}
-            />
-          </Field>
-          <div className="flex gap-2">
-            <Button type="button" variant="primary" size="sm" disabled={busy} data-testid={`thread-comment-save-${comment.id}`} aria-label={`Save comment ${comment.id}`} onClick={save}>
-              Save
+            >
+              <Icon name="edit" size={16} />
             </Button>
             <Button
               type="button"
-              size="sm"
-              variant="secondary"
-              data-testid={`thread-comment-cancel-${comment.id}`}
-              aria-label={`Cancel editing comment ${comment.id}`}
-              onClick={() => {
-                setEditing(false);
-                setDraft(comment.body);
-                setError(null);
-              }}
+              size="icon-sm"
+              variant="ghost"
+              className="del"
+              title="Delete"
+              disabled={busy}
+              data-testid={`thread-comment-delete-${comment.id}`}
+              aria-label={`Delete comment: ${name}`}
+              onClick={() =>
+                void confirmDelete({ label: COMMENT_LABEL }).then((ok) => {
+                  if (ok) remove();
+                })
+              }
             >
-              Cancel
+              <Icon name="delete" size={16} />
             </Button>
           </div>
-        </div>
-      ) : (
-        <Note source={comment.body} />
-      )}
-      {error && !editing && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
-          {error}. Your change was not saved - try again.
-        </p>
-      )}
-      {canModify && !editing && (
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            data-testid={`thread-comment-edit-${comment.id}`}
-            aria-label={`Edit comment: ${name}`}
-            onClick={() => {
-              setDraft(comment.body);
-              setEditing(true);
-            }}
-          >
-            Edit
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            data-testid={`thread-comment-delete-${comment.id}`}
-            aria-label={`Delete comment: ${name}`}
-            onClick={remove}
-          >
-            Delete
-          </Button>
-        </div>
-      )}
+        )}
+      </div>
+      {dialog}
     </li>
   );
 }
@@ -259,7 +266,7 @@ function Composer({
 
   return (
     <form
-      className="space-y-1"
+      className="flex flex-col gap-1.5"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
@@ -272,7 +279,7 @@ function Composer({
           data-testid="thread-composer-input"
           aria-label="New comment"
           placeholder="Write a comment (Markdown supported)"
-          className="min-h-24 w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          className="inp min-h-24 w-full"
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
@@ -281,11 +288,12 @@ function Composer({
         />
       </Field>
       {postError && (
-        <p role="alert" data-testid="thread-composer-error" className="text-sm text-[var(--color-destructive)]">
+        <p role="alert" data-testid="thread-composer-error" className="err">
           {postError}. Your comment was not posted - check it and try again.
         </p>
       )}
-      <Button type="submit" variant="secondary" size="sm" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending}>
+      <Button type="submit" variant="secondary" size="sm" className="self-start" data-testid="thread-composer-post" aria-label="Post comment" disabled={post.isPending}>
+        <Icon name="send" size={14} />
         Post
       </Button>
     </form>
@@ -301,8 +309,8 @@ export function TodoThread({ todoId, access }: { todoId: string; access: "owner"
   const composer = useRef<HTMLTextAreaElement>(null);
 
   return (
-    <div data-testid="todo-thread" className="space-y-3">
-      <h3 className="text-xs font-medium uppercase tracking-wide text-[var(--color-muted-foreground)]">Thread</h3>
+    <div data-testid="todo-thread" className="flex flex-col gap-2.5">
+      <h3 className="tp-thread-title">Thread</h3>
       {isOwner && <Composer todoId={todoId} onPosted={refresh} inputRef={composer} />}
       {thread.isLoading ? (
         <ListSkeleton rows={3} label="Loading thread" />
@@ -321,7 +329,7 @@ export function TodoThread({ todoId, access }: { todoId: string; access: "owner"
           />
         </div>
       ) : (
-        <ol className="space-y-2">
+        <ol className="m-0 flex list-none flex-col gap-2 p-0">
           {items.map((item) =>
             item.type === "comment" ? (
               <CommentItem
@@ -332,11 +340,10 @@ export function TodoThread({ todoId, access }: { todoId: string; access: "owner"
                 onChanged={refresh}
               />
             ) : (
-              <li key={`a-${item.id}`} data-testid={`thread-activity-${item.id}`} className="flex flex-wrap items-center gap-2 text-sm text-[var(--color-muted-foreground)]">
-                <span>{describeActivity(item)}</span>
-                <time dateTime={item.createdAt} className="text-xs">
-                  {formatTime(item.createdAt)}
-                </time>
+              <li key={`a-${item.id}`} data-testid={`thread-activity-${item.id}`} className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
+                <span>
+                  {describeActivity(item)} · <time dateTime={item.createdAt}>{formatTime(item.createdAt)}</time>
+                </span>
                 <ViaClaude source={item.source} />
               </li>
             ),

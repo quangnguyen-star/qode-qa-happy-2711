@@ -46,15 +46,16 @@ export function NoteEditor({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       {!inline && todo.note && <Note source={todo.note} />}
       {todo.notes?.map((n) => (
-        <div key={n.id} data-testid={`todo-appended-note-${n.id}${scope ? `-${scope}` : ""}`} className="space-y-1">
+        <div
+          key={n.id}
+          data-testid={`todo-appended-note-${n.id}${scope ? `-${scope}` : ""}`}
+          className="flex flex-col items-start gap-1"
+        >
           {n.source === "claude" && (
-            <span
-              data-testid={`todo-note-claude-${n.id}${scope ? `-${scope}` : ""}`}
-              className="rounded border px-1.5 py-0.5 text-xs"
-            >
+            <span data-testid={`todo-note-claude-${n.id}${scope ? `-${scope}` : ""}`} className="pill">
               via Claude
             </span>
           )}
@@ -91,12 +92,12 @@ export function NoteEditor({
         </div>
       )}
       {editing && (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
           <Field id={`${fieldId}-note`} label="Description" hint={`Up to ${NOTE_MAX} characters`}>
             <textarea
               data-testid={inline ? `todo-note-input-${scope}` : "todo-note-input"}
               aria-label={`Description for "${todo.title}"${sfx}`}
-              className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+              className="inp w-full"
               rows={4}
               maxLength={NOTE_MAX}
               value={draft}
@@ -117,7 +118,7 @@ export function NoteEditor({
             </Button>
           )}
           {error && (
-            <p role="alert" className="text-sm text-[var(--color-destructive)]">
+            <p role="alert" className="err">
               {error}
             </p>
           )}

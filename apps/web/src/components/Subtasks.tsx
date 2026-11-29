@@ -2,9 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DONE_CLASS } from "@/lib/done";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirmDelete } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useSaveFailed } from "@/lib/use-save-failed";
@@ -35,7 +38,7 @@ export function SubtaskProgress({
   );
 }
 
-// Delete for one subtask: the row hides at once and the delete waits out the undo window.
+// Delete for one subtask: it asks first, then the row hides at once and the delete waits out the undo window.
 function SubtaskDelete({
   todoId,
   todoTitle,
@@ -49,8 +52,10 @@ function SubtaskDelete({
   onHidden: (id: string, hidden: boolean) => void;
   onDeleted: () => Promise<unknown>;
 }) {
+  const label = `Subtask "${subtask.title}"`;
+  const { confirmDelete, dialog } = useConfirmDelete();
   const { remove } = useUndoableDelete({
-    label: `Subtask "${subtask.title}"`,
+    label,
     onHide: () => onHidden(subtask.id, true),
     onRestore: () => onHidden(subtask.id, false),
     commit: async () => {
@@ -60,15 +65,24 @@ function SubtaskDelete({
   });
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      aria-label={`Delete subtask "${subtask.title}" of "${todoTitle}"`}
-      onClick={remove}
-    >
-      Delete
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="del"
+        title="Delete"
+        aria-label={`Delete subtask "${subtask.title}" of "${todoTitle}"`}
+        onClick={() =>
+          void confirmDelete({ label }).then((ok) => {
+            if (ok) remove();
+          })
+        }
+      >
+        <Icon name="delete" size={16} />
+      </Button>
+      {dialog}
+    </>
   );
 }
 
@@ -180,8 +194,8 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
   }
 
   return (
-    <div data-testid={`subtasks-${todoId}`} className="space-y-2 text-sm">
-      <p data-testid={`subtasks-progress-${todoId}`} className="text-[var(--color-muted-foreground)]">
+    <div data-testid={`subtasks-${todoId}`} className="flex flex-col gap-2 text-sm">
+      <p data-testid={`subtasks-progress-${todoId}`} className="m-0 text-xs text-[var(--color-muted-foreground)]">
         {doneCount} of {visible.length} done
       </p>
       {query.isLoading && <ListSkeleton rows={2} label="Loading subtasks" />}
@@ -202,13 +216,13 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
       <p role="status" aria-live="polite" data-testid="subtask-live" className="sr-only">
         {announcement}
       </p>
-      <ul className="space-y-1">
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map((s, i) => (
           <li
             key={s.id}
             data-testid={`subtask-${s.id}`}
             hidden={hidden.has(s.id)}
-            className="flex flex-wrap items-center gap-1"
+            className="flex items-center gap-1"
             onDragOver={(e) => {
               if (dragId) e.preventDefault();
             }}
@@ -232,9 +246,8 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
             >
               ::
             </button>
-            <input
-              type="checkbox"
-              className="size-5 accent-[var(--color-primary)] pointer-coarse:size-6"
+            <Checkbox
+              size="sm"
               aria-label={`Mark subtask "${s.title}" of "${todoTitle}" as done`}
               checked={s.done}
               onChange={() => update.mutate({ id: s.id, patch: { done: !s.done } })}
@@ -252,7 +265,8 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
                   <Input
                     ref={renameInput}
                     autoFocus
-                    className="h-8 min-w-0 pointer-coarse:h-11"
+                    sm
+                    className="min-w-0 pointer-coarse:h-11"
                     aria-label={`Subtask title for "${s.title}" of "${todoTitle}"`}
                     value={draft}
                     onChange={(e) => {
@@ -277,13 +291,14 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
               </form>
             ) : (
               <>
-                <span className={`flex-1 ${s.done ? DONE_CLASS : ""}`}>
+                <span className={`min-w-0 flex-1 ${s.done ? DONE_CLASS : ""}`}>
                   {s.title}
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon-sm"
+                  title="Rename"
                   aria-label={`Rename subtask "${s.title}" of "${todoTitle}"`}
                   onClick={() => {
                     setDraft(s.title);
@@ -291,29 +306,31 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
                     setEditing(s.id);
                   }}
                 >
-                  Rename
+                  <Icon name="edit" size={16} />
                 </Button>
               </>
             )}
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              title="Move up"
               aria-label={`Move subtask "${s.title}" of "${todoTitle}" up`}
               disabled={i === 0}
               onClick={() => move(s.id, -1)}
             >
-              Up
+              <Icon name="keyboard_arrow_up" size={16} />
             </Button>
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-sm"
+              title="Move down"
               aria-label={`Move subtask "${s.title}" of "${todoTitle}" down`}
               disabled={i === items.length - 1}
               onClick={() => move(s.id, 1)}
             >
-              Down
+              <Icon name="keyboard_arrow_down" size={16} />
             </Button>
             <SubtaskDelete
               todoId={todoId}
@@ -325,7 +342,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
           </li>
         ))}
       </ul>
-      <form onSubmit={submit} noValidate className="flex items-end gap-2">
+      <form onSubmit={submit} noValidate className="flex items-end gap-1.5 [&_.fld]:text-[13px]">
         <div className="min-w-0 flex-1">
           <Field
             id={`new-subtask-${todoId}`}
@@ -334,6 +351,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
           >
             <Input
               ref={newInput}
+              sm
               aria-label={`New subtask for "${todoTitle}"`}
               placeholder="Subtask title"
               value={newTitle}
@@ -344,12 +362,12 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
             />
           </Field>
         </div>
-        <Button type="submit" variant="secondary" aria-label={`Add subtask to "${todoTitle}"`} disabled={add.isPending}>
+        <Button type="submit" variant="secondary" size="sm" aria-label={`Add subtask to "${todoTitle}"`} disabled={add.isPending}>
           Add
         </Button>
       </form>
       {error && error !== REQUIRED && (
-        <p role="alert" className="text-[var(--color-destructive)]">
+        <p role="alert" className="err">
           {error}. Your change was not saved - try again.
         </p>
       )}

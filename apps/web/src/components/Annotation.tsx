@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Popover } from "@/components/ui/popover";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import type { AnnotationView } from "../lib/api";
 import { useAnnotations } from "../lib/useAnnotations";
@@ -10,6 +11,11 @@ export const ANNOTATION_MAX = 500;
 type Mode = "closed" | "note" | "editor";
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+
+// The note and the editor hang under the control. `.pop` sets z-index 6, which a card or bar can sit over, so the
+// stacking is restated inline.
+const POPOVER_CLASS = "left-0 top-full mt-1 w-64 max-w-[calc(100vw-2rem)]";
+const POPOVER_STYLE = { zIndex: 20 };
 
 /**
  * Per-todo annotation control. The wrapper carries `data-annotate-control` and stops
@@ -110,7 +116,7 @@ export function AnnotateControl({
   };
 
   const errorEl = error && (
-    <p role="alert" data-testid="annotation-error" className="text-xs text-[var(--color-destructive)]">
+    <p role="alert" data-testid="annotation-error" className="err">
       {error}
     </p>
   );
@@ -155,21 +161,20 @@ export function AnnotateControl({
         </Button>
       )}
       {annotation?.source === "claude" && (
-        <span
-          data-testid={`annotation-claude-${annotation.id}`}
-          className="rounded border border-[var(--color-input)] px-1.5 py-0.5 text-xs"
-        >
+        <span data-testid={`annotation-claude-${annotation.id}`} className="pill">
           via Claude
         </span>
       )}
       {mode === "note" && annotation && (
-        <div
+        <Popover
+          pad
           role="group"
           data-testid="annotation-note"
           aria-label={`Note for "${todoTitle}"`}
-          className="absolute left-0 top-full z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border border-[var(--color-input)] bg-[var(--color-card)] p-3 text-sm text-[var(--color-card-foreground)] shadow-md"
+          className={POPOVER_CLASS}
+          style={POPOVER_STYLE}
         >
-          <p className="whitespace-pre-wrap break-words">{annotation.body}</p>
+          <p className="m-0 whitespace-pre-wrap break-words text-sm">{annotation.body}</p>
           {errorEl}
           <div className="flex gap-2">
             <Button
@@ -194,21 +199,23 @@ export function AnnotateControl({
               Delete
             </Button>
           </div>
-        </div>
+        </Popover>
       )}
       {mode === "editor" && (
-        <div
+        <Popover
+          pad
           role="group"
           data-testid="annotation-editor"
           aria-label={`Annotation editor for "${todoTitle}"`}
-          className="absolute left-0 top-full z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-2 rounded-lg border border-[var(--color-input)] bg-[var(--color-card)] p-3 text-sm text-[var(--color-card-foreground)] shadow-md"
+          className={POPOVER_CLASS}
+          style={POPOVER_STYLE}
         >
           <Field id={`annotation-field-${todoId}`} label="Annotation" error={fieldError ?? undefined}>
             <textarea
               ref={inputRef}
               data-testid="annotation-input"
               aria-label={`Annotation text for "${todoTitle}"`}
-              className="w-full rounded-md border border-[var(--color-input)] bg-transparent p-2 text-sm"
+              className="inp w-full"
               rows={3}
               value={draft}
               autoFocus
@@ -220,7 +227,7 @@ export function AnnotateControl({
               }}
             />
           </Field>
-          <p className="text-xs text-[var(--color-muted-foreground)]">
+          <p className="hint m-0">
             {draft.length}/{ANNOTATION_MAX}
           </p>
           {errorEl}
@@ -247,7 +254,7 @@ export function AnnotateControl({
               Cancel
             </Button>
           </div>
-        </div>
+        </Popover>
       )}
     </span>
   );

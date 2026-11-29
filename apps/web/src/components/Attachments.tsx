@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { api, attachmentUrl, type Attachment } from "@/lib/api";
@@ -47,24 +48,25 @@ function AttachmentThumb({
       <button
         type="button"
         aria-label={`View full-size image${sfx}`}
-        className="rounded-md pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="rounded-xl pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         onClick={onOpen}
       >
         <img
           data-testid="attachment-thumb"
           src={attachmentUrl(todoId, attachment.id)}
           alt="Attachment"
-          className="h-16 w-16 rounded-md object-cover"
+          className="h-16 w-16 rounded-xl object-cover"
         />
       </button>
       <button
         type="button"
         data-testid="attachment-delete"
         aria-label={`Delete image${sfx}`}
-        className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-full border border-[var(--color-input)] bg-[var(--color-background)] text-xs text-[var(--color-foreground)] pointer-coarse:size-11"
+        title="Delete"
+        className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-full bg-[var(--color-background)] text-[var(--color-foreground)] shadow pointer-coarse:size-11"
         onClick={remove}
       >
-        ×
+        <Icon name="close" size={12} />
       </button>
     </div>
   );
@@ -135,31 +137,42 @@ export function Attachments({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {attachments.slice(0, MAX_IMAGES).map((a) => (
-          <AttachmentThumb
-            key={a.id}
-            todoId={todoId}
-            attachment={a}
-            sfx={sfx}
-            onOpen={() => setOpen(a.id)}
-            onHidden={setThumbHidden}
-            onDeleted={onChange}
-          />
-        ))}
-        {visibleCount < MAX_IMAGES && (
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="image-picker-button"
-            disabled={busy}
-            onClick={() => fileInput.current?.click()}
-          >
-            Add image
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-col gap-2">
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {attachments.slice(0, MAX_IMAGES).map((a) => (
+            <AttachmentThumb
+              key={a.id}
+              todoId={todoId}
+              attachment={a}
+              sfx={sfx}
+              onOpen={() => setOpen(a.id)}
+              onHidden={setThumbHidden}
+              onDeleted={onChange}
+            />
+          ))}
+        </div>
+      )}
+      {visibleCount === 0 && (
+        <EmptyState
+          title="No images yet"
+          body="Attach a PNG or JPEG up to 2 MB."
+        />
+      )}
+      {visibleCount < MAX_IMAGES && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          data-testid="image-picker-button"
+          disabled={busy}
+          onClick={() => fileInput.current?.click()}
+        >
+          <Icon name="image" size={14} />
+          Add image
+        </Button>
+      )}
       {visibleCount < MAX_IMAGES && (
         <input
           ref={fileInput}
@@ -173,14 +186,8 @@ export function Attachments({
           onChange={onPick}
         />
       )}
-      {visibleCount === 0 && (
-        <EmptyState
-          title="No images yet"
-          body="Attach a PNG or JPEG up to 2 MB."
-        />
-      )}
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+        <p role="alert" className="err">
           {error}
         </p>
       )}

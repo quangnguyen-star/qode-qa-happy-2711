@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
 import { Subtasks } from "./Subtasks";
@@ -28,6 +28,12 @@ function setup() {
       </ToastProvider>
     </QueryClientProvider>,
   );
+}
+
+// Deleting asks first; this answers the confirmation with Delete.
+async function confirmDelete(label: string) {
+  const dialog = await screen.findByRole("alertdialog", { name: `Delete ${label}?` });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 }
 
 beforeEach(() => {
@@ -70,6 +76,7 @@ test("adds, renames, reorders and deletes", async () => {
   await waitFor(() => expect(mocks.updateSubtask).toHaveBeenCalledWith("t1", "s2", { position: 0 }));
 
   fireEvent.click(screen.getByLabelText('Delete subtask "Two" of "Plan"'));
+  await confirmDelete('Subtask "Two"');
   expect(mocks.deleteSubtask).not.toHaveBeenCalled();
   act(() => void window.dispatchEvent(new Event("pagehide")));
   await waitFor(() => expect(mocks.deleteSubtask).toHaveBeenCalledWith("t1", "s2"));
@@ -78,6 +85,7 @@ test("adds, renames, reorders and deletes", async () => {
 test("undo brings a deleted subtask back without a server call", async () => {
   setup();
   fireEvent.click(await screen.findByLabelText('Delete subtask "Two" of "Plan"'));
+  await confirmDelete('Subtask "Two"');
   await waitFor(() => expect(screen.getByTestId("subtasks-progress-t1").textContent).toBe("0 of 1 done"));
   fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
   await waitFor(() => expect(screen.getByTestId("subtasks-progress-t1").textContent).toBe("1 of 2 done"));
@@ -125,4 +133,38 @@ test("keyboard Down still reorders and announces it", async () => {
   fireEvent.click(await screen.findByLabelText('Move subtask "One" of "Plan" down'));
   await waitFor(() => expect(mocks.updateSubtask).toHaveBeenCalledWith("t1", "s1", { position: 1 }));
   expect(screen.getByTestId("subtask-live").textContent).toContain('Moved subtask "One"');
+});
+
+test("deleting asks first, and Cancel keeps the subtask without an undo toast or a request", async () => {
+  setup();
+  fireEvent.click(await screen.findByLabelText('Delete subtask "Two" of "Plan"'));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete Subtask "Two"?' });
+  expect(dialog).toHaveAccessibleDescription("You can still undo for a few seconds after deleting.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByTestId("subtasks-progress-t1").textContent).toBe("1 of 2 done");
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  act(() => void window.dispatchEvent(new Event("pagehide")));
+  expect(mocks.deleteSubtask).not.toHaveBeenCalled();
+});
+
+test("rows use the design's controls: a round checkbox and icon-only rename, move and delete buttons", async () => {
+  setup();
+  const tick = await screen.findByLabelText('Mark subtask "One" of "Plan" as done');
+  expect(tick).toHaveClass("ck", "sm");
+  const controls = [
+    'Rename subtask "One" of "Plan"',
+    'Move subtask "One" of "Plan" up',
+    'Move subtask "One" of "Plan" down',
+    'Delete subtask "One" of "Plan"',
+  ];
+  for (const name of controls) {
+    const button = screen.getByLabelText(name);
+    expect(button.textContent).toBe("");
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button).toHaveClass("btn", "ghost", "ib");
+  }
+  expect(screen.getByLabelText('Delete subtask "One" of "Plan"')).toHaveClass("del");
+  expect(screen.getByLabelText('Move subtask "One" of "Plan" up')).toBeDisabled();
+  expect(screen.getByLabelText('Move subtask "Two" of "Plan" down')).toBeDisabled();
 });

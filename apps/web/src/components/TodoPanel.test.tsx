@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
@@ -283,4 +283,70 @@ test("Tab wraps inside the open panel and the panel is modal", async () => {
   expect(document.activeElement).toBe(focusable[0]);
   fireEvent.keyDown(focusable[0], { key: "Tab", shiftKey: true });
   expect(document.activeElement).toBe(last);
+});
+
+test("the panel follows the design: icon-only close, the section headings in order, Progress on one line", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail({ dueDate: "2020-01-01" }))));
+  renderApp();
+  await screen.findByDisplayValue("Write report");
+  const panel = screen.getByTestId("todo-panel");
+  expect(panel).toHaveClass("todo-panel");
+  const close = screen.getByRole("button", { name: "Close details" });
+  expect(close.textContent).toBe("");
+  expect(close).toHaveAttribute("title", "Close");
+  expect(Array.from(panel.querySelectorAll("h3")).map((h) => h.textContent)).toEqual([
+    "Priority",
+    "Tags",
+    "Schedule and effort",
+    "Subtasks",
+    "Attachments",
+    "Progress",
+    "Thread",
+  ]);
+  const chip = screen.getByTestId("due-chip");
+  expect(chip).toHaveClass("pill", "k-overdue");
+  const row = chip.parentElement as HTMLElement;
+  expect(row).toContainElement(screen.getByTestId("todo-panel-actual-end-t1"));
+  expect(row).toContainElement(screen.getByTestId("todo-panel-annotations-t1"));
+});
+
+test("deleting a comment asks first; Escape answers the dialog and leaves the panel open", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  const comment = {
+    type: "comment",
+    id: "c1",
+    body: "Looks good",
+    source: "user",
+    createdAt: "2026-01-01T00:00:00Z",
+    editedAt: null,
+  };
+  const fetchFn = vi.fn().mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === "DELETE") return new Response(null, { status: 204 });
+    if (path === "/api/stages") return ok(stages);
+    if (path.endsWith("/thread")) return ok([comment]);
+    if (path === "/api/tags" || path.endsWith("/subtasks")) return ok([]);
+    return ok(detail());
+  });
+  vi.stubGlobal("fetch", fetchFn);
+  const deletes = () => fetchFn.mock.calls.filter(([, init]) => init?.method === "DELETE");
+  renderApp();
+  const remove = await screen.findByTestId("thread-comment-delete-c1");
+
+  await userEvent.click(remove);
+  expect(await screen.findByRole("alertdialog", { name: "Delete Comment?" })).toBeTruthy();
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByTestId("todo-panel")).toBeTruthy();
+  expect(window.location.search).toBe("?todo=t1");
+  expect(screen.getByTestId("thread-comment-c1").hidden).toBe(false);
+
+  await userEvent.click(remove);
+  const dialog = await screen.findByRole("alertdialog", { name: "Delete Comment?" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(screen.getByTestId("thread-comment-c1").hidden).toBe(true));
+  expect(deletes()).toHaveLength(0);
+  act(() => void window.dispatchEvent(new Event("pagehide")));
+  await waitFor(() => expect(deletes()).toHaveLength(1));
+  expect(deletes()[0][0]).toBe("/api/todos/t1/comments/c1");
 });
