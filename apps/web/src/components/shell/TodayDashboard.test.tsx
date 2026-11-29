@@ -1,19 +1,18 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Router } from "wouter";
-import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DueTodo, StageCategory } from "@/lib/api";
-import { ShellListProvider, useShellList } from "./ShellContext";
-import { TodayDashboard, todayStats } from "./TodayDashboard";
+import { BAND_KEY, TodayDashboard, todayStats, type TodayDashboardProps } from "./TodayDashboard";
 
-// Wednesday 17 June 2026, 09:05 local: the week runs Monday 15 to Sunday 21.
+// Wednesday 17 June 2026, 09:05 local.
 const NOW = new Date(2026, 5, 17, 9, 5);
+
+const STAGE_NAMES: Record<StageCategory, string> = { backlog: "Backlog", not_started: "To do", in_progress: "Doing", done: "Done", cancelled: "Cancelled" };
 
 const todo = (over: Partial<DueTodo>) =>
   ({ id: "x", title: "T", done: false, dueDate: null, endDate: null, position: 1, ...over }) as DueTodo;
 const staged = (category: StageCategory, over: Partial<DueTodo>) =>
-  todo({ done: category === "done", stage: { id: category, name: category, color: "#888888", category }, ...over });
+  todo({ done: category === "done", stage: { id: category, name: STAGE_NAMES[category], color: "#888888", category }, ...over });
 
 const TODOS: DueTodo[] = [
   todo({ id: "stale", title: "Old report", dueDate: "2026-06-10" }),
@@ -25,26 +24,10 @@ const TODOS: DueTodo[] = [
   staged("cancelled", { id: "gone", title: "Dropped idea", effortHours: 5 }),
 ];
 
-function PickList() {
-  const { select } = useShellList();
-  return (
-    <button type="button" onClick={() => select({ id: "l1", name: "Work" })}>
-      pick list
-    </button>
-  );
-}
+const bandCss = Object.values(import.meta.glob<string>("./band.css", { query: "?raw", import: "default", eager: true }))[0];
 
-function renderBand(todos: DueTodo[] = TODOS, pageTitle = "List") {
-  const loc = memoryLocation({ path: "/", record: true });
-  render(
-    <Router hook={loc.hook}>
-      <ShellListProvider>
-        <PickList />
-        <TodayDashboard todos={todos} pageTitle={pageTitle} />
-      </ShellListProvider>
-    </Router>,
-  );
-  return loc;
+function renderBand(props: Partial<TodayDashboardProps> = {}, todos: DueTodo[] = TODOS) {
+  return render(<TodayDashboard todos={todos} {...props} />);
 }
 
 const stat = (id: "stat-overdue" | "stat-today" | "stat-effort") => screen.getByTestId(id).textContent;
@@ -55,237 +38,178 @@ describe("todayStats", () => {
       [staged("done", { id: "d" }), staged("cancelled", { id: "c", effortHours: 5 }), staged("in_progress", { id: "o", effortHours: 2 })],
       NOW,
     );
-    expect(stats).toMatchObject({ done: 1, total: 2, effortLeft: 2 });
+    expect(stats).toMatchObject({ done: 1, total: 2, effortLeft: 2, planned: 2, pct: 50 });
   });
 
   it("still counts overdue and due today like the rail badge", () => {
     const stats = todayStats([todo({ id: "o", dueDate: "2026-06-16" }), todo({ id: "t", dueDate: "2026-06-17" })], NOW);
     expect(stats).toMatchObject({ overdue: 1, dueToday: 1 });
   });
+
+  it("splits planned effort into what is left and what is done, ignoring a todo with none", () => {
+    const stats = todayStats([todo({ id: "a", effortHours: 3 }), staged("done", { id: "b", effortHours: 4.5 }), todo({ id: "c" })], NOW);
+    expect(stats).toMatchObject({ effortLeft: 3, planned: 7.5, total: 3, done: 1, pct: 33 });
+  });
+
+  it("rounds the effort to one decimal so float sums do not leak", () => {
+    const stats = todayStats([todo({ id: "a", effortHours: 0.1 }), todo({ id: "b", effortHours: 0.2 })], NOW);
+    expect(stats.effortLeft).toBe(0.3);
+    expect(stats.planned).toBe(0.3);
+  });
+
+  it("has nothing to divide by without todos", () => {
+    expect(todayStats([], NOW)).toEqual({ overdue: 0, dueToday: 0, effortLeft: 0, planned: 0, done: 0, total: 0, pct: 0 });
+  });
 });
 
 describe("TodayDashboard", () => {
-  const originalMatchMedia = window.matchMedia;
-
   beforeEach(() => {
+    localStorage.clear();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    window.matchMedia = originalMatchMedia;
   });
 
-  describe("tabs and collapse", () => {
-    it("offers Today and Week as tabs and a real Collapse button in the same strip", () => {
+  describe("head row and what the design dropped", () => {
+    it("is the Today region with a Today heading and the clock", () => {
       renderBand();
-      const strip = screen.getByRole("tablist");
-      const today = within(strip).getByRole("tab", { name: "Today" });
-      const week = within(strip).getByRole("tab", { name: "Week" });
-      expect(today).toHaveAttribute("aria-selected", "true");
-      expect(week).toHaveAttribute("aria-selected", "false");
-      const collapse = within(strip).getByRole("button", { name: "Collapse" });
-      expect(collapse).toHaveAttribute("data-testid", "today-collapse");
-      expect(collapse).toHaveAttribute("aria-expanded", "true");
-      expect(collapse).toHaveAttribute("aria-controls", "today-body");
-      expect(document.getElementById("today-body")).not.toBeNull();
+      expect(screen.getByRole("region", { name: "Today" })).toHaveAttribute("data-testid", "today-dashboard");
+      expect(screen.getByRole("heading", { level: 2, name: "Today" })).toBeInTheDocument();
+      const clock = screen.getByRole("img", { name: /^09:05, .+ 17 .+$/ });
+      expect(clock).toHaveTextContent(/^09:05.*17/);
     });
 
-    it("collapses and expands, renaming the button", async () => {
+    it("has no Today/Week tabs, Next up, Summary, Focus card, date stack or meters", () => {
       renderBand();
-      await userEvent.click(screen.getByRole("button", { name: "Collapse" }));
-      expect(screen.queryByTestId("stat-overdue")).toBeNull();
-      expect(document.getElementById("today-body")).toBeNull();
-      const expand = screen.getByRole("button", { name: "Expand" });
-      expect(expand).toHaveAttribute("aria-expanded", "false");
-      expect(screen.getByRole("tab", { name: "Week" })).toBeInTheDocument();
-      await userEvent.click(expand);
-      expect(screen.getByTestId("stat-overdue")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Collapse" })).toHaveAttribute("aria-expanded", "true");
-    });
-
-    it("starts collapsed under 900px and a tab click opens it", async () => {
-      window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
-      renderBand();
-      expect(screen.getByRole("button", { name: "Expand" })).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByTestId("stat-overdue")).toBeNull();
-      await userEvent.click(screen.getByRole("tab", { name: "Week" }));
-      expect(screen.getByTestId("stat-overdue")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Collapse" })).toBeInTheDocument();
-    });
-
-    it("moves between the tabs with the arrow keys and rolls the tab stop", () => {
-      renderBand();
-      const today = screen.getByRole("tab", { name: "Today" });
-      const week = screen.getByRole("tab", { name: "Week" });
-      expect(today).toHaveAttribute("tabindex", "0");
-      expect(week).toHaveAttribute("tabindex", "-1");
-      fireEvent.keyDown(today, { key: "ArrowRight" });
-      expect(week).toHaveAttribute("aria-selected", "true");
-      expect(week).toHaveAttribute("tabindex", "0");
-      expect(today).toHaveAttribute("tabindex", "-1");
-      expect(week).toHaveFocus();
-      fireEvent.keyDown(week, { key: "ArrowLeft" });
-      expect(today).toHaveAttribute("aria-selected", "true");
-      expect(today).toHaveFocus();
+      expect(screen.queryByRole("tablist")).toBeNull();
+      expect(screen.queryByRole("tab")).toBeNull();
+      for (const id of ["band-next", "band-summary", "band-focus", "today-meters", "meter-todo"]) expect(screen.queryByTestId(id)).toBeNull();
+      expect(screen.queryByRole("button", { name: /Previous todo|Following todo|Open focus todo/ })).toBeNull();
     });
   });
 
-  describe("summary", () => {
-    it("words the counts in lowercase and keeps the stat testids", () => {
+  describe("stat tiles", () => {
+    it("shows Overdue, Due today and Effort left with their figures on the testids", () => {
       renderBand();
-      const summary = screen.getByTestId("band-summary");
-      expect(summary).toHaveTextContent("2 overdue · 1 due today");
-      expect(summary).toHaveTextContent("10h effort left");
+      const body = document.getElementById("today-body") as HTMLElement;
+      for (const label of ["Overdue", "Due today", "Effort left"]) expect(within(body).getByText(label)).toBeInTheDocument();
       expect(stat("stat-overdue")).toBe("2");
       expect(stat("stat-today")).toBe("1");
       expect(stat("stat-effort")).toBe("10h");
     });
 
-    it("names the page and the selected list, or All lists", async () => {
+    it("says how much effort was planned and explains the figure on hover", () => {
       renderBand();
-      expect(screen.getByTestId("band-summary-title")).toHaveTextContent("List · All lists");
-      await userEvent.click(screen.getByRole("button", { name: "pick list" }));
-      expect(screen.getByTestId("band-summary-title")).toHaveTextContent("List · Work");
+      expect(screen.getByText("of 19 h planned")).toBeInTheDocument();
+      expect(screen.getByTitle("Sum of Planned effort (h) on todos that are not done")).toContainElement(screen.getByTestId("stat-effort"));
     });
 
-    it("shows the current page title", () => {
-      renderBand(TODOS, "Board");
-      expect(screen.getByTestId("band-summary-title")).toHaveTextContent("Board · All lists");
+    it("keeps a fractional effort and zero figures for a list with nothing to do", () => {
+      renderBand({}, [todo({ id: "a", effortHours: 27.5 })]);
+      expect(stat("stat-effort")).toBe("27.5h");
+      expect(screen.getByText("of 27.5 h planned")).toBeInTheDocument();
     });
 
-    it("scopes every count to this week on the Week tab", async () => {
-      renderBand();
-      await userEvent.click(screen.getByRole("tab", { name: "Week" }));
-      expect(screen.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByTestId("band-summary")).toHaveTextContent("1 overdue · 1 due today");
-      expect(stat("stat-effort")).toBe("6h");
-      await userEvent.click(screen.getByRole("tab", { name: "Today" }));
-      expect(stat("stat-overdue")).toBe("2");
-      expect(stat("stat-effort")).toBe("10h");
+    it("reads zero everywhere for no todos", () => {
+      renderBand({}, []);
+      expect(stat("stat-overdue")).toBe("0");
+      expect(stat("stat-today")).toBe("0");
+      expect(stat("stat-effort")).toBe("0h");
+      expect(screen.getByText("of 0 h planned")).toBeInTheDocument();
     });
   });
 
-  describe("next up", () => {
-    it("shows the due label and title of the first open dated todo and opens its details", async () => {
-      const loc = renderBand();
-      const next = screen.getByTestId("band-next");
-      expect(within(next).getByText("Overdue · 7d")).toBeInTheDocument();
-      expect(within(next).getByText("Old report")).toBeInTheDocument();
-      await userEvent.click(within(next).getByRole("button", { name: "Open Old report" }));
-      expect(loc.history?.at(-1)).toMatch(/todo=stale/);
-    });
-
-    it("says nothing is due when no open todo has a due date", () => {
-      renderBand([todo({ id: "a", title: "No date" }), staged("done", { id: "b", title: "Finished", dueDate: "2026-06-01" })]);
-      const next = screen.getByTestId("band-next");
-      expect(within(next).getByText("Nothing due")).toBeInTheDocument();
-      expect(within(next).getByText("Add a due date to see it here")).toBeInTheDocument();
-      expect(within(next).queryByRole("button")).toBeNull();
-    });
-
-    it("follows the Week scope", async () => {
-      renderBand();
-      await userEvent.click(screen.getByRole("tab", { name: "Week" }));
-      const next = screen.getByTestId("band-next");
-      expect(within(next).getByText("Pay rent")).toBeInTheDocument();
-      expect(within(next).getByText("Overdue · 2d")).toBeInTheDocument();
-    });
-  });
-
-  describe("focus", () => {
-    it("shows the ring, the focus todo and its due label", () => {
+  describe("progress ring", () => {
+    it("names the percentage and the counts, and draws the progress arc", () => {
       renderBand();
       const ring = screen.getByTestId("progress-ring");
       expect(ring).toHaveAttribute("role", "img");
-      expect(ring).toHaveAttribute("aria-label", "17% done");
-      const focus = screen.getByTestId("band-focus");
-      expect(focus).toHaveTextContent("1 of 6 done");
-      expect(within(focus).getByText("Old report")).toBeInTheDocument();
-      expect(focus).toHaveTextContent("Focus · Overdue · 7d");
+      expect(ring).toHaveAttribute("aria-label", "17% done, 1 of 6 todos");
+      expect(ring.querySelectorAll("circle")).toHaveLength(2);
+      expect(screen.getByText("17%")).toBeInTheDocument();
+      expect(screen.getByText("1 of 6 done")).toBeInTheDocument();
     });
 
-    it("walks the same order as next up with Previous and Following, wrapping at both ends", async () => {
-      renderBand();
-      const focus = screen.getByTestId("band-focus");
-      const following = within(focus).getByRole("button", { name: "Following todo" });
-      const previous = within(focus).getByRole("button", { name: "Previous todo" });
-      await userEvent.click(following);
-      expect(within(focus).getByText("Pay rent")).toBeInTheDocument();
-      expect(focus).toHaveTextContent("Focus · Overdue · 2d");
-      await userEvent.click(previous);
-      await userEvent.click(previous);
-      expect(within(focus).getByText("Quarter review")).toBeInTheDocument();
-      await userEvent.click(following);
-      expect(within(focus).getByText("Old report")).toBeInTheDocument();
-    });
-
-    it("opens the details of the focus todo from the play control", async () => {
-      const loc = renderBand();
-      const focus = screen.getByTestId("band-focus");
-      await userEvent.click(within(focus).getByRole("button", { name: "Following todo" }));
-      await userEvent.click(within(focus).getByRole("button", { name: "Open focus todo" }));
-      expect(loc.history?.at(-1)).toMatch(/todo=late/);
-    });
-
-    it("disables the cursor with fewer than two todos and the play control with none", () => {
-      renderBand([todo({ id: "only", title: "Only one", dueDate: "2026-06-18" })]);
-      expect(screen.getByRole("button", { name: "Previous todo" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Following todo" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Open focus todo" })).toBeEnabled();
-    });
-
-    it("has an empty state when there is nothing to focus on", () => {
-      renderBand([]);
-      const focus = screen.getByTestId("band-focus");
-      expect(within(focus).getByText("Nothing to focus on")).toBeInTheDocument();
-      expect(within(focus).getByRole("button", { name: "Open focus todo" })).toBeDisabled();
-      expect(screen.getByTestId("progress-ring")).toHaveAttribute("aria-label", "0% done");
+    it("draws only the track at 0% and a full arc at 100%", () => {
+      const { unmount } = renderBand({}, [todo({ id: "a" })]);
+      expect(screen.getByTestId("progress-ring")).toHaveAttribute("aria-label", "0% done, 0 of 1 todos");
+      expect(screen.getByTestId("progress-ring").querySelectorAll("circle")).toHaveLength(1);
+      unmount();
+      renderBand({}, [staged("done", { id: "a" })]);
+      const arc = screen.getByTestId("progress-ring").querySelectorAll("circle")[1];
+      expect(arc.getAttribute("stroke-dashoffset")).toBe("0.00");
     });
   });
 
-  describe("meters", () => {
-    it("counts To do, Doing and Done and leaves cancelled out", () => {
+  describe("stage bar", () => {
+    it("draws one segment per stage, cancelled included, sized by its share of the staged todos", () => {
       renderBand();
-      expect(screen.getByTestId("meter-todo")).toHaveAttribute("aria-label", "To do 4");
-      expect(screen.getByTestId("meter-doing")).toHaveAttribute("aria-label", "Doing 1");
-      expect(screen.getByTestId("meter-done")).toHaveAttribute("aria-label", "Done 1");
-      expect(screen.getByTestId("meter-todo").querySelector("b")).toHaveStyle({ height: "67%" });
-      expect(screen.getByTestId("meter-done").querySelector("b")).toHaveStyle({ height: "17%" });
+      const bar = screen.getByTestId("stage-bar");
+      expect(bar).toHaveAttribute("role", "img");
+      expect(bar).toHaveAttribute("aria-label", "Backlog 2, To do 1, Doing 1, Done 1, Cancelled 1");
+      expect(bar.children).toHaveLength(5);
+      expect(screen.getByTestId("stage-seg-backlog")).toHaveStyle({ width: "33.33%" });
+      expect(screen.getByTestId("stage-seg-done")).toHaveStyle({ width: "16.67%" });
+      expect(screen.getByTestId("stage-seg-cancelled")).toHaveStyle({ width: "16.67%" });
     });
 
-    it("labels the three bars and scopes them to the week", async () => {
-      renderBand();
-      const meters = screen.getByTestId("today-meters");
-      for (const label of ["To do", "Doing", "Done"]) expect(within(meters).getByText(label)).toBeInTheDocument();
-      await userEvent.click(screen.getByRole("tab", { name: "Week" }));
-      expect(screen.getByTestId("meter-todo")).toHaveAttribute("aria-label", "To do 2");
-      expect(screen.getByTestId("meter-doing")).toHaveAttribute("aria-label", "Doing 1");
-      expect(screen.getByTestId("meter-done")).toHaveAttribute("aria-label", "Done 0");
+    it("tones each segment by the stage's category unless its colour is the owner's own", () => {
+      renderBand({}, [
+        staged("done", { id: "a" }),
+        staged("in_progress", { id: "b", stage: { id: "review", name: "Review", color: "#abcdef", category: "in_progress" } }),
+      ]);
+      const tone = (id: string) => screen.getByTestId(`stage-seg-${id}`).style.getPropertyValue("--tone");
+      expect(tone("done")).toBe("#888888");
+      expect(tone("review")).toBe("#abcdef");
     });
 
-    it("draws empty bars when there are no todos", () => {
-      renderBand([]);
-      expect(screen.getByTestId("meter-todo").querySelector("b")).toHaveStyle({ height: "0%" });
+    it("uses the theme tone of the category for a seeded colour", () => {
+      renderBand({}, [staged("done", { id: "a", stage: { id: "done", name: "Done", color: "#22c55e", category: "done" } })]);
+      expect(screen.getByTestId("stage-seg-done").style.getPropertyValue("--tone")).toBe("var(--primary)");
+    });
+
+    it("lists every stage in the legend with its count", () => {
+      renderBand();
+      const legend = screen.getByTestId("stage-bar").nextElementSibling as HTMLElement;
+      expect(legend).toHaveTextContent("Backlog 2");
+      expect(legend).toHaveTextContent("To do 1");
+      expect(legend).toHaveTextContent("Cancelled 1");
+    });
+
+    it("names an empty bar instead of leaving it silent", () => {
+      renderBand({}, []);
+      expect(screen.getByTestId("stage-bar")).toHaveAttribute("aria-label", "No todos yet");
+      expect(screen.getByTestId("stage-bar").children).toHaveLength(0);
     });
   });
 
-  describe("date stack and calendar", () => {
-    it("shows the hour, the minute and the weekday with the day", () => {
+  describe("calendar", () => {
+    it("is a Calendar group titled with the month and starting the week on Monday", () => {
       renderBand();
-      expect(screen.getByRole("img", { name: /, 17, 09:05$/ })).toBeInTheDocument();
-      expect(screen.getByText("09")).toBeInTheDocument();
-      expect(screen.getByText("05")).toBeInTheDocument();
-    });
-
-    it("starts the week on Monday and marks today", () => {
-      renderBand();
-      const calendar = screen.getByTestId("today-calendar");
+      const calendar = screen.getByRole("group", { name: "Calendar" });
+      expect(calendar).toHaveAttribute("data-testid", "today-calendar");
+      expect(within(calendar).getByText(/2026/)).toBeInTheDocument();
       const heads = within(calendar).getAllByText(/^(Mo|Tu|We|Th|Fr|Sa|Su)$/);
       expect(heads.map((h) => h.textContent)).toEqual(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]);
+    });
+
+    it("marks today and nothing else", () => {
+      renderBand();
       expect(screen.getByTestId("cal-day-2026-06-17")).toHaveAttribute("aria-current", "date");
       expect(screen.getByTestId("cal-day-2026-06-18")).not.toHaveAttribute("aria-current");
+      expect(document.querySelectorAll('[aria-current="date"]')).toHaveLength(1);
+    });
+
+    it("pads the first row so the 1st falls on its weekday: November 2026 starts on a Sunday", () => {
+      vi.setSystemTime(new Date(2026, 10, 29, 11, 6));
+      renderBand({}, []);
+      const calendar = screen.getByTestId("today-calendar");
+      expect(calendar.querySelectorAll(".band-day")).toHaveLength(6 + 30);
+      expect(screen.getByRole("img", { name: /^11:06, .+ 29 .+$/ })).toBeInTheDocument();
+      expect(screen.getByTestId("cal-day-2026-11-29")).toHaveAttribute("aria-current", "date");
     });
 
     it("dots the days with open todos due and marks overdue ones", () => {
@@ -300,14 +224,144 @@ describe("TodayDashboard", () => {
       expect(done).not.toHaveAttribute("aria-label");
       expect(within(done).queryByTestId("due-dot")).toBeNull();
     });
+  });
 
-    it("highlights this week's row on the Week tab only", async () => {
+  describe("open and collapse", () => {
+    const button = (name: "Collapse" | "Expand") => screen.getByRole("button", { name });
+
+    it("is open on the todo views, with the button wired to the body", () => {
+      renderBand({ group: "todos" });
+      const collapse = button("Collapse");
+      expect(collapse).toHaveAttribute("data-testid", "today-collapse");
+      expect(collapse).toHaveAttribute("aria-expanded", "true");
+      expect(collapse).toHaveAttribute("aria-controls", "today-body");
+      expect(document.getElementById("today-body")).not.toBeNull();
+    });
+
+    it("is open when no group is given", () => {
       renderBand();
-      const calendar = screen.getByTestId("today-calendar");
-      expect(calendar.querySelectorAll('[data-week="true"]')).toHaveLength(0);
-      await userEvent.click(screen.getByRole("tab", { name: "Week" }));
-      const marked = Array.from(calendar.querySelectorAll('[data-week="true"]')).map((el) => el.getAttribute("data-testid"));
-      expect(marked).toEqual(["15", "16", "17", "18", "19", "20", "21"].map((d) => `cal-day-2026-06-${d}`));
+      expect(button("Collapse")).toBeInTheDocument();
+    });
+
+    it("is collapsed by default on every other page and keeps only the head row", () => {
+      renderBand({ group: "other" });
+      const expand = button("Expand");
+      expect(expand).toHaveAttribute("aria-expanded", "false");
+      expect(expand).not.toHaveAttribute("aria-controls");
+      expect(document.getElementById("today-body")).toBeNull();
+      for (const id of ["stat-overdue", "stat-today", "stat-effort", "progress-ring", "today-calendar"]) expect(screen.queryByTestId(id)).toBeNull();
+      expect(screen.getByRole("heading", { name: "Today" })).toBeInTheDocument();
+    });
+
+    it("collapses and expands, renaming the button", async () => {
+      renderBand();
+      await userEvent.click(button("Collapse"));
+      expect(screen.queryByTestId("stat-overdue")).toBeNull();
+      expect(button("Expand")).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(button("Expand"));
+      expect(screen.getByTestId("stat-overdue")).toBeInTheDocument();
+      expect(button("Collapse")).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("remembers a collapse for its group across a reload and leaves the other group on its default", async () => {
+      const first = renderBand({ group: "todos" });
+      await userEvent.click(button("Collapse"));
+      expect(JSON.parse(localStorage.getItem(BAND_KEY) as string)).toEqual({ todos: false });
+      first.unmount();
+      const second = renderBand({ group: "todos" });
+      expect(button("Expand")).toBeInTheDocument();
+      second.unmount();
+      renderBand({ group: "other" });
+      expect(button("Expand")).toBeInTheDocument();
+    });
+
+    it("remembers an expand on other pages without opening the todo views' own choice", async () => {
+      localStorage.setItem(BAND_KEY, JSON.stringify({ todos: false }));
+      const first = renderBand({ group: "other" });
+      await userEvent.click(button("Expand"));
+      expect(JSON.parse(localStorage.getItem(BAND_KEY) as string)).toEqual({ todos: false, other: true });
+      first.unmount();
+      renderBand({ group: "other" });
+      expect(button("Collapse")).toBeInTheDocument();
+    });
+
+    it("switches to the new group's choice when the page group changes", () => {
+      localStorage.setItem(BAND_KEY, JSON.stringify({ todos: true, other: false }));
+      const view = renderBand({ group: "todos" });
+      expect(button("Collapse")).toBeInTheDocument();
+      view.rerender(<TodayDashboard todos={TODOS} group="other" />);
+      expect(button("Expand")).toBeInTheDocument();
+      view.rerender(<TodayDashboard todos={TODOS} group="todos" />);
+      expect(button("Collapse")).toBeInTheDocument();
+    });
+
+    it("ignores stored values that are not a boolean or not JSON", () => {
+      localStorage.setItem(BAND_KEY, JSON.stringify({ todos: "no", other: 1 }));
+      const view = renderBand({ group: "todos" });
+      expect(button("Collapse")).toBeInTheDocument();
+      view.unmount();
+      localStorage.setItem(BAND_KEY, "{not json");
+      renderBand({ group: "other" });
+      expect(button("Expand")).toBeInTheDocument();
+    });
+  });
+
+  describe("scrolled page", () => {
+    const button = (name: "Collapse" | "Expand") => screen.getByRole("button", { name });
+    const again = (view: ReturnType<typeof renderBand>, props: Partial<TodayDashboardProps>) => view.rerender(<TodayDashboard todos={TODOS} {...props} />);
+
+    it("folds an open band up when the page scrolls and reopens it at the top, remembering nothing", () => {
+      const view = renderBand({ scrolled: false });
+      expect(button("Collapse")).toBeInTheDocument();
+      again(view, { scrolled: true });
+      expect(button("Expand")).toHaveAttribute("aria-expanded", "false");
+      expect(document.getElementById("today-body")).toBeNull();
+      again(view, { scrolled: false });
+      expect(button("Collapse")).toBeInTheDocument();
+      expect(localStorage.getItem(BAND_KEY)).toBeNull();
+    });
+
+    it("starts folded up when it mounts on a scrolled page", () => {
+      renderBand({ scrolled: true });
+      expect(button("Expand")).toBeInTheDocument();
+    });
+
+    it("pins open on Expand, without remembering it, until the page is back at the top", async () => {
+      const view = renderBand({ scrolled: true });
+      await userEvent.click(button("Expand"));
+      expect(button("Collapse")).toBeInTheDocument();
+      expect(localStorage.getItem(BAND_KEY)).toBeNull();
+      again(view, { scrolled: true });
+      expect(button("Collapse")).toBeInTheDocument();
+      again(view, { scrolled: false });
+      expect(button("Collapse")).toBeInTheDocument();
+      again(view, { scrolled: true });
+      expect(button("Expand")).toBeInTheDocument();
+    });
+
+    it("remembers a Collapse pressed on a pinned band", async () => {
+      const view = renderBand({ scrolled: true });
+      await userEvent.click(button("Expand"));
+      await userEvent.click(button("Collapse"));
+      expect(JSON.parse(localStorage.getItem(BAND_KEY) as string)).toEqual({ todos: false });
+      again(view, { scrolled: false });
+      expect(button("Expand")).toBeInTheDocument();
+    });
+
+    it("leaves a band the person collapsed alone, and Expand on a scrolled page stays open", async () => {
+      const view = renderBand({ group: "other", scrolled: true });
+      expect(button("Expand")).toBeInTheDocument();
+      await userEvent.click(button("Expand"));
+      expect(button("Collapse")).toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem(BAND_KEY) as string)).toEqual({ other: true });
+      again(view, { group: "other", scrolled: true });
+      expect(button("Collapse")).toBeInTheDocument();
+    });
+  });
+
+  describe("focus mode", () => {
+    it("hides the band through the root data-focus attribute", () => {
+      expect(bandCss).toMatch(/:root\[data-focus\] \.band\s*{\s*display: none;/);
     });
   });
 });

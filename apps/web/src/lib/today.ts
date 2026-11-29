@@ -1,20 +1,6 @@
-import type { DueTodo, Priority } from "./api";
+import type { DueTodo, StageCategory, TodoStage } from "./api";
 import { dueState } from "./due";
 import { isCancelledTodo, isDoneTodo } from "./stage";
-
-/** The band's two ranges: everything, or only todos due in the current Monday to Sunday. */
-export type BandScope = "today" | "week";
-
-export type MeterKey = "todo" | "doing" | "done";
-
-export interface MeterCounts {
-  todo: number;
-  doing: number;
-  done: number;
-  total: number;
-}
-
-const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -23,78 +9,101 @@ export function isoDay(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** First and last day (YYYY-MM-DD, inclusive) of the Monday-first week that contains `now`. */
-export function weekRange(now: Date): { start: string; end: string } {
-  const monday = now.getDate() - ((now.getDay() + 6) % 7);
-  return {
-    start: isoDay(new Date(now.getFullYear(), now.getMonth(), monday)),
-    end: isoDay(new Date(now.getFullYear(), now.getMonth(), monday + 6)),
-  };
-}
-
-const hasDueDay = (t: DueTodo): boolean => /^\d{4}-\d{2}-\d{2}/.test(t.dueDate ?? "");
-
-/** Week keeps the todos whose dueDate falls inside this Monday to Sunday; Today keeps the whole list. */
-export function scopeTodos(todos: DueTodo[], scope: BandScope, now: Date): DueTodo[] {
-  if (scope === "today") return todos;
-  const { start, end } = weekRange(now);
-  return todos.filter((t) => {
-    if (!hasDueDay(t)) return false;
-    const day = (t.dueDate as string).slice(0, 10);
-    return day >= start && day <= end;
-  });
-}
-
 /** An open todo is neither done nor cancelled, whatever its stage is called. */
 export const isOpenTodo = (t: DueTodo): boolean => !isDoneTodo(t) && !isCancelledTodo(t);
 
-/**
- * Open todos that have a due date, in the order the band walks them: overdue first, then the earliest
- * dueDate, then the most urgent priority. Ties keep the order the list came in.
- */
-export function focusOrder(todos: DueTodo[], now: Date): DueTodo[] {
-  return todos
-    .map((t, index) => ({ t, index }))
-    .filter(({ t }) => isOpenTodo(t) && hasDueDay(t))
-    .map((entry) => ({
-      ...entry,
-      overdue: dueState(entry.t, now).kind === "overdue" ? 0 : 1,
-      day: (entry.t.dueDate as string).slice(0, 10),
-      rank: PRIORITY_RANK[entry.t.priority ?? "none"],
-    }))
-    .sort((a, b) => a.overdue - b.overdue || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0) || a.rank - b.rank || a.index - b.index)
-    .map(({ t }) => t);
-}
-
-/** The first todo of the focus order, or null when nothing open has a due date. */
-export function nextUp(todos: DueTodo[], now: Date): DueTodo | null {
-  return focusOrder(todos, now)[0] ?? null;
-}
-
-/** To do is backlog and not started, Doing is in progress, Done is done; cancelled belongs to no meter. */
-export function meterKey(t: DueTodo): MeterKey | null {
-  switch (t.stage?.category) {
-    case "backlog":
-    case "not_started":
-      return "todo";
-    case "in_progress":
-      return "doing";
-    case "done":
-      return "done";
-    case "cancelled":
-      return null;
-    default:
-      return t.done ? "done" : "todo";
-  }
-}
-
-export function meterCounts(todos: DueTodo[]): MeterCounts {
-  const counts: MeterCounts = { todo: 0, doing: 0, done: 0, total: 0 };
+/** Day of the month -> whether an open todo due that day is overdue, for the days of `now`'s month that have one. */
+export function dueDots(todos: DueTodo[], now: Date): Map<number, boolean> {
+  const dots = new Map<number, boolean>();
   for (const t of todos) {
-    const key = meterKey(t);
-    if (!key) continue;
-    counts[key]++;
-    counts.total++;
+    if (!t.dueDate || !/^\d{4}-\d{2}-\d{2}/.test(t.dueDate) || !isOpenTodo(t)) continue;
+    const [y, m, d] = t.dueDate.slice(0, 10).split("-").map(Number);
+    if (y !== now.getFullYear() || m - 1 !== now.getMonth()) continue;
+    dots.set(d, (dots.get(d) ?? false) || dueState(t, now).kind === "overdue");
   }
-  return counts;
+  return dots;
+}
+
+export interface StageSegment {
+  id: string;
+  name: string;
+  category: StageCategory;
+  /** A CSS colour: the stage's own, or the theme tone of its category. */
+  tone: string;
+  count: number;
+  /** Share of the todos that have a stage, 0 to 100, to two decimals. */
+  percent: number;
+}
+
+// The colours the workflow seeds new stages with. A stage still carrying one has not been coloured by its owner, so it
+// takes the theme tone of its category instead and follows the look.
+const SEEDED_STAGE_HEX = new Set(["#9ca3af", "#3b82f6", "#22c55e"]);
+
+const CATEGORY_TONE: Record<StageCategory, string> = {
+  backlog: "color-mix(in srgb, var(--muted-foreground) 45%, var(--muted))",
+  not_started: "var(--muted-foreground)",
+  in_progress: "color-mix(in srgb, var(--primary) 55%, var(--muted))",
+  done: "var(--primary)",
+  cancelled: "color-mix(in srgb, var(--due-over) 55%, var(--muted))",
+};
+
+export function stageTone(stage: Pick<TodoStage, "color" | "category">): string {
+  const own = stage.color?.trim();
+  return own && !SEEDED_STAGE_HEX.has(own.toLowerCase()) ? own : (CATEGORY_TONE[stage.category] ?? "var(--muted-foreground)");
+}
+
+// Workflow order is not on the todo, so stages are laid out by the category they belong to, then by first appearance.
+const CATEGORY_ORDER: StageCategory[] = ["backlog", "not_started", "in_progress", "done", "cancelled"];
+
+/** One segment per stage that holds a todo, cancelled ones included, in workflow order. Todos without a stage are not part of the bar. */
+export function stageSegments(todos: DueTodo[]): StageSegment[] {
+  const byStage = new Map<string, StageSegment>();
+  let staged = 0;
+  for (const t of todos) {
+    if (!t.stage) continue;
+    staged++;
+    const seen = byStage.get(t.stage.id);
+    if (seen) seen.count++;
+    else byStage.set(t.stage.id, { id: t.stage.id, name: t.stage.name, category: t.stage.category, tone: stageTone(t.stage), count: 1, percent: 0 });
+  }
+  return [...byStage.values()]
+    .sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
+    .map((s) => ({ ...s, percent: Math.round((s.count / staged) * 10_000) / 100 }));
+}
+
+/** The two page groups the band remembers its own open state for: the todo views, and every other page. */
+export type BandGroup = "todos" | "other";
+export type BandPrefs = Partial<Record<BandGroup, boolean>>;
+
+/** What the band remembers (`prefs`, per group) and what only lasts until the page scrolls back to the top (`pinned`). */
+export interface BandState {
+  prefs: BandPrefs;
+  pinned: boolean;
+}
+
+/** The band is open on the todo views and collapsed on every other page until the person says otherwise. */
+export const bandDefaultOpen = (group: BandGroup): boolean => group === "todos";
+
+/** `autoCollapsed` is a band that wants to be open but yields to a scrolled page, unless it was pinned open. */
+export function bandView(state: BandState, group: BandGroup, scrolled: boolean): { open: boolean; autoCollapsed: boolean } {
+  const wanted = state.prefs[group] ?? bandDefaultOpen(group);
+  const autoCollapsed = wanted && scrolled && !state.pinned;
+  return { open: wanted && !autoCollapsed, autoCollapsed };
+}
+
+/**
+ * The Collapse / Expand button. Collapse and an Expand of a band the person collapsed are remembered for the group.
+ * Expand of an auto-collapsed band only pins it open for this scroll and remembers nothing; so does an Expand while
+ * scrolled, or the next render would collapse it again.
+ */
+export function toggleBand(state: BandState, group: BandGroup, scrolled: boolean): BandState {
+  const view = bandView(state, group, scrolled);
+  if (view.open) return { prefs: { ...state.prefs, [group]: false }, pinned: false };
+  if (view.autoCollapsed) return { prefs: state.prefs, pinned: true };
+  return { prefs: { ...state.prefs, [group]: true }, pinned: scrolled };
+}
+
+/** Scrolling back to the top lets go of the pin, so the next scroll down collapses the band again. */
+export function releaseBandPin(state: BandState, scrolled: boolean): BandState {
+  return scrolled || !state.pinned ? state : { ...state, pinned: false };
 }
