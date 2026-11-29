@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider, useToast, type ToastOptions } from "./toast";
+import { TOAST_ACTION_MS, TOAST_DEFAULT_MS, ToastProvider, toastDuration, useToast, type ToastOptions } from "./toast";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -81,6 +81,78 @@ describe("toast timers", () => {
     fireEvent.focus(screen.getByRole("button", { name: "Dismiss notification" }));
     tick(20000);
     expect(screen.getByText("focus me")).toBeInTheDocument();
+  });
+});
+
+describe("toast timing rules", () => {
+  it("keeps 5s for plain toasts, 8s with an action, and no timer for errors and persistent toasts", () => {
+    const action = { label: "Go", onClick: () => undefined };
+    expect(TOAST_DEFAULT_MS).toBe(5000);
+    expect(TOAST_ACTION_MS).toBe(8000);
+    expect(toastDuration({ message: "m" })).toBe(5000);
+    expect(toastDuration({ message: "m", action })).toBe(8000);
+    expect(toastDuration({ message: "m", tone: "error" })).toBeNull();
+    expect(toastDuration({ message: "m", persistent: true })).toBeNull();
+    expect(toastDuration({ message: "m", tone: "error", durationMs: 1200 })).toBe(1200);
+    expect(toastDuration({ message: "m", action, durationMs: 1200 })).toBe(1200);
+  });
+
+  it("dismisses at an explicit durationMs", () => {
+    vi.useFakeTimers();
+    setup();
+    show({ message: "quick", durationMs: 1000 });
+    tick(999);
+    expect(screen.getByText("quick")).toBeInTheDocument();
+    tick(1);
+    expect(screen.queryByText("quick")).toBeNull();
+  });
+});
+
+describe("toast markup", () => {
+  it("is a pill with a leading icon, the message and a dismiss button", () => {
+    setup();
+    show({ message: "saved", tone: "success" });
+    const toast = screen.getByTestId("toast");
+    expect(toast).toHaveClass("toast");
+    expect(toast).not.toHaveClass("error");
+    expect(toast).toHaveAttribute("role", "status");
+    expect(toast.querySelector(".toast-ic")).toHaveAttribute("aria-hidden", "true");
+    expect(within(toast).getByTestId("toast-message")).toHaveTextContent("saved");
+    const dismiss = within(toast).getByRole("button", { name: "Dismiss notification" });
+    expect(dismiss).toHaveAttribute("title", "Dismiss");
+    expect(dismiss).toHaveClass("btn", "sm", "ghost", "ib");
+  });
+
+  it("marks an error toast and keeps it an assertive alert", () => {
+    setup();
+    show({ message: "boom", tone: "error" });
+    const toast = screen.getByRole("alert");
+    expect(toast).toHaveClass("toast", "error");
+    expect(toast).toHaveAttribute("aria-live", "assertive");
+  });
+
+  it("renders the action as a button that runs it and dismisses the toast", () => {
+    setup();
+    const onClick = vi.fn();
+    show({ message: "gone", action: { label: "Undo", onClick } });
+    const action = screen.getByRole("button", { name: "Undo" });
+    expect(action).toHaveClass("toast-act");
+    fireEvent.click(action);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(screen.queryByText("gone")).toBeNull();
+  });
+
+  it("stacks toasts inside the .toasts container", () => {
+    setup();
+    show({ message: "one" });
+    expect(screen.getByTestId("toast").parentElement).toHaveClass("toasts");
+  });
+
+  it("keeps the message title for the full text", () => {
+    setup();
+    const long = "y".repeat(80);
+    show({ message: long });
+    expect(screen.getByTestId("toast-message")).toHaveAttribute("title", long);
   });
 });
 

@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, Info, X, type LucideIcon } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -15,7 +16,8 @@ import {
   TOAST_DISMISS,
   TOAST_UNDO,
 } from "@/lib/messages";
-import { Button } from "./button";
+import { cn } from "@/lib/utils";
+import "./overlays.css";
 
 export type ToastTone = "success" | "error" | "info";
 
@@ -50,10 +52,10 @@ export const TOAST_ACTION_MS = 8000;
 export const TOAST_MAX = 3;
 export const TOAST_NAME_MAX_CH = 40;
 
-const toneClass: Record<ToastTone, string> = {
-  success: "border-[var(--color-success)]",
-  error: "border-[var(--color-destructive)]",
-  info: "border-[var(--color-info)]",
+const toneIcon: Record<ToastTone, LucideIcon> = {
+  success: CircleCheck,
+  error: CircleAlert,
+  info: Info,
 };
 
 /** Errors stay until dismissed; toasts with an action get longer to be reached; the rest use the default. */
@@ -76,6 +78,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
   const remaining = useRef(toastDuration(toast));
   const [paused, setPaused] = useState(false);
   const isError = toast.tone === "error";
+  const Icon = toneIcon[toast.tone ?? "info"];
 
   useEffect(() => {
     if (paused || remaining.current === null) return;
@@ -100,10 +103,11 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
       }}
-      className={`pointer-events-auto flex items-center gap-3 rounded-[var(--r-sm)] border bg-[var(--frame-solid)] px-4 py-3 text-sm text-[var(--color-card-foreground)] shadow-md ${toneClass[toast.tone ?? "info"]}`}
+      className={cn("toast", isError && "error")}
     >
+      <Icon className="toast-ic" aria-hidden="true" />
       <span
-        className="truncate"
+        className="toast-msg"
         style={{ maxWidth: `${TOAST_NAME_MAX_CH}ch` }}
         title={toast.message}
         data-testid="toast-message"
@@ -111,21 +115,26 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
         {toast.message}
       </span>
       {toast.action && (
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
+          className="toast-act"
           onClick={() => {
             toast.action?.onClick();
             onDismiss(toast.id);
           }}
         >
           {toast.action.label}
-        </Button>
+        </button>
       )}
-      <Button type="button" variant="ghost" size="sm" aria-label={TOAST_DISMISS} onClick={() => onDismiss(toast.id)}>
-        <span aria-hidden="true">&times;</span>
-      </Button>
+      <button
+        type="button"
+        className="btn sm ghost ib"
+        aria-label={TOAST_DISMISS}
+        title="Dismiss"
+        onClick={() => onDismiss(toast.id)}
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -224,7 +233,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {pending > 0 ? OFFLINE_PENDING(pending) : OFFLINE_BANNER}
         </div>
       )}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
+      <div className="toasts">
         {toasts.map((t) => (
           <ToastView key={t.id} toast={t} onDismiss={dismiss} />
         ))}
