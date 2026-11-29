@@ -64,6 +64,9 @@ export function useShortcutsEnabled(): [boolean, (enabled: boolean) => void] {
   return [enabled, setShortcutsEnabled];
 }
 
+// A dialog that takes the page over. The right column is a non-modal dialog (aria-modal="false") and leaves the keys alone.
+const MODAL_DIALOG = "[role='dialog']:not([aria-modal='false']), [role='alertdialog']";
+
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
@@ -86,7 +89,7 @@ export function useShortcuts(active: boolean): void {
       }
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditable(e.target)) return;
-      if (document.querySelector("[role='dialog'], [role='alertdialog']")) return;
+      if (document.querySelector(MODAL_DIALOG)) return;
       if (e.key === "n") {
         e.preventDefault();
         timer = focusField("todo-input", navigate);
