@@ -1,0 +1,184 @@
+/* The Help page of the whole-app design: hero, topic nav with one article at a time, and the keyboard shortcuts box.
+   Ported from docs/design/whole-app/Main.dc.html (.hp-* rules, D:143-170 and 219-227; markup D:803-826). The page
+   surface (.plain) and the switch (.hp-sw) are ui/blocks.css. */
+
+.hp {
+  gap: 18px;
+}
+
+.hp-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hp-h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.hp-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  /* The design says height: 36px. A min-height lets the pill hold the 44px input that index.css sets on touch screens. */
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  width: 240px;
+  max-width: 100%;
+}
+.hp-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.hp-search:focus-within {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.hp-body {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.hp-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 0;
+}
+.hp-link {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.hp-link:hover {
+  color: var(--foreground);
+}
+.hp-link.on {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.hp-art {
+  max-width: 60ch;
+  padding: 4px 0;
+}
+.hp-art h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.hp-art p {
+  margin: 0 0 14px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.hp-art ol {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.55;
+}
+.hp-art li::marker {
+  color: var(--primary);
+  font-weight: 600;
+}
+.hp-art .hp-none {
+  margin: 0;
+  font-size: 12px;
+}
+
+.hp-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--muted);
+  border: 0;
+  border-radius: calc(var(--R) - 4px);
+  padding: 14px 16px;
+}
+:root[data-style="terminal"] .hp-keys {
+  border: 1px solid var(--border);
+}
+.hp-kh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.hp-kh h2 {
+  flex: 1;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.hp-kl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hp-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.hp-key kbd {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@media (max-width: 720px) {
+  .hp-body {
+    grid-template-columns: 1fr;
+  }
+  .hp-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .hp-link {
+    width: auto;
+  }
+}

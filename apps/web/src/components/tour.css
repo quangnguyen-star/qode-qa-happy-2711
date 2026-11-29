@@ -1,0 +1,66 @@
+/* The product tour: the highlight ring and the card. Ported from docs/design/whole-app/Main.dc.html (.tour-on D:304,
+   card D:972). The design outlines the anchor element itself; the ring here is a separate fixed box laid over the
+   anchor with the same 2px outline, 4px offset and 8px corners, so the anchor's own markup is left alone. The card
+   keeps the app's existing z-index (50): the todo panel is z-40 here, where the design's 35 sits above its own panel. */
+
+.tour-ring {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  border-radius: 8px;
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  pointer-events: none;
+}
+
+.tour-card {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 2rem);
+  padding: 16px;
+  border: 0;
+  border-radius: var(--R);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+/* Only used when the bottom-right spot would cover the highlighted element. */
+.tour-card[data-placement="top"] {
+  top: 16px;
+  bottom: auto;
+}
+.tour-card:focus {
+  outline: none;
+}
+
+.tour-n {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.tour-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.tour-body {
+  margin: 0;
+  font-size: 14px;
+}
+.tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tour-nav {
+  display: flex;
+  gap: 6px;
+}

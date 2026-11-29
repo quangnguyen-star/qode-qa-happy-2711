@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -7,6 +7,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { CommandPalette } from "./CommandPalette";
 import { PRESETS } from "@/lib/appearance";
 import { api } from "@/lib/api";
+import { resetNewTodoForTests, useNewTodoRequest } from "@/lib/newTodo";
 import { PALETTE_EVENT, openCommandPalette, useShortcuts } from "@/lib/useShortcuts";
 
 const appearance = { style: "solid", wallpaper: "dusk", blur: false, seed: null, customVersion: 0 };
@@ -17,14 +18,28 @@ vi.mock("@/hooks/useAppearance", () => ({
   useAppearance: () => ({ appearance, setStyle, setWallpaper, setMode: vi.fn(), setTheme: vi.fn(), setBlur }),
 }));
 
+const onNewTodo = vi.fn();
+
 function Harness() {
   useShortcuts(true);
+  useNewTodoRequest(onNewTodo);
   return (
     <>
       <button>opener</button>
       <CommandPalette />
     </>
   );
+}
+
+// No New todo handler registered: the palette alone, as when the user is on a page other than the list.
+function PaletteOnlyHarness() {
+  useShortcuts(true);
+  return <CommandPalette />;
+}
+
+function LateHandler({ onRequest }: { onRequest: () => void }) {
+  useNewTodoRequest(onRequest);
+  return null;
 }
 
 // Mirrors LazyCommandPalette in AppShell: the palette mounts on the first open event and the shell re-fires a bare
@@ -57,6 +72,8 @@ beforeEach(() => {
   setStyle.mockClear();
   setWallpaper.mockClear();
   setBlur.mockClear();
+  onNewTodo.mockClear();
+  resetNewTodoForTests();
 });
 
 test("Ctrl+K opens a labelled dialog and Esc closes it", async () => {
@@ -67,6 +84,19 @@ test("Ctrl+K opens a labelled dialog and Esc closes it", async () => {
   expect(input()).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("is a modal dialog on the palette card, so single-key shortcuts stay blocked while it is open", () => {
+  setup();
+  fireEvent.keyDown(document.body, { key: "n" });
+  expect(onNewTodo).toHaveBeenCalledTimes(1);
+  onNewTodo.mockClear();
+  act(() => openCommandPalette());
+  const dialog = screen.getByRole("dialog", { name: "Command palette" });
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  expect(dialog).toHaveClass("modal", "palette");
+  fireEvent.keyDown(document.body, { key: "n" });
+  expect(onNewTodo).not.toHaveBeenCalled();
 });
 
 test("Tab keeps focus inside the dialog", async () => {
@@ -98,11 +128,43 @@ test("> lists the commands", async () => {
   }
 });
 
-test("arrows move and Enter runs a command, then closes", async () => {
+test("the New todo command opens the New todo modal and closes the palette", async () => {
+  setup();
+  act(() => openCommandPalette());
+  await userEvent.type(input(), ">new todo");
+  await userEvent.keyboard("{Enter}");
+  expect(onNewTodo).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("clicking the New todo command does the same", async () => {
+  setup();
+  act(() => openCommandPalette());
+  await userEvent.type(input(), ">");
+  await userEvent.click(screen.getByTestId("palette-item-new-todo"));
+  expect(onNewTodo).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a New todo request made by the palette waits for a handler that mounts later", async () => {
+  setup(PaletteOnlyHarness);
+  act(() => openCommandPalette());
+  await userEvent.type(input(), ">new todo{Enter}");
+  expect(onNewTodo).not.toHaveBeenCalled();
+  const later = vi.fn();
+  render(<LateHandler onRequest={later} />);
+  expect(later).toHaveBeenCalledTimes(1);
+});
+
+test("arrows move the active row and Enter runs a command, then closes", async () => {
   setup();
   act(() => openCommandPalette());
   await userEvent.type(input(), ">style");
-  await userEvent.keyboard("{ArrowDown}{Enter}");
+  expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{ArrowDown}");
+  expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+  expect(screen.getAllByRole("option")[1]).toHaveClass("on");
+  await userEvent.keyboard("{Enter}");
   expect(setStyle).toHaveBeenCalledWith("glass");
   expect(screen.queryByRole("dialog")).toBeNull();
 });
@@ -126,6 +188,14 @@ test("searches todos without a prefix", async () => {
   expect(list).toHaveBeenLastCalledWith({ q: "milk" });
   await userEvent.keyboard("{Enter}");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("tells you what to type when empty and when nothing matches", async () => {
+  setup();
+  act(() => openCommandPalette());
+  expect(screen.getByText("Type to search todos, or start with > for commands.")).toBeInTheDocument();
+  await userEvent.type(input(), ">zzzz");
+  expect(screen.getByText("No matching commands.")).toBeInTheDocument();
 });
 
 test("closing restores focus to the previously focused element", async () => {

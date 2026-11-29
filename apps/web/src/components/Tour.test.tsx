@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Tour } from "./Tour";
-import { TOUR_EVENT, requestTour } from "@/lib/tour";
+import { TOUR_EVENT, TOUR_STEPS, requestTour } from "@/lib/tour";
 
 const KEY = "tour:v1:u1";
 
@@ -112,6 +112,46 @@ test("visits anchors in page order and the card never overlaps the anchor", asyn
     if (i < 2) await userEvent.click(screen.getByRole("button", { name: "Next" }));
   }
   expect(seen).toEqual(["Organise with lists", "Add a todo", "Find things fast"]);
+});
+
+test("step 1 is Add a todo on the add-todo anchor with the design copy, and the other four follow", async () => {
+  expect(TOUR_STEPS[0]).toEqual({
+    anchor: "add-todo",
+    title: "Add a todo",
+    body: "Type a title and press Add. Dates, effort, notes and tags are optional.",
+  });
+  expect(TOUR_STEPS.map((s) => s.anchor)).toEqual(["add-todo", "filters", "lists-panel", "view-switcher", "todo-item"]);
+  setup(TOUR_STEPS.map((s) => s.anchor));
+  const dialog = await screen.findByRole("dialog", { name: "Product tour" });
+  expect(dialog).toHaveTextContent("1 of 5");
+  expect(dialog).toHaveTextContent("Type a title and press Add. Dates, effort, notes and tags are optional.");
+  const titles: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    titles.push(screen.getByRole("heading", { level: 2 }).textContent ?? "");
+    if (i < 4) await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  }
+  expect(titles).toEqual(["Add a todo", "Find things fast", "Organise with lists", "Switch views", "Open a todo"]);
+  expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
+});
+
+test("the card sits bottom-right and moves to the top only when that would cover the anchor", async () => {
+  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 800 });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const tour = this.getAttribute("data-tour");
+    if (tour === "add-todo") return rectOf(100, 40);
+    if (tour === "filters") return rectOf(700, 40);
+    if (this.getAttribute("role") === "dialog") {
+      return this.getAttribute("data-placement") === "top" ? rectOf(16, 200) : rectOf(584, 200);
+    }
+    return rectOf(0, 0);
+  });
+  setup(["add-todo", "filters"]);
+  const dialog = await screen.findByRole("dialog", { name: "Product tour" });
+  await waitFor(() => expect(screen.getByTestId("tour-ring")).toBeInTheDocument());
+  expect(dialog).toHaveAttribute("data-placement", "bottom");
+  expect(dialog).toHaveClass("tour-card");
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(() => expect(dialog).toHaveAttribute("data-placement", "top"));
 });
 
 test("Skip closes the tour and records skipped", async () => {

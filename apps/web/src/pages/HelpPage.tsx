@@ -1,151 +1,168 @@
-import { Link, useLocation } from "wouter";
+import { useState } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Switch } from "@/components/ui/switch";
 import { requestTour } from "@/lib/tour";
 import { useShortcutsEnabled } from "@/lib/useShortcuts";
+import "./help.css";
 
-interface HelpSection {
+interface HelpTopic {
   id: string;
   title: string;
   summary: string;
   steps: string[];
 }
 
-const SECTIONS: HelpSection[] = [
+// The topics and their copy are the design's HELP list (docs/design/whole-app/Main.dc.html, D:1061). The id is the
+// article's testid suffix: `help-<id>`.
+const TOPICS: HelpTopic[] = [
   {
-    id: "help-todos",
+    id: "todos",
     title: "Todos",
-    summary: "Todos are the tasks on your List page.",
+    summary: "Todos are the tasks on your List.",
     steps: [
-      "Type a description in New todo and press Enter.",
-      "Tick a todo to mark it done, or open it to see its details.",
-      "Delete a todo and use Undo if you change your mind.",
+      "Press N or New todo to open the form.",
+      "Tick a todo to mark it done, or click it for details.",
+      "Delete a todo, then Undo within a few seconds.",
     ],
   },
   {
-    id: "help-lists-sharing",
+    id: "lists-sharing",
     title: "Lists and sharing",
-    summary: "Lists group your todos and can be shared with other people.",
+    summary: "Lists group todos and can be shared.",
     steps: [
-      "Enter a name under New list to create a list.",
-      "Pick a list in the Lists panel to see only its todos.",
-      "Enter an email in Share with email to give someone access; shared lists appear under Shared with me.",
+      "Choose New list next to the list tabs.",
+      "Pick a list tab to see only its todos.",
+      "Use Share in the list menu to invite someone by email.",
     ],
   },
   {
-    id: "help-notes",
+    id: "notes",
     title: "Notes",
-    summary: "Each todo can carry a note written in Markdown.",
-    steps: [
-      "Open a todo to see its details.",
-      "Write in the Description box; Markdown is supported.",
-      "Save the note to see it formatted.",
-    ],
+    summary: "Each todo can carry a Markdown note.",
+    steps: ["Open a todo to see its details.", "Write in Description; Markdown works.", "Save to see it formatted."],
   },
   {
-    id: "help-attachments",
+    id: "attachments",
     title: "Attachments",
-    summary: "Attach files to a todo to keep related material together.",
+    summary: "Keep files next to the todo they belong to.",
     steps: [
       "Open a todo and find Attachments.",
       "Choose a file to upload it.",
-      "Download or remove an attachment from the same list.",
+      "Download or remove it from the same list.",
     ],
   },
   {
-    id: "help-tags-filters",
+    id: "tags-filters",
     title: "Tags and filters",
-    summary: "Tags label your todos so you can filter them later.",
+    summary: "Label todos, then filter by label.",
     steps: [
-      "Type a tag in Add tag, in New todo tags or in a todo's Tags.",
-      "Use Filter by tag to narrow the list.",
-      "Save a filter under New saved filter name to reuse it.",
+      "Add tags in New todo or a todo’s details; Enter adds one.",
+      "Open Filters to narrow by tag, priority or stage.",
+      "Save the current filters to reuse them.",
     ],
   },
   {
-    id: "help-priority-subtasks",
+    id: "priority-subtasks",
     title: "Priority and subtasks",
-    summary: "Priority ranks a todo and subtasks break it into smaller steps.",
+    summary: "Rank todos and split them into steps.",
     steps: [
-      "Set Priority in a todo's details, or use Filter by priority to find the urgent ones.",
-      "Add a step under New subtask.",
-      "Tick subtasks off as you finish them.",
+      "Click the flag on a todo to set its priority.",
+      "Add steps under New subtask.",
+      "Tick subtasks off as you go.",
     ],
   },
   {
-    id: "help-views",
-    title: "List, Board, Timeline and Progress views",
-    summary: "The same todos can be shown in four different views.",
+    id: "views",
+    title: "Views",
+    summary: "The same todos, shown three ways.",
     steps: [
-      "Use the primary navigation to switch between List, Board, Timeline and Progress.",
-      "Board groups todos by stage and Timeline lays them out by date, with a Zoom control.",
-      "Progress shows completion and todos completed per day.",
+      "Switch List, Board and Timeline with the view tabs.",
+      "Open Progress from the rail for trends.",
+      "Search and filters carry over between views.",
     ],
   },
   {
-    id: "help-stages",
+    id: "stages",
     title: "Workflow stages",
-    summary: "Stages describe where a todo is in your process.",
+    summary: "Stages show where a todo is in your process.",
     steps: [
-      "Open Settings and choose Edit workflow stages to see your stages.",
-      "Create a stage with a name, a category and a colour.",
-      "Change a todo's Stage in its details, or move it on the Board.",
+      "Open Settings, then Workflow.",
+      "Add a stage with a name, category and colour.",
+      "Move todos between stages on the Board.",
     ],
   },
   {
-    id: "help-annotations",
+    id: "annotations",
     title: "Annotations",
-    summary: "An annotation is a remark attached to a todo.",
-    steps: [
-      "Open a todo and find Annotation.",
-      "Write your remark and save it.",
-      "Edit or clear it whenever you like.",
-    ],
+    summary: "A short remark pinned to a todo.",
+    steps: ["Open a todo and find Annotation.", "Write your remark and save it.", "Edit or clear it any time."],
   },
   {
-    id: "help-planning",
+    id: "planning",
     title: "Planning",
-    summary: "Planning fields record when work starts and ends and how long it takes.",
+    summary: "When work starts, ends and how long it takes.",
     steps: [
-      "Set Start date for when work is planned to begin and Expected end for when you aim to finish.",
-      "Actual end records when the work was really finished.",
-      "Enter Planned effort (h) to track how much work it takes.",
+      "Set Start date and Expected end.",
+      "Actual end is filled when you finish.",
+      "Add Planned effort (h) to track workload.",
     ],
   },
   {
-    id: "help-comments-activity",
+    id: "comments-activity",
     title: "Comments and activity",
-    summary: "Each todo has a thread of comments and activity.",
+    summary: "Every todo has its own thread.",
     steps: [
       "Open a todo and find Thread.",
-      "Write in New comment and choose Post comment.",
-      "Use Edit comment to fix a comment; changes to the todo appear in the same thread.",
+      "Write a comment and post it.",
+      "Changes to the todo show up in the same thread.",
     ],
   },
   {
-    id: "help-dark-mode",
-    title: "Dark mode",
-    summary: "Switch between light and dark appearance at any time.",
+    id: "theme",
+    title: "Theme and wallpaper",
+    summary: "Colours follow your wallpaper.",
     steps: [
-      "Find the theme toggle in the page header.",
-      "Select it to change the appearance.",
-      "Your choice is remembered on this device.",
+      "Choose Appearance (the palette button) in the rail.",
+      "Pick a theme, or set wallpaper, style and mode one by one.",
+      "Every colour in the app follows the wallpaper.",
     ],
   },
   {
-    id: "help-api-keys",
-    title: "API keys and Connect Claude",
-    summary: "API keys let other tools, including Claude, work with your todos.",
+    id: "api-keys",
+    title: "API keys and Claude",
+    summary: "Let Claude and other tools work with your todos.",
     steps: [
-      "Open Settings.",
-      "Enter a Key name and create a key; copy it straight away.",
-      "Follow Connect Claude on the Settings page to link Claude to your account.",
+      "Open Settings and create an API key.",
+      "Copy the key straight away; it is shown once.",
+      "Follow Connect Claude to add the MCP server.",
     ],
   },
 ];
 
+const SHORTCUTS = [
+  { key: "N", action: "New todo" },
+  { key: "/", action: "Search todos" },
+  { key: "?", action: "Open Help" },
+  { key: "Esc", action: "Close panel or dialog" },
+];
+
+function matches(topic: HelpTopic, needle: string): boolean {
+  if (needle === "") return true;
+  return [topic.title, topic.summary, ...topic.steps].join(" ").toLowerCase().includes(needle);
+}
+
 export default function HelpPage() {
   const [, navigate] = useLocation();
   const [shortcuts, setShortcuts] = useShortcutsEnabled();
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState(TOPICS[0].id);
+
+  const needle = query.trim().toLowerCase();
+  const visible = TOPICS.filter((t) => matches(t, needle));
+  // A search can filter the open topic out of the nav; the article then follows the first topic that is left.
+  const current = visible.find((t) => t.id === selected) ?? visible[0];
 
   function retakeTour() {
     requestTour();
@@ -153,74 +170,68 @@ export default function HelpPage() {
   }
 
   return (
-    <article className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Help</h1>
-        <p className="text-[var(--color-muted-foreground)]">How each part of the app works, step by step.</p>
-        <div>
-          <Button type="button" variant="outline" onClick={retakeTour}>
-            Take the tour again
-          </Button>
-        </div>
+    <article className="plain hp">
+      <header className="hp-hero">
+        <h1 className="h hp-h1">Help</h1>
+        <label className="hp-search">
+          <Icon name="search" size={18} />
+          <span className="sr-only">Search help</span>
+          <input type="search" placeholder="Search help" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <Button type="button" variant="secondary" onClick={retakeTour}>
+          Take the tour
+        </Button>
       </header>
-      <nav aria-label="Help contents" className="card p-4">
-        <ul className="grid gap-1 text-sm sm:grid-cols-2">
-          {SECTIONS.map((s) => (
-            <li key={s.id}>
-              <a href={`#${s.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
-                {s.title}
-              </a>
+      <div className="hp-body">
+        <nav className="hp-nav" aria-label="Help topics">
+          {visible.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={t === current ? "hp-link on" : "hp-link"}
+              aria-current={t === current ? "true" : undefined}
+              data-testid={`help-link-${t.id}`}
+              onClick={() => setSelected(t.id)}
+            >
+              {t.title}
+            </button>
+          ))}
+        </nav>
+        <div className="hp-art" aria-live="polite">
+          {current ? (
+            <section key={current.id} data-testid={`help-${current.id}`} aria-labelledby={`help-${current.id}-title`}>
+              <h2 id={`help-${current.id}-title`}>{current.title}</h2>
+              <p>{current.summary}</p>
+              <ol>
+                {current.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </section>
+          ) : (
+            <p className="hp-none">No topics match. Try another word.</p>
+          )}
+        </div>
+      </div>
+      <section className="hp-keys" data-testid="help-shortcuts" aria-labelledby="help-shortcuts-title">
+        <div className="hp-kh">
+          <h2 id="help-shortcuts-title">Keyboard shortcuts</h2>
+          <Switch
+            label="Enabled"
+            aria-label="Keyboard shortcuts enabled"
+            checked={shortcuts}
+            onChange={(e) => setShortcuts(e.target.checked)}
+          />
+        </div>
+        <ul className="hp-kl">
+          {SHORTCUTS.map((s) => (
+            <li key={s.key} className="hp-key">
+              <kbd>{s.key}</kbd>
+              <span>{s.action}</span>
             </li>
           ))}
-          <li>
-            <a href="#help-shortcuts" className="inline-flex min-h-11 items-center underline underline-offset-4">
-              Keyboard shortcuts
-            </a>
-          </li>
         </ul>
-      </nav>
-      <section data-testid="help-shortcuts" aria-labelledby="help-shortcuts" className="card flex flex-col gap-2 p-4">
-        <h2 id="help-shortcuts" className="scroll-mt-4 text-lg font-semibold">
-          Keyboard shortcuts
-        </h2>
-        <ul className="list-disc space-y-1 pl-6">
-          <li>Press n to start a new todo.</li>
-          <li>Press / to search your todos.</li>
-          <li>Press ? to open this Help page.</li>
-        </ul>
-        <label className="inline-flex min-h-11 items-center gap-2">
-          <input type="checkbox" checked={shortcuts} onChange={(e) => setShortcuts(e.target.checked)} />
-          Enable keyboard shortcuts
-        </label>
       </section>
-      {SECTIONS.map((s) => (
-        <section key={s.id} data-testid={s.id} aria-labelledby={s.id} className="card flex flex-col gap-2 p-4">
-          <h2 id={s.id} className="scroll-mt-4 text-lg font-semibold">
-            {s.title}
-          </h2>
-          <p>{s.summary}</p>
-          <ol className="list-decimal space-y-1 pl-6">
-            {s.steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-          {s.id === "help-stages" && (
-            <p>
-              <Link href="/workflow" className="underline underline-offset-4">
-                Edit workflow stages
-              </Link>{" "}
-              (also under <Link href="/settings" className="underline underline-offset-4">Settings</Link>)
-            </p>
-          )}
-          {s.id === "help-api-keys" && (
-            <p>
-              <Link href="/settings" className="underline underline-offset-4">
-                Go to Settings
-              </Link>
-            </p>
-          )}
-        </section>
-      ))}
     </article>
   );
 }

@@ -2,11 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 
+import { Modal } from "@/components/ui/modal";
 import { useAppearance } from "@/hooks/useAppearance";
 import { api } from "@/lib/api";
 import { MODES, PRESETS, STYLES, type ModePref, type Style } from "@/lib/appearance";
+import { openNewTodo } from "@/lib/newTodo";
 import { THEMES } from "@/lib/wallpapers";
-import { PALETTE_EVENT, focusField, takePendingPaletteQuery } from "@/lib/useShortcuts";
+import { PALETTE_EVENT, takePendingPaletteQuery } from "@/lib/useShortcuts";
+import "./palette.css";
 
 const MODE_LABELS: Record<ModePref, string> = { dark: "Dark", light: "Light", auto: "Auto" };
 
@@ -19,6 +22,8 @@ interface Item {
 
 const STYLE_LABELS: Record<Style, string> = { solid: "Solid", glass: "Glass", material: "Material", terminal: "Terminal" };
 const MAX_TODO_RESULTS = 8;
+// Above the todo panel (z-40) and the tour card (z-50), as the palette always was; Modal's own default sits below both.
+const PALETTE_Z = 60;
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -27,31 +32,21 @@ export function CommandPalette() {
   const [location, navigate] = useLocation();
   const { appearance, setStyle, setWallpaper, setMode, setTheme, setBlur } = useAppearance();
   const inputRef = useRef<HTMLInputElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
   const listId = useId();
 
   const show = useCallback(() => {
-    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery(takePendingPaletteQuery());
     setActive(0);
     setOpen(true);
   }, []);
 
-  const close = useCallback(() => {
-    setOpen(false);
-    const el = returnFocus.current;
-    returnFocus.current = null;
-    requestAnimationFrame(() => el?.focus?.());
-  }, []);
+  // Modal puts focus back on whatever held it when the palette opened.
+  const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     window.addEventListener(PALETTE_EVENT, show);
     return () => window.removeEventListener(PALETTE_EVENT, show);
   }, [show]);
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
 
   const isCommand = query.startsWith(">");
   const term = (isCommand ? query.slice(1) : query).trim();
@@ -65,7 +60,7 @@ export function CommandPalette() {
   const commands = useMemo<Item[]>(() => {
     const goto = (path: string) => () => navigate(path);
     return [
-      { id: "new-todo", label: "New todo", run: () => void focusField("todo-input", navigate) },
+      { id: "new-todo", label: "New todo", run: openNewTodo },
       { id: "go-board", label: "Go to Board", run: goto("/board") },
       { id: "go-timeline", label: "Go to Timeline", run: goto("/timeline") },
       { id: "go-progress", label: "Go to Progress", run: goto("/progress") },
@@ -136,11 +131,9 @@ export function CommandPalette() {
     item.run();
   };
 
+  // Esc and Tab belong to Modal: it closes on Esc and keeps focus on the input.
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-    } else if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       if (items.length) setActive((i) => (i + 1) % items.length);
     } else if (e.key === "ArrowUp") {
@@ -149,9 +142,6 @@ export function CommandPalette() {
     } else if (e.key === "Enter") {
       e.preventDefault();
       runItem(items[active]);
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      inputRef.current?.focus();
     }
   };
 
@@ -165,54 +155,40 @@ export function CommandPalette() {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 p-4 pt-[15vh]"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
+    <Modal variant="palette" label="Command palette" initialFocus={inputRef} zIndex={PALETTE_Z} onClose={close}>
+      <input
+        ref={inputRef}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-activedescendant={items[active] ? `${listId}-${items[active].id}` : undefined}
+        aria-label="Search todos or type > for commands"
+        data-testid="command-palette-input"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKeyDown}
-        className="w-full max-w-lg overflow-hidden rounded-lg border border-[var(--color-input)] bg-[var(--color-background)] shadow-lg"
-      >
-        <input
-          ref={inputRef}
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={items[active] ? `${listId}-${items[active].id}` : undefined}
-          aria-label="Search todos or type > for commands"
-          data-testid="command-palette-input"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search todos, or type > for commands"
-          className="w-full border-b border-[var(--color-input)] bg-transparent px-4 py-3 text-sm outline-none"
-        />
-        <ul id={listId} role="listbox" aria-label="Results" className="max-h-72 overflow-y-auto p-1">
-          {items.map((item, i) => (
-            <li
-              key={item.id}
-              id={`${listId}-${item.id}`}
-              role="option"
-              aria-selected={i === active}
-              data-testid={`palette-item-${item.id}`}
-              onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => runItem(item)}
-              className={`flex cursor-pointer items-center justify-between rounded px-3 py-2 text-sm ${
-                i === active ? "bg-[var(--color-accent)] text-[var(--color-accent-foreground)]" : ""
-              }`}
-            >
-              <span className="truncate">{item.label}</span>
-              {item.hint && <span className="text-xs text-[var(--color-muted-foreground)]">{item.hint}</span>}
-            </li>
-          ))}
-        </ul>
-        {empty && <p className="px-4 py-3 text-sm text-[var(--color-muted-foreground)]">{empty}</p>}
-      </div>
-    </div>
+        placeholder="Search todos, or type > for commands"
+        className="inp pal-input"
+      />
+      <ul id={listId} role="listbox" aria-label="Results" className="pal-list">
+        {items.map((item, i) => (
+          <li
+            key={item.id}
+            id={`${listId}-${item.id}`}
+            role="option"
+            aria-selected={i === active}
+            data-testid={`palette-item-${item.id}`}
+            onMouseEnter={() => setActive(i)}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => runItem(item)}
+            className={i === active ? "mi on" : "mi"}
+          >
+            <span className="pal-label">{item.label}</span>
+            {item.hint && <span className="pal-hint">{item.hint}</span>}
+          </li>
+        ))}
+      </ul>
+      {empty && <p className="pal-empty">{empty}</p>}
+    </Modal>
   );
 }

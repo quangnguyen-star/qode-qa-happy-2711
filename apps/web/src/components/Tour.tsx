@@ -11,6 +11,7 @@ import {
   type TourStep,
 } from "@/lib/tour";
 import { useShortcuts, useShortcutsEnabled } from "@/lib/useShortcuts";
+import "./tour.css";
 
 const AUTO_START_DELAY_MS = 600;
 const CARD_MARGIN = 16;
@@ -81,6 +82,7 @@ export function Tour() {
     };
   }, [step]);
 
+  // The card sits bottom-right, as in the design. It moves to the top only when that spot would cover the anchor.
   useLayoutEffect(() => {
     if (!rect) {
       setPlaceTop(false);
@@ -90,8 +92,7 @@ export function Tour() {
     const cardHeight = cardRef.current?.getBoundingClientRect().height ?? 0;
     const overlapsTop = CARD_MARGIN + cardHeight > rect.top;
     const overlapsBottom = viewport - CARD_MARGIN - cardHeight < rect.bottom;
-    const preferTop = rect.top + rect.height / 2 > viewport / 2;
-    setPlaceTop(preferTop ? !overlapsTop || overlapsBottom : overlapsBottom && !overlapsTop);
+    setPlaceTop(overlapsBottom && !overlapsTop);
   }, [rect, step]);
 
   useEffect(() => {
@@ -116,8 +117,8 @@ export function Tour() {
         <div
           aria-hidden="true"
           data-testid="tour-ring"
-          className="pointer-events-none fixed z-50 rounded-md ring-2 ring-[var(--color-ring)] ring-offset-2"
-          style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}
+          className="tour-ring"
+          style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
         />
       )}
       <div
@@ -126,18 +127,18 @@ export function Tour() {
         aria-label="Product tour"
         tabIndex={-1}
         data-placement={placeTop ? "top" : "bottom"}
-        className={`fixed right-4 ${placeTop ? "top-4" : "bottom-4"} z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border border-[var(--color-input)] bg-[var(--color-background)] p-4 shadow-lg`}
+        className="tour-card"
       >
-        <p className="text-xs text-[var(--color-muted-foreground)]">
+        <p className="tour-n">
           {index + 1} of {steps.length}
         </p>
-        <h2 className="text-base font-semibold">{step.title}</h2>
-        <p className="text-sm">{step.body}</p>
-        <div className="flex items-center justify-between gap-2">
+        <h2 className="h tour-title">{step.title}</h2>
+        <p className="tour-body">{step.body}</p>
+        <div className="tour-foot">
           <Button type="button" variant="ghost" size="sm" onClick={() => close("skipped")}>
             Skip
           </Button>
-          <div className="flex gap-2">
+          <div className="tour-nav">
             <Button
               type="button"
               variant="secondary"
