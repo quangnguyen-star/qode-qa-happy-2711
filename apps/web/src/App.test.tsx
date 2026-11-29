@@ -68,21 +68,25 @@ it("a session-expired event goes to /login with the current path as next", async
   );
 });
 
-it("signed out, the login page sits in the centred card with no rail or band", async () => {
+it("signed out, the login page sits in a top-aligned card beside a logo-only rail, with no band", async () => {
   boot("/login", { me: null });
   expect(await screen.findByLabelText("Email")).toBeInTheDocument();
-  expect(screen.getByRole("main")).toHaveClass("auth-card", "frame");
-  expect(screen.queryByTestId("rail")).toBeNull();
+  expect(screen.getByRole("main")).toHaveClass("card", "auth-card");
+  expect(screen.getByTestId("rail")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "qa-happy-2711" })).toBeInTheDocument();
+  expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
   expect(screen.queryByTestId("bell")).toBeNull();
+  expect(screen.queryByTestId("logout")).toBeNull();
 });
 
-it("signed in, the page renders in the attached panel under the band", async () => {
+it("signed in, the page scrolls under the band and the view switcher heads the todo views", async () => {
   boot("/settings");
   await screen.findByTestId("logout");
-  expect(screen.getByRole("main")).toHaveClass("att-bot");
+  expect(screen.getByRole("main")).toHaveClass("main");
   expect(screen.getByRole("main")).not.toHaveClass("auth-card");
   expect(screen.getByRole("region", { name: "Today" })).toBeInTheDocument();
+  expect(screen.queryByTestId("view-switcher")).toBeNull();
 });
 
 it("a signed-in reload never shows the signed-out card while the account loads", async () => {
@@ -94,9 +98,11 @@ it("a signed-in reload never shows the signed-out card while the account loads",
   expect(screen.getByRole("status", { name: "Loading your account" })).toBeInTheDocument();
   expect(screen.getByRole("main")).not.toHaveClass("auth-card");
   expect(screen.getByTestId("rail")).toBeInTheDocument();
+  expect(screen.queryByTestId("logout")).toBeNull();
   release();
   await screen.findByTestId("logout");
   expect(screen.getByRole("main")).not.toHaveClass("auth-card");
+  expect(screen.getByRole("link", { name: "Profile, Ada" })).toBeInTheDocument();
 });
 
 const DUNES_LIGHT: Appearance = {

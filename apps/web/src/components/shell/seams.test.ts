@@ -1,12 +1,14 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // The frame, rail, band, column and launcher are styled by separate files that each assume the others agree with
-// them. These pin what they have to share.
-const sheets = import.meta.glob<string>(["./*.css", "../../pages/launcher.css", "../../appearance.css"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+// them. These pin what they have to share. The sheets are read as plain text: a ?raw import is processed away under
+// this test setup, which left every assertion on their content failing.
+const here = dirname(fileURLToPath(import.meta.url));
+const paths = [...readdirSync(here).filter((f) => f.endsWith(".css")).map((f) => `./${f}`), "../../pages/launcher.css", "../../appearance.css"];
+const sheets: Record<string, string> = Object.fromEntries(paths.map((path) => [path, readFileSync(resolve(here, path), "utf8")]));
 const files = Object.entries(sheets);
 
 describe("shell stylesheets", () => {
@@ -35,11 +37,28 @@ describe("shell stylesheets", () => {
     for (const [name, css] of files) expect(css, name).not.toMatch(/\.s-(solid|glass|material|terminal)\b/);
   });
 
-  it("lets the rail's own 44px hit areas stand in for the base touch floor, so it fits at 390px", () => {
-    expect(sheets["./rail.css"]).toMatch(/\.rail \.rail-home,\s*\.rail \.rail-pill-btn,\s*\.rail \.rail-ctl\s*{\s*min-width: 0;\s*min-height: 0;/);
+  it("let the rail's controls keep the base 44px touch floor instead of opting out of it", () => {
+    expect(sheets["./rail.css"]).not.toMatch(/\.rail-(home|pill-btn|ctl|avatar)\b[^{}]*{[^}]*min-(width|height): 0\b/);
   });
 
-  it("hides a done item whole under Hide done, not just the row inside it", () => {
-    expect(sheets["../../pages/launcher.css"]).toMatch(/:root\[data-hide-done\] \.lh-item:has\(\[data-done="true"\]\)\s*{\s*display: none;/);
+  it("lay the frame out as a column of band and scrolling page, with no attached panels", () => {
+    const shell = sheets["./shell.css"];
+    expect(shell).not.toMatch(/\.att\b|\.att-|--band-h|data-panel/);
+    expect(shell).not.toMatch(/\.screen::before|\.desk-auth::before/);
+    expect(shell).toMatch(/\.screen\s*{[^}]*display: flex;[^}]*flex-direction: column;[^}]*margin: 10px 10px 10px 0;/);
+    expect(shell).toMatch(/\.main\s*{[^}]*overflow-y: auto;[^}]*padding: 20px max\(20px, calc\(\(100% - 1024px\) \/ 2\)\) 32px;/);
+  });
+
+  it("fit the desk to the window on desktop and let the page scroll with the window under 900px", () => {
+    const shell = sheets["./shell.css"];
+    const media = shell.slice(shell.indexOf("@media (max-width: 899px)"));
+    expect(shell.slice(0, shell.indexOf("@media (max-width: 899px)"))).toMatch(/\.desk\s*{[^}]*height: 100dvh;[^}]*overflow: hidden;/);
+    expect(media).toMatch(/\.desk\s*{\s*flex-direction: column;\s*height: auto;/);
+    expect(media).toMatch(/\.desk > \.screen\s*{[^}]*margin: 0 8px 8px;/);
+    expect(media).toMatch(/\.main\s*{[^}]*overflow: visible;[^}]*padding: 12px 12px 32px;/);
+  });
+
+  it("leave Hide done to the list, which hides done todos in script from the shell preferences", () => {
+    for (const name of ["./shell.css", "./rail.css", "./band.css", "./column.css"]) expect(sheets[name], name).not.toMatch(/data-hide-done/);
   });
 });

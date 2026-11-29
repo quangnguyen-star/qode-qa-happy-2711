@@ -1,45 +1,85 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProfileUser } from "@/lib/api";
+import { openNewTodo, resetNewTodoForTests } from "@/lib/newTodo";
 import { openCommandPalette } from "@/lib/useShortcuts";
 import { AppShell, type AppShellProps } from "./AppShell";
+import { PREFS_KEY } from "./shell/Drawer";
 import { useShellList } from "./shell/ShellContext";
+import { LAST_TODO_VIEW_KEY } from "./shell/ViewSwitcher";
+
+// The band is its own component: the shell's part is where it sits and the props it hands over.
+vi.mock("@/components/shell/TodayDashboard", () => ({
+  TodayDashboard: ({ group, scrolled }: { group: string; scrolled: boolean }) => (
+    <section aria-label="Today" data-group={group} data-scrolled={String(scrolled)} />
+  ),
+}));
 
 const user = { id: "u1", email: "a@example.com", displayName: "Ada" } as ProfileUser;
 
-function renderShell(path: string, onSignOut = vi.fn(), todos: unknown[] = [], props: Partial<AppShellProps> = {}) {
+function mountShell(path: string, onSignOut = vi.fn(), todos: unknown[] = [], props: Partial<AppShellProps> = {}) {
   const { hook } = memoryLocation({ path });
+  const { children = <h1>Content</h1>, ...rest } = props;
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(todos), { status: 200 })));
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Router hook={hook}>
-        <AppShell user={user} onSignOut={onSignOut} {...props}>
-          <h1>Content</h1>
+        <AppShell user={user} onSignOut={onSignOut} {...rest}>
+          {children}
         </AppShell>
       </Router>
     </QueryClientProvider>,
   );
+}
+
+function renderShell(path: string, onSignOut = vi.fn(), todos: unknown[] = [], props: Partial<AppShellProps> = {}) {
+  mountShell(path, onSignOut, todos, props);
   return onSignOut;
 }
 
 const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+const band = () => screen.getByRole("region", { name: "Today" });
+
+function PrefsProbe(): ReactNode {
+  const { prefs, togglePref } = useShellList();
+  return (
+    <>
+      <p data-testid="probe-hide-done">{String(prefs.hideDone)}</p>
+      <button type="button" onClick={() => togglePref("hideDone")}>
+        probe toggle
+      </button>
+    </>
+  );
+}
 
 describe("AppShell", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetNewTodoForTests();
+  });
 
   it("marks the current page and keeps the header testids", () => {
-    renderShell("/board");
-    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "List" })).not.toHaveAttribute("aria-current");
+    renderShell("/progress");
+    expect(screen.getByRole("link", { name: "Progress" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Todos" })).not.toHaveAttribute("aria-current");
     expect(screen.getByTestId("user-name")).toHaveTextContent("Ada");
     expect(screen.getByTestId("user-email")).toHaveClass("sr-only");
     expect(screen.queryByTestId("theme-toggle")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Shared with me" })).toBeInTheDocument();
+  });
+
+  it("keeps Todos current on all three todo views", () => {
+    for (const path of ["/", "/board", "/timeline"]) {
+      const { unmount } = mountShell(path);
+      expect(screen.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+      unmount();
+    }
   });
 
   it("shows the identity once and omits the email element without a display name", () => {
@@ -64,7 +104,7 @@ describe("AppShell", () => {
   it("renders the rail, today dashboard and a closed drawer", () => {
     renderShell("/board");
     expect(screen.getByTestId("rail")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Today" })).toBeInTheDocument();
+    expect(band()).toBeInTheDocument();
     expect(screen.queryByTestId("drawer")).toBeNull();
     expect(screen.queryByText("This week")).toBeNull();
   });
@@ -80,6 +120,38 @@ describe("AppShell", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByTestId("drawer")).toBeNull();
     expect(bell).toHaveFocus();
+  });
+
+  it("switches the drawer between its Notifications and Appearance tabs, and closes on the active one", async () => {
+    renderShell("/");
+    const bell = screen.getByTestId("bell");
+    const appearance = screen.getByTestId("appearance-toggle");
+    expect(appearance).toHaveAccessibleName("Appearance");
+
+    await userEvent.click(appearance);
+    expect(screen.getByTestId("drawer")).toBeInTheDocument();
+    expect(appearance).toHaveAttribute("aria-expanded", "true");
+    expect(bell).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(bell);
+    expect(screen.getByTestId("drawer")).toBeInTheDocument();
+    expect(bell).toHaveAttribute("aria-expanded", "true");
+    expect(appearance).toHaveAttribute("aria-expanded", "false");
+
+    await userEvent.click(bell);
+    expect(screen.queryByTestId("drawer")).toBeNull();
+
+    await userEvent.click(appearance);
+    await userEvent.click(appearance);
+    expect(screen.queryByTestId("drawer")).toBeNull();
+    expect(appearance).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes the drawer when the page changes", async () => {
+    renderShell("/");
+    await userEvent.click(screen.getByTestId("bell"));
+    await userEvent.click(screen.getByRole("link", { name: "Help" }));
+    expect(screen.queryByTestId("drawer")).toBeNull();
   });
 
   it("shows an unread dot for overdue todos and clears it", async () => {
@@ -110,7 +182,7 @@ describe("AppShell", () => {
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(nav).toHaveAttribute("data-tour", "view-switcher");
     const links = screen.getAllByRole("link").filter((l) => nav.contains(l));
-    expect(links.at(-1)).toHaveAccessibleName("Help");
+    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["Todos", "Progress", "Shared with me", "Settings", "Help"]);
     expect(links.at(-1)).toHaveAttribute("href", "/help");
     expect(links.at(-1)).toHaveAttribute("aria-current", "page");
   });
@@ -121,15 +193,16 @@ describe("AppShell", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("navigation", { name: "Primary" })).toHaveAttribute("data-open", "true");
     expect(document.title).toBe("Profile - qa-happy-2711");
   });
 
-  it("badges List with the overdue count and names it for screen readers", async () => {
+  it("badges Todos with the overdue count and names it for screen readers", async () => {
     renderShell("/", vi.fn(), [
       { id: "a", title: "A", done: false, dueDate: "2000-01-01", position: 1 },
       { id: "b", title: "B", done: false, dueDate: "2999-01-01", position: 2 },
     ]);
-    expect(await screen.findByRole("link", { name: "List, 1 overdue" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Todos, 1 overdue" })).toBeInTheDocument();
   });
 
   it("keeps the breadcrumb and identity in the DOM but visually hidden", () => {
@@ -140,44 +213,119 @@ describe("AppShell", () => {
     expect(screen.getByTestId("user-email")).toHaveClass("sr-only");
   });
 
-  it("puts the band and the page in panels attached to the screen", () => {
+  it("puts the band in the screen's flow above the page, which is the part that scrolls", () => {
     renderShell("/board");
     const screenEl = document.querySelector(".screen");
-    const band = screen.getByRole("region", { name: "Today" }).closest(".att-top");
-    expect(band).toHaveClass("att", "frame");
-    expect(band?.parentElement).toBe(screenEl);
+    expect(band().parentElement).toBe(screenEl);
     const main = screen.getByRole("main");
-    expect(main).toHaveClass("att", "att-bot", "frame");
+    expect(main).toHaveClass("main");
     expect(main).toHaveAttribute("tabindex", "-1");
     expect(main.parentElement).toBe(screenEl);
+    expect(follows(band(), main)).toBe(true);
     expect(screen.getByRole("heading", { name: "Content" })).toBeInTheDocument();
+    expect(document.querySelector(".att, .att-top, .att-bot, [data-panel]")).toBeNull();
   });
 
-  it.each([
-    ["/", "list"],
-    ["/board", "wide"],
-    ["/timeline", "wide"],
-    ["/progress", "wide"],
-    ["/workflow", "wide"],
-    ["/shared", "mid"],
-    ["/profile", "mid"],
-    ["/settings", "mid"],
-    ["/help", "mid"],
-    ["/nowhere", "mid"],
-  ])("sizes the page panel for %s as %s", (path, width) => {
-    renderShell(path);
-    expect(screen.getByRole("main")).toHaveAttribute("data-panel", width);
+  it("hands the band the page group: todos on the three todo views, other elsewhere", () => {
+    for (const [path, group] of [
+      ["/", "todos"],
+      ["/board", "todos"],
+      ["/timeline", "todos"],
+      ["/progress", "other"],
+      ["/shared", "other"],
+      ["/profile", "other"],
+      ["/settings", "other"],
+      ["/help", "other"],
+    ]) {
+      const { unmount } = mountShell(path);
+      expect(band()).toHaveAttribute("data-group", group);
+      unmount();
+    }
+  });
+
+  it("tells the band it has scrolled past 48px and not that it is back until 2px or less", () => {
+    renderShell("/");
+    const main = screen.getByRole("main");
+    const scrollTo = (top: number) => fireEvent.scroll(main, { target: { scrollTop: top } });
+    expect(band()).toHaveAttribute("data-scrolled", "false");
+    scrollTo(48);
+    expect(band()).toHaveAttribute("data-scrolled", "false");
+    scrollTo(60);
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+    scrollTo(20);
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+    scrollTo(3);
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+    scrollTo(2);
+    expect(band()).toHaveAttribute("data-scrolled", "false");
+    scrollTo(30);
+    expect(band()).toHaveAttribute("data-scrolled", "false");
+  });
+
+  it("scrolls the page back to the top and re-opens the band on every navigation", async () => {
+    renderShell("/");
+    const main = screen.getByRole("main");
+    fireEvent.scroll(main, { target: { scrollTop: 120 } });
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+    await userEvent.click(screen.getByRole("link", { name: "Progress" }));
+    expect(main.scrollTop).toBe(0);
+    expect(band()).toHaveAttribute("data-scrolled", "false");
+  });
+
+  it("shows the view switcher above the page on the three todo views and nowhere else", () => {
+    for (const path of ["/", "/board", "/timeline"]) {
+      const { unmount } = mountShell(path);
+      const tabs = screen.getByTestId("view-switcher");
+      expect(tabs).toHaveAttribute("role", "tablist");
+      expect(screen.getByRole("main")).toContainElement(tabs);
+      expect(follows(tabs, screen.getByRole("heading", { name: "Content" }))).toBe(true);
+      unmount();
+    }
+    for (const path of ["/progress", "/shared", "/profile", "/settings", "/workflow", "/help", "/nowhere"]) {
+      const { unmount } = mountShell(path);
+      expect(screen.queryByTestId("view-switcher")).toBeNull();
+      unmount();
+    }
+  });
+
+  it("sends the Todos item back to the todo view used last, and remembers it", async () => {
+    renderShell("/timeline");
+    await userEvent.click(screen.getByRole("link", { name: "Progress" }));
+    const todos = screen.getByRole("link", { name: "Todos" });
+    expect(todos).toHaveAttribute("href", "/timeline");
+    expect(todos).not.toHaveAttribute("aria-current");
+    expect(localStorage.getItem(LAST_TODO_VIEW_KEY)).toBe("/timeline");
+    await userEvent.click(todos);
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("Timeline");
+    expect(screen.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("starts the Todos item on the list for a user with no stored view", () => {
+    renderShell("/help");
+    expect(screen.getByRole("link", { name: "Todos" })).toHaveAttribute("href", "/");
+  });
+
+  it("switches todo views from the tabs", async () => {
+    renderShell("/");
+    await userEvent.click(screen.getByRole("tab", { name: "Board" }));
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("Board");
+    expect(document.title).toBe("Board - qa-happy-2711");
+  });
+
+  it("takes a New todo request made on another page to the list", () => {
+    renderShell("/board");
+    act(() => openNewTodo());
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("List");
   });
 
   it("orders rail, band, page and column in the DOM so Tab follows it", async () => {
     renderShell("/");
     await userEvent.click(screen.getByTestId("bell"));
     const rail = screen.getByTestId("rail");
-    const band = screen.getByRole("region", { name: "Today" });
     const main = screen.getByRole("main");
     const column = screen.getByTestId("drawer");
-    expect(follows(rail, band)).toBe(true);
-    expect(follows(band, main)).toBe(true);
+    expect(follows(rail, band())).toBe(true);
+    expect(follows(band(), main)).toBe(true);
     expect(follows(main, column)).toBe(true);
   });
 
@@ -193,37 +341,51 @@ describe("AppShell", () => {
     expect(document.querySelector(".screen")?.nextElementSibling).toBe(column);
   });
 
-  it("publishes the band height as --band-h", () => {
-    let notify: ResizeObserverCallback = () => undefined;
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(callback: ResizeObserverCallback) {
-          notify = callback;
-        }
-        observe = vi.fn();
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-      },
-    );
-    renderShell("/");
-    const band = screen.getByRole("region", { name: "Today" }).closest(".att-top") as HTMLElement;
-    const screenEl = document.querySelector(".screen") as HTMLElement;
-    const entry = (blockSize: number) => [{ target: band, borderBoxSize: [{ blockSize, inlineSize: 800 }] }] as unknown as ResizeObserverEntry[];
-    act(() => notify(entry(187.4), {} as ResizeObserver));
-    expect(screenEl.style.getPropertyValue("--band-h")).toBe("188px");
-    act(() => notify(entry(0), {} as ResizeObserver));
-    expect(screenEl.style.getPropertyValue("--band-h")).toBe("0px");
+  it("is the one source of Hide done for the list and the drawer, hidden for a new user", async () => {
+    renderShell("/", vi.fn(), [], { children: <PrefsProbe /> });
+    expect(screen.getByTestId("probe-hide-done")).toHaveTextContent("true");
+    await userEvent.click(screen.getByTestId("bell"));
+    expect(screen.getByTestId("toggle-hideDone")).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(screen.getByTestId("toggle-hideDone"));
+    expect(screen.getByTestId("probe-hide-done")).toHaveTextContent("false");
+    expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null")).toMatchObject({ hideDone: false });
+
+    await userEvent.click(screen.getByRole("button", { name: "probe toggle" }));
+    expect(screen.getByTestId("probe-hide-done")).toHaveTextContent("true");
+    expect(screen.getByTestId("toggle-hideDone")).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement).not.toHaveAttribute("data-hide-done");
   });
 
-  it("renders the signed-out card over Dusk with no rail, band or column", () => {
+  it("keeps a stored Hide done choice of showing done todos", () => {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ hideDone: false, focus: false, compact: false }));
+    renderShell("/", vi.fn(), [], { children: <PrefsProbe /> });
+    expect(screen.getByTestId("probe-hide-done")).toHaveTextContent("false");
+  });
+
+  it("hides the band in focus mode and brings it back", async () => {
+    renderShell("/");
+    await userEvent.click(screen.getByTestId("bell"));
+    await userEvent.click(screen.getByTestId("toggle-focus"));
+    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    await userEvent.click(screen.getByTestId("toggle-focus"));
+    expect(band()).toBeInTheDocument();
+  });
+
+  it("renders the signed-out card top-aligned on Dusk beside a logo-only rail, with no band", () => {
     renderShell("/login", vi.fn(), [], { user: null });
-    expect(screen.getByRole("main")).toHaveClass("auth-card", "frame");
+    const main = screen.getByRole("main");
+    expect(main).toHaveClass("card", "auth-card");
+    expect(main.parentElement).toHaveClass("main");
     expect(document.querySelector(".desk")).toHaveClass("desk-auth", "wp-dusk");
     expect(screen.getByRole("heading", { name: "Content" })).toBeInTheDocument();
-    expect(screen.queryByTestId("rail")).toBeNull();
+    expect(screen.getByTestId("rail")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "qa-happy-2711" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "qa-happy-2711 home" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    for (const testId of ["bell", "appearance-toggle", "logout", "rail-clock", "view-switcher"]) expect(screen.queryByTestId(testId)).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Profile/ })).toBeNull();
     expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
-    expect(screen.queryByTestId("bell")).toBeNull();
     expect(screen.queryByTestId("breadcrumb")).toBeNull();
     expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main");
   });
@@ -231,10 +393,12 @@ describe("AppShell", () => {
   it("keeps the signed-in chrome while the account loads instead of flashing the card", () => {
     renderShell("/", vi.fn(), [], { user: null, authLoading: true });
     expect(screen.getByTestId("rail")).toBeInTheDocument();
-    expect(screen.getByRole("main")).toHaveClass("att-bot");
+    expect(screen.getByRole("main")).toHaveClass("main");
     expect(screen.getByRole("main")).not.toHaveClass("auth-card");
     expect(document.querySelector(".desk")).not.toHaveClass("desk-auth");
     expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    expect(screen.queryByTestId("bell")).toBeNull();
+    expect(screen.queryByTestId("view-switcher")).toBeNull();
   });
 
   it("shares the selected list with pages through the shell context", () => {

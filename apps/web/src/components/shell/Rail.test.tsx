@@ -1,5 +1,8 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRef } from "react";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -7,33 +10,35 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Rail, type RailItem, type RailProps } from "./Rail";
 
 const ITEMS: RailItem[] = [
-  { href: "/", label: "List" },
-  { href: "/board", label: "Board" },
-  { href: "/timeline", label: "Timeline" },
-  { href: "/progress", label: "Progress" },
-  { href: "/shared", label: "Shared with me" },
-  { href: "/profile", label: "Profile" },
-  { href: "/settings", label: "Settings" },
-  { href: "/help", label: "Help" },
+  { href: "/", label: "Todos", icon: "checklist" },
+  { href: "/progress", label: "Progress", icon: "trending_up" },
+  { href: "/shared", label: "Shared with me", icon: "group" },
+  { href: "/settings", label: "Settings", icon: "hub" },
+  { href: "/help", label: "Help", icon: "help" },
 ];
 
-const isActive = (href: string, location: string) => (href === "/" ? location === "/" : location === href || location.startsWith(`${href}/`));
+const TODO_VIEWS = ["/", "/board", "/timeline"];
+
+// Todos is current on all three todo views, as AppShell decides it.
+const isActive = (href: string, location: string) =>
+  TODO_VIEWS.includes(href) ? TODO_VIEWS.includes(location) : location === href || location.startsWith(`${href}/`);
+
+const ADA = { displayName: "Ada", email: "a@example.com" };
 
 function renderRail(over: Partial<RailProps> & { path?: string } = {}) {
   const { path = "/", ...props } = over;
   const { hook } = memoryLocation({ path });
-  const handlers = { onBell: vi.fn(), onMenu: vi.fn(), onSignOut: vi.fn() };
+  const handlers = { onBell: vi.fn(), onAppearance: vi.fn(), onMenu: vi.fn(), onSignOut: vi.fn() };
   const { unmount } = render(
     <Router hook={hook}>
       <Rail
         items={ITEMS}
         location={path}
         isActive={isActive}
-        title="List"
-        overdueCount={0}
         signedIn
+        user={ADA}
         unread={0}
-        drawerOpen={false}
+        drawerTab={null}
         bellRef={createRef<HTMLButtonElement>()}
         menuOpen={false}
         signingOut={false}
@@ -46,72 +51,75 @@ function renderRail(over: Partial<RailProps> & { path?: string } = {}) {
 }
 
 const nav = () => screen.getByRole("navigation", { name: "Primary" });
+const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+// The stylesheet is read as plain text: a ?raw import is processed away under this test setup.
+const railCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "rail.css"), "utf8");
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe("Rail", () => {
-  it("renders nothing when signed out", () => {
-    renderRail({ signedIn: false });
-    expect(screen.queryByTestId("rail")).toBeNull();
-    expect(screen.queryByRole("link", { name: "qa-happy-2711 home" })).toBeNull();
+  it("shows only the logo when signed out", () => {
+    renderRail({ signedIn: false, user: null });
+    const rail = screen.getByTestId("rail");
+    expect(rail).toHaveAccessibleName("Rail");
+    expect(within(rail).getByRole("img", { name: "qa-happy-2711" })).toBeInTheDocument();
+    expect(within(rail).queryAllByRole("link")).toEqual([]);
+    expect(within(rail).queryAllByRole("button")).toEqual([]);
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    expect(screen.queryByTestId("rail-clock")).toBeNull();
   });
 
-  it("links the star home and keeps the Primary landmark anchors", () => {
+  it("links the logo home and keeps the Primary landmark anchor for the tour", () => {
     renderRail();
     expect(screen.getByRole("link", { name: "qa-happy-2711 home" })).toHaveAttribute("href", "/");
     expect(nav()).toHaveAttribute("data-tour", "view-switcher");
-    expect(nav()).toBe(screen.getByTestId("view-switcher"));
   });
 
-  it("puts the first four items in the pill and the rest after the dots", () => {
-    renderRail({ path: "/board" });
-    const pill = nav().querySelector(".rail-pill") as HTMLElement;
-    expect(within(pill).getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual(["List", "Board", "Timeline", "Progress"]);
-    const more = nav().querySelector(".rail-more") as HTMLElement;
-    expect(within(more).getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual(["Shared with me", "Profile", "Settings", "Help"]);
-    expect(within(more).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
-    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "List" })).not.toHaveAttribute("aria-current");
-  });
-
-  it("marks a secondary link current and leaves the pill unmarked", () => {
-    renderRail({ path: "/settings", title: "Settings" });
-    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
-    expect(nav().querySelectorAll(".rail-pill [aria-current]")).toHaveLength(0);
+  it("holds Todos, Progress, Shared with me, Settings and Help in the Primary nav, as links", () => {
+    renderRail();
     const links = within(nav()).getAllByRole("link");
-    expect(links.at(-1)).toHaveAccessibleName("Help");
+    expect(links.map((l) => l.getAttribute("aria-label"))).toEqual(["Todos", "Progress", "Shared with me", "Settings", "Help"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/", "/progress", "/shared", "/settings", "/help"]);
+    expect(links.map((l) => l.getAttribute("title"))).toEqual(["Todos", "Progress", "Shared with me", "Settings", "Help"]);
+    for (const left of ["Board", "Timeline", "Profile"]) expect(within(nav()).queryByRole("link", { name: left })).toBeNull();
+    expect(nav().querySelector(".rail-dots, #rail-more")).toBeNull();
   });
 
-  it("draws three hidden dots and lights the first only on one of the four views", () => {
-    const { unmount } = renderRail({ path: "/timeline", title: "Timeline" });
-    const dots = () => nav().querySelectorAll(".rail-dots i");
-    expect(nav().querySelector(".rail-dots")).toHaveAttribute("aria-hidden", "true");
-    expect(dots()).toHaveLength(3);
-    expect(dots()[0]).toHaveClass("on");
-    expect(dots()[1]).not.toHaveClass("on");
-    unmount();
-    renderRail({ path: "/profile" });
-    expect(nav().querySelector(".rail-dots i.on")).toBeNull();
+  it.each(["/", "/board", "/timeline"])("marks Todos current on %s and nothing else", (path) => {
+    renderRail({ path });
+    expect(screen.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+    expect(nav().querySelectorAll("[aria-current]")).toHaveLength(1);
   });
 
-  it("badges List with the overdue count and names it for screen readers", () => {
-    renderRail({ overdueCount: 3 });
-    const list = screen.getByRole("link", { name: "List, 3 overdue" });
-    expect(list.querySelector(".rail-overdue")).toHaveTextContent("3");
-    expect(list.querySelector(".rail-overdue")).toHaveAttribute("aria-hidden", "true");
+  it("marks another page current and leaves Todos unmarked", () => {
+    renderRail({ path: "/settings" });
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Todos" })).not.toHaveAttribute("aria-current");
   });
 
-  it("has no badge and a plain List name when nothing is overdue", () => {
-    renderRail({ overdueCount: 0 });
-    expect(screen.getByRole("link", { name: "List" }).querySelector(".rail-overdue")).toBeNull();
+  it("follows the href it is given for Todos, so the link can return to the last todo view", () => {
+    renderRail({ path: "/progress", items: [{ ...ITEMS[0], href: "/timeline" }, ...ITEMS.slice(1)] });
+    expect(screen.getByRole("link", { name: "Todos" })).toHaveAttribute("href", "/timeline");
   });
 
-  it("shows the vertical label as qa-happy and the page title", () => {
-    renderRail({ path: "/board", title: "Board" });
-    const label = screen.getByText("qa-happy · Board");
-    expect(label).toHaveAttribute("aria-hidden", "true");
+  it("badges Todos with the overdue count and names it for screen readers", () => {
+    renderRail({ items: [{ ...ITEMS[0], overdue: 3 }, ...ITEMS.slice(1)] });
+    const todos = screen.getByRole("link", { name: "Todos, 3 overdue" });
+    expect(todos.querySelector(".rail-overdue")).toHaveTextContent("3");
+    expect(todos.querySelector(".rail-overdue")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("has no badge and a plain Todos name when nothing is overdue", () => {
+    renderRail({ items: [{ ...ITEMS[0], overdue: 0 }, ...ITEMS.slice(1)] });
+    expect(screen.getByRole("link", { name: "Todos" }).querySelector(".rail-overdue")).toBeNull();
+  });
+
+  it("shows the vertical label as the app name, hidden from screen readers", () => {
+    renderRail();
+    expect(screen.getByText("qa-happy-2711")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("signs out and disables the button while signing out", async () => {
@@ -126,16 +134,34 @@ describe("Rail", () => {
     expect(screen.getByTestId("logout")).toBeDisabled();
   });
 
-  it("shows the bell with an unread dot and opens the drawer", async () => {
-    const { onBell } = renderRail({ unread: 2, drawerOpen: true });
+  it("has an Appearance button that reports its tab and opens it", async () => {
+    const { onAppearance, unmount } = renderRail({ drawerTab: "appearance" });
+    const button = screen.getByRole("button", { name: "Appearance" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAttribute("aria-controls", "shell-drawer");
+    await userEvent.click(button);
+    expect(onAppearance).toHaveBeenCalledTimes(1);
+    unmount();
+    renderRail({ drawerTab: "notes" });
+    expect(screen.getByRole("button", { name: "Appearance" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows the bell with an unread dot and opens the Notifications tab", async () => {
+    const { onBell, onAppearance } = renderRail({ unread: 2, drawerTab: "notes" });
     const bell = screen.getByRole("button", { name: "Notifications, 2 unread" });
     expect(bell).toBe(screen.getByTestId("bell"));
     expect(bell).toHaveAttribute("aria-controls", "shell-drawer");
     expect(bell).toHaveAttribute("aria-expanded", "true");
-    expect(bell).toHaveClass("rail-ctl-on");
+    expect(screen.getByRole("button", { name: "Appearance" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("bell-dot")).toBeInTheDocument();
     await userEvent.click(bell);
     expect(onBell).toHaveBeenCalledTimes(1);
+    expect(onAppearance).not.toHaveBeenCalled();
+  });
+
+  it("leaves the bell collapsed while the Appearance tab is the open one", () => {
+    renderRail({ drawerTab: "appearance" });
+    expect(screen.getByTestId("bell")).toHaveAttribute("aria-expanded", "false");
   });
 
   it("omits the unread dot when everything is read", () => {
@@ -144,44 +170,100 @@ describe("Rail", () => {
     expect(screen.queryByTestId("bell-dot")).toBeNull();
   });
 
-  it("shows a stacked HH and MM clock that ticks every 30 seconds", () => {
+  it("ends in an avatar link to the profile, named for the user", () => {
+    renderRail();
+    const avatar = screen.getByRole("link", { name: "Profile, Ada" });
+    expect(avatar).toHaveAttribute("href", "/profile");
+    expect(avatar).toHaveAttribute("title", "Profile");
+    expect(avatar).toHaveTextContent("A");
+    expect(avatar).not.toHaveAttribute("aria-current");
+    expect(within(nav()).queryByRole("link", { name: /^Profile/ })).toBeNull();
+  });
+
+  it("marks the avatar current on the profile page", () => {
+    renderRail({ path: "/profile" });
+    expect(screen.getByRole("link", { name: "Profile, Ada" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("falls back to the email, then to a question mark, for the avatar", () => {
+    const { unmount } = renderRail({ user: { displayName: null, email: "zed@example.com" } });
+    expect(screen.getByRole("link", { name: "Profile, zed@example.com" })).toHaveTextContent("Z");
+    unmount();
+    renderRail({ user: null });
+    expect(screen.getByRole("link", { name: "Profile" })).toHaveTextContent("?");
+  });
+
+  it("lays the controls out top to bottom as the design does", () => {
+    renderRail();
+    const order = [
+      screen.getByRole("link", { name: "qa-happy-2711 home" }),
+      screen.getByTestId("menu-toggle"),
+      nav(),
+      screen.getByTestId("rail-clock"),
+      screen.getByRole("button", { name: "Appearance" }),
+      screen.getByTestId("bell"),
+      screen.getByRole("link", { name: "Profile, Ada" }),
+      screen.getByTestId("logout"),
+    ];
+    for (let i = 1; i < order.length; i += 1) expect(follows(order[i - 1], order[i]), `${i}`).toBe(true);
+  });
+
+  it("shows a stacked HH and MM clock, named by the time, that ticks every 30 seconds", () => {
     vi.useFakeTimers({ now: new Date(2026, 10, 28, 11, 6, 50) });
     renderRail();
     const clock = screen.getByTestId("rail-clock");
-    expect(clock).toHaveAttribute("aria-label", expect.stringMatching(/28, 11:06$/));
+    expect(clock).toHaveAttribute("aria-label", "11:06");
     expect([...clock.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["11", "06"]);
+    expect(clock.querySelector("svg")).toBeNull();
     act(() => {
       vi.advanceTimersByTime(30_000);
     });
-    expect(clock).toHaveAttribute("aria-label", expect.stringMatching(/28, 11:07$/));
+    expect(clock).toHaveAttribute("aria-label", "11:07");
     expect([...clock.querySelectorAll("span")].map((s) => s.textContent)).toEqual(["11", "07"]);
   });
 });
 
 describe("Rail under 900px", () => {
-  it("keeps a menu toggle that reports and flips the secondary links", async () => {
+  it("keeps a menu toggle that reports and flips the Primary nav", async () => {
     const { onMenu } = renderRail({ menuOpen: false });
     const toggle = screen.getByTestId("menu-toggle");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveAccessibleName("Open menu");
-    expect(toggle).toHaveAttribute("aria-controls", "rail-more");
-    expect(nav().querySelector("#rail-more")).toHaveAttribute("data-open", "false");
+    expect(toggle).toHaveAttribute("aria-controls", "primary-nav");
+    expect(nav()).toHaveAttribute("id", "primary-nav");
+    expect(nav()).toHaveAttribute("data-open", "false");
     await userEvent.click(toggle);
     expect(onMenu).toHaveBeenCalledTimes(1);
   });
 
-  it("marks the secondary links open when the menu is open", () => {
+  it("marks the nav open when the menu is open", () => {
     renderRail({ menuOpen: true });
     expect(screen.getByTestId("menu-toggle")).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("menu-toggle")).toHaveAccessibleName("Close menu");
-    expect(nav().querySelector("#rail-more")).toHaveAttribute("data-open", "true");
+    expect(nav()).toHaveAttribute("data-open", "true");
   });
 
-  it("hides dots, label and clock and turns the pill horizontal in CSS", async () => {
-    const css = (await import("./rail.css?raw")).default;
-    const media = css.slice(css.indexOf("@media (max-width: 899px)"));
-    expect(media).toMatch(/\.rail \.rail-dots,\s*\.rail \.rail-vt,\s*\.rail \.rail-clock\s*{\s*display: none;/);
-    expect(media).toMatch(/\.rail \.rail-pill\s*{\s*flex-direction: row;/);
-    expect(media).toMatch(/\.rail \.rail-more\[data-open="true"\]\s*{\s*display: flex;/);
+  it("turns the rail into a top row, closes the nav behind the toggle and hides the label and clock in CSS", () => {
+    const media = railCss.slice(railCss.indexOf("@media (max-width: 899px)"));
+    expect(media).toMatch(/aside\.rail\s*{\s*flex-direction: row;\s*flex-wrap: wrap;\s*width: auto;\s*padding: 4px 8px;/);
+    expect(media).toMatch(/border-bottom: 1px solid var\(--line\)/);
+    expect(media).toMatch(/\.rail \.rail-menu-toggle\s*{\s*display: inline-flex;/);
+    expect(media).toMatch(/\.rail \.rail-pill\s*{\s*display: none;/);
+    expect(media).toMatch(/\.rail \.rail-pill\[data-open="true"\]\s*{\s*display: flex;\s*flex-direction: row;\s*flex-wrap: wrap;\s*order: 10;\s*width: 100%;/);
+    expect(media).toMatch(/\.rail \.rail-label,\s*\.rail \.rail-clock\s*{\s*display: none;/);
+  });
+});
+
+describe("rail.css", () => {
+  it("is the design's 56px transparent column with a 34px nav pill and 44px controls", () => {
+    expect(railCss).toMatch(/aside\.rail\s*{[^}]*width: 56px;[^}]*padding: 12px 0 14px;[^}]*background: transparent;/);
+    expect(railCss).toMatch(/\.rail \.rail-pill-btn\s*{\s*width: 34px;\s*height: 34px;/);
+    expect(railCss).toMatch(/\.rail \.rail-ctl\s*{\s*width: 44px;\s*height: 44px;/);
+    expect(railCss).toMatch(/\.rail \.rail-home\s*{[^}]*width: 36px;[^}]*height: 36px;[^}]*border-radius: 12px;/);
+  });
+
+  it("drops the short-window label and clock at the design's heights, on desktop only", () => {
+    expect(railCss).toMatch(/@media \(min-width: 900px\) and \(max-height: 720px\)\s*{\s*\.rail \.rail-label\s*{\s*display: none;/);
+    expect(railCss).toMatch(/@media \(min-width: 900px\) and \(max-height: 600px\)\s*{\s*\.rail \.rail-clock\s*{\s*display: none;[^@]*gap: 6px;/);
   });
 });

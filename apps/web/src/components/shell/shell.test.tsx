@@ -200,10 +200,23 @@ describe("useShellPrefs", () => {
     expect(JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null")).toEqual({ hideDone: true, focus: false, compact: false });
   });
 
-  it("falls back to the defaults when the stored value is unreadable", () => {
+  it("falls back to the defaults, with done todos hidden, when the stored value is unreadable", () => {
     localStorage.setItem(PREFS_KEY, "not json");
     const { result } = renderHook(() => useShellPrefs());
-    expect(result.current.prefs).toEqual({ hideDone: false, focus: false, compact: false });
+    expect(result.current.prefs).toEqual({ hideDone: true, focus: false, compact: false });
+  });
+
+  it("hides done todos for a user with no stored choice and keeps a stored choice either way", () => {
+    const { result, unmount } = renderHook(() => useShellPrefs());
+    expect(result.current.prefs.hideDone).toBe(true);
+    unmount();
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ hideDone: false, focus: false, compact: false }));
+    expect(renderHook(() => useShellPrefs()).result.current.prefs.hideDone).toBe(false);
+  });
+
+  it("no longer puts data-hide-done on the document", () => {
+    renderHook(() => useShellPrefs());
+    expect(document.documentElement).not.toHaveAttribute("data-hide-done");
   });
 
   it("toggles a preference onto the document and into storage", () => {

@@ -92,13 +92,14 @@ export interface ShellPrefs {
 }
 
 export const PREFS_KEY = "shell:prefs:v1";
-const DEFAULT_PREFS: ShellPrefs = { hideDone: false, focus: false, compact: false };
+/** Done todos start hidden: a user with no stored choice gets that, a stored choice either way is kept. */
+const DEFAULT_PREFS: ShellPrefs = { hideDone: true, focus: false, compact: false };
 
 /** Reads only the keys this version owns: a stale `blur` from before Blur moved to the server is ignored. */
 function loadPrefs(): ShellPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
-    return { hideDone: raw.hideDone === true, focus: raw.focus === true, compact: raw.compact === true };
+    return { hideDone: typeof raw.hideDone === "boolean" ? raw.hideDone : DEFAULT_PREFS.hideDone, focus: raw.focus === true, compact: raw.compact === true };
   } catch {
     return DEFAULT_PREFS;
   }
@@ -108,7 +109,6 @@ export function useShellPrefs() {
   const [prefs, setPrefs] = useState<ShellPrefs>(loadPrefs);
   useEffect(() => {
     const root = document.documentElement;
-    root.toggleAttribute("data-hide-done", prefs.hideDone);
     root.toggleAttribute("data-focus", prefs.focus);
     root.toggleAttribute("data-compact", prefs.compact);
     try {
@@ -117,7 +117,7 @@ export function useShellPrefs() {
       /* preference stays in memory only */
     }
   }, [prefs]);
-  const toggle = (key: keyof ShellPrefs) => setPrefs((p) => ({ ...p, [key]: !p[key] }));
+  const toggle = useCallback((key: keyof ShellPrefs) => setPrefs((p) => ({ ...p, [key]: !p[key] })), []);
   return { prefs, toggle };
 }
 
@@ -129,6 +129,7 @@ export interface DrawerProps {
   onClear: () => void;
   prefs: ShellPrefs;
   onTogglePref: (key: keyof ShellPrefs) => void;
+  tab?: "notes" | "appearance";
   /** Mount point for the Appearance panel. */
   children?: ReactNode;
 }

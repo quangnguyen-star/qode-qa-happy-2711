@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ShellListProvider, useShellList } from "./ShellContext";
 
 function Probe() {
@@ -60,5 +60,52 @@ describe("useShellList", () => {
     act(() => screen.getByRole("button", { name: "same" }).click());
     expect(renders).toBe(afterFirst);
     expect(new Set(seen).size).toBe(1);
+  });
+});
+
+describe("shell preferences", () => {
+  function Prefs() {
+    const { prefs, togglePref } = useShellList();
+    return (
+      <>
+        <p data-testid="prefs">{[prefs.hideDone, prefs.focus, prefs.compact].join(",")}</p>
+        <button type="button" onClick={() => togglePref("hideDone")}>
+          hide
+        </button>
+      </>
+    );
+  }
+
+  it("reads everything off and ignores togglePref outside a provider", () => {
+    render(<Prefs />);
+    expect(screen.getByTestId("prefs")).toHaveTextContent("false,false,false");
+    act(() => screen.getByRole("button", { name: "hide" }).click());
+    expect(screen.getByTestId("prefs")).toHaveTextContent("false,false,false");
+  });
+
+  it("republishes the preferences AppShell owns and forwards a toggle to it", () => {
+    const onTogglePref = vi.fn();
+    render(
+      <ShellListProvider prefs={{ hideDone: true, focus: false, compact: true }} onTogglePref={onTogglePref}>
+        <Prefs />
+      </ShellListProvider>,
+    );
+    expect(screen.getByTestId("prefs")).toHaveTextContent("true,false,true");
+    act(() => screen.getByRole("button", { name: "hide" }).click());
+    expect(onTogglePref).toHaveBeenCalledWith("hideDone");
+  });
+
+  it("follows the preferences when they change", () => {
+    const { rerender } = render(
+      <ShellListProvider prefs={{ hideDone: true, focus: false, compact: false }}>
+        <Prefs />
+      </ShellListProvider>,
+    );
+    rerender(
+      <ShellListProvider prefs={{ hideDone: false, focus: true, compact: false }}>
+        <Prefs />
+      </ShellListProvider>,
+    );
+    expect(screen.getByTestId("prefs")).toHaveTextContent("false,true,false");
   });
 });

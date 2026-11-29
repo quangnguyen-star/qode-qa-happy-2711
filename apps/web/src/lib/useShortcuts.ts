@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import { openNewTodo } from "./newTodo";
 
 const STORAGE_KEY = "shortcuts:disabled";
 const CHANGE_EVENT = "app:shortcuts-changed";
@@ -24,9 +25,19 @@ export function takePendingPaletteQuery(): string {
   return query;
 }
 
-// Focuses a field by testid, going to the list page first when it is not on screen.
+// A field is on screen when neither it nor an ancestor is hidden: the list page can render a search more than once.
+function isRendered(el: HTMLElement): boolean {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    if (node.hidden || node.hasAttribute("inert")) return false;
+    const style = getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+  }
+  return true;
+}
+
+// Focuses the visible field with this testid, going to the list page first when none is on screen.
 export function focusField(testId: string, navigate: (to: string) => void): number | undefined {
-  const find = () => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  const find = () => Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${testId}"]`)).find(isRendered);
   const el = find();
   if (el) {
     el.focus();
@@ -73,7 +84,7 @@ function isEditable(target: EventTarget | null): boolean {
   return target.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], [role='combobox']") !== null;
 }
 
-// Single-key shortcuts: n focuses the new todo field, / the search field, ? opens Help.
+// Single-key shortcuts: n opens the New todo modal, / focuses the search field, ? opens Help.
 export function useShortcuts(active: boolean): void {
   const [, navigate] = useLocation();
 
@@ -92,7 +103,7 @@ export function useShortcuts(active: boolean): void {
       if (document.querySelector(MODAL_DIALOG)) return;
       if (e.key === "n") {
         e.preventDefault();
-        timer = focusField("todo-input", navigate);
+        openNewTodo();
       } else if (e.key === "/") {
         e.preventDefault();
         timer = focusField("todo-search", navigate);

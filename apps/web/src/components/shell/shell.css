@@ -1,43 +1,37 @@
-/* Shell layout only: the desk, the screen and the panels attached to it. Colours come from theme tokens;
-   appearance lives in appearance.css. The rail, band and column style themselves in their own files. */
+/* Shell layout only: the desk, the screen and the page that scrolls inside it. Colours come from theme tokens;
+   appearance lives in appearance.css. The rail, band and column style themselves in their own files.
+   Reference: docs/design/whole-app/Main.dc.html (CSS lines 39-80, 190-191, 305-309). */
 
-/* The desk fills the window in the frame colour; the wallpaper lives inside the inset screen. */
+/* The desk is the window: rail | screen | column in the frame colour. At desktop widths it is exactly as tall as the
+   window and only the page inside the screen scrolls. */
 .desk {
   --c-over: var(--due-over, #ff9c9c);
   --c-today: var(--due-today, #ffd27a);
   position: relative;
   display: flex;
   box-sizing: border-box;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: clip;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
   background-color: var(--frame);
-  background-size: cover;
-  background-position: center;
 }
 
-/* Rail and column are frames without needing the class, so Glass blurs them whatever their markup carries. */
-.desk > .rail,
-.desk > .side {
-  z-index: 2;
-  flex: none;
-  background: var(--frame);
-  -webkit-backdrop-filter: var(--fx);
-  backdrop-filter: var(--fx);
-}
-
+/* The screen is the rounded window onto the wallpaper. The Today band is its first child, in flow, and the page is
+   the scrolling .main below it. Signed out, the desk carries wp-dusk so the screen paints Dusk whatever look is cached. */
 .screen {
-  --band-h: 0px;
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   margin: 10px 10px 10px 0;
   overflow: hidden;
   border-radius: var(--R);
-  background-color: var(--frame-solid);
+  background-color: var(--muted);
   background-image: var(--wallpaper);
   background-size: cover;
   background-position: center;
@@ -46,169 +40,96 @@
 .drawerOpen .screen {
   margin-right: 0;
 }
-:root[data-style="terminal"] .screen {
-  outline: 1px solid var(--border);
-}
-.screen::before,
-.desk-auth::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgb(0 0 0 / 0.12);
-  pointer-events: none;
-}
-:root:not(.dark) .screen::before,
-:root:not(.dark) .desk-auth::before {
-  background: rgb(255 255 255 / 0.08);
-}
 
-/* Panels attached to the screen edge. The fill and blur sit on ::before and the concave corners on ::after, so
-   the panel itself carries no filter or transform: a fixed overlay inside a page (details panel, lightbox, tour)
-   would otherwise be laid out against the panel instead of the window. */
-.att {
-  position: absolute;
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-}
-.att.frame {
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.att::before,
-.att::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
-.att::before {
-  inset: 0;
-  border-radius: inherit;
-  background: var(--frame);
-  -webkit-backdrop-filter: var(--fx);
-  backdrop-filter: var(--fx);
-}
-.att > * {
-  position: relative;
-}
-.att::after {
-  left: calc(var(--R) * -1);
-  right: calc(var(--R) * -1);
-  height: var(--R);
-}
-.att-top {
-  top: 0;
-  width: min(800px, 92%);
-  border-radius: 0 0 var(--R) var(--R);
-}
-.att-top::after {
-  top: 0;
-  background:
-    radial-gradient(circle at 0 100%, transparent calc(var(--R) - 0.5px), var(--frame) var(--R)) left top / var(--R) var(--R) no-repeat,
-    radial-gradient(circle at 100% 100%, transparent calc(var(--R) - 0.5px), var(--frame) var(--R)) right top / var(--R) var(--R) no-repeat;
-}
-.att-bot {
-  bottom: 0;
-  max-height: calc(100% - var(--band-h) - 24px);
-  border-radius: var(--R) var(--R) 0 0;
-}
-.att-bot::after {
-  bottom: 0;
-  background:
-    radial-gradient(circle at 0 0, transparent calc(var(--R) - 0.5px), var(--frame) var(--R)) left top / var(--R) var(--R) no-repeat,
-    radial-gradient(circle at 100% 0, transparent calc(var(--R) - 0.5px), var(--frame) var(--R)) right top / var(--R) var(--R) no-repeat;
-}
-.att-bot[data-panel="list"] {
-  width: min(640px, 88%);
-}
-.att-bot[data-panel="wide"] {
-  width: min(1120px, 96%);
-}
-.att-bot[data-panel="mid"] {
-  width: min(760px, 92%);
-}
-:root[data-style="terminal"] .att::after {
-  display: none;
-}
-/* The page scrolls inside the panel, so the corners (outside the panel box) are never clipped. */
-.att-scroll {
-  flex: 1 1 auto;
+.main {
+  flex: 1;
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
-  padding: 12px 12px 14px;
-  border-radius: inherit;
+  padding: 20px max(20px, calc((100% - 1024px) / 2)) 32px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 28%, transparent) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 20px), transparent 100%);
+}
+/* Glass blurs the boxes over the wallpaper, so the page edge stays sharp. */
+:root[data-style="glass"]:not([data-noblur]) .main {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
-/* Signed out: no rail, band or column. One centred card over the Dusk wallpaper, whatever look is cached. */
-.desk-auth {
-  align-items: center;
-  justify-content: center;
-  padding: 24px 12px;
-  background-image: var(--wallpaper);
-}
+/* Signed out: a top-aligned 400px card on the screen, with no band. */
 .auth-card {
-  position: relative;
-  width: min(420px, 100%);
   box-sizing: border-box;
-  padding: 24px;
-  border-radius: var(--R);
-}
-:root[data-style="terminal"] .auth-card {
-  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 400px;
+  margin: 48px auto 0;
 }
 
-/* Quick toggles */
-:root[data-focus] .rail-label,
-:root[data-focus] .rail .vt,
-:root[data-focus] .att-top {
-  display: none;
+/* The view switcher: List, Board and Timeline as tabs above the page. The tabs are links, so the .vseg button rules
+   of blocks.css are repeated for them. */
+.view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
 }
-:root[data-compact] .att-scroll {
+.vseg a[role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.vseg a[role="tab"].on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+:root[data-style="terminal"] .vseg a[role="tab"] {
+  border-radius: 2px;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .vseg a[role="tab"] {
+    min-height: 44px;
+  }
+}
+
+/* Quick toggles. Hide done is not here: the list hides done todos itself from the shell preferences. */
+:root[data-compact] .main {
   padding-top: 8px;
-  font-size: 12px;
-}
-:root[data-hide-done] .att-bot [data-done="true"] {
-  display: none;
+  font-size: 13px;
 }
 
-/* Under 900px the desk stacks: rail on top, then the screen, then the column at full width. */
+/* Under 900px the desk stacks: the rail is a row on top, then the screen, and the page scrolls with the window. */
 @media (max-width: 899px) {
   .desk {
     flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+    overflow-x: clip;
   }
   .desk > .screen {
     flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-height: 0;
-    margin: 0 10px 10px;
-    padding-bottom: 10px;
+    margin: 0 8px 8px;
   }
-  .desk .att {
-    position: relative;
-    left: auto;
-    right: auto;
-    width: auto;
-    max-height: none;
-    margin: 0 10px;
-  }
-  .desk .att-top {
-    margin: 0;
-  }
-  .att::after {
-    display: none;
-  }
-  .att-bot {
-    border-radius: var(--R);
-  }
-  .desk > .side {
-    width: 100%;
-    max-height: none;
+  .main {
+    flex: 1 0 auto;
+    overflow: visible;
+    padding: 12px 12px 32px;
   }
 }

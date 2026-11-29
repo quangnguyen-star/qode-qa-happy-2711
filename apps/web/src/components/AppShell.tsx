@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { useLocation } from "wouter";
 import { CommandPalette } from "@/components/CommandPalette";
 import { Drawer, useNotifications, useShellPrefs } from "@/components/shell/Drawer";
-import { Rail } from "@/components/shell/Rail";
+import { Rail, type DrawerTab, type RailItem } from "@/components/shell/Rail";
 import { ShellListProvider } from "@/components/shell/ShellContext";
 import { TodayDashboard } from "@/components/shell/TodayDashboard";
+import { ViewSwitcher, isTodoView, useLastTodoView } from "@/components/shell/ViewSwitcher";
 import "@/components/shell/shell.css";
 import { api, type ProfileUser } from "@/lib/api";
+import { useNewTodoNavigation } from "@/lib/newTodo";
 import { PALETTE_EVENT, openCommandPalette } from "@/lib/useShortcuts";
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
 
@@ -22,15 +24,25 @@ export interface AppShellProps {
   appearanceSlot?: ReactNode;
 }
 
-export const NAV_ITEMS = [
-  { href: "/", label: "List" },
-  { href: "/board", label: "Board" },
-  { href: "/timeline", label: "Timeline" },
-  { href: "/progress", label: "Progress" },
-  { href: "/shared", label: "Shared with me" },
-  { href: "/profile", label: "Profile" },
-  { href: "/settings", label: "Settings" },
-  { href: "/help", label: "Help" },
+/** The Primary nav. Todos stands for List, Board and Timeline (its link goes to the one used last); Profile is the avatar. */
+export const NAV_ITEMS: readonly Omit<RailItem, "overdue">[] = [
+  { href: "/", label: "Todos", icon: "checklist" },
+  { href: "/progress", label: "Progress", icon: "trending_up" },
+  { href: "/shared", label: "Shared with me", icon: "group" },
+  { href: "/settings", label: "Settings", icon: "hub" },
+  { href: "/help", label: "Help", icon: "help" },
+];
+
+/** What the browser tab and the screen-reader breadcrumb call each page. */
+const PAGE_TITLES = [
+  { href: "/", title: "List" },
+  { href: "/board", title: "Board" },
+  { href: "/timeline", title: "Timeline" },
+  { href: "/progress", title: "Progress" },
+  { href: "/shared", title: "Shared with me" },
+  { href: "/profile", title: "Profile" },
+  { href: "/settings", title: "Settings" },
+  { href: "/help", title: "Help" },
 ] as const;
 
 const EXTRA_TITLES: Record<string, string> = {
@@ -43,25 +55,24 @@ function isActive(href: string, location: string): boolean {
   return href === "/" ? location === "/" : location === href || location.startsWith(`${href}/`);
 }
 
+/** The Todos nav item is current on every todo view, whichever of them its link points at. */
+function isNavActive(href: string, location: string): boolean {
+  return isTodoView(href) ? isTodoView(location) : isActive(href, location);
+}
+
 const NOT_FOUND_TITLE = "Page not found";
 
 function pageTitle(location: string): string {
-  const item = NAV_ITEMS.find((i) => isActive(i.href, location));
-  return item ? item.label : (EXTRA_TITLES[location] ?? NOT_FOUND_TITLE);
+  const page = PAGE_TITLES.find((p) => isActive(p.href, location));
+  return page ? page.title : (EXTRA_TITLES[location] ?? NOT_FOUND_TITLE);
 }
 
 /** Matches the stylesheet's mobile breakpoint: the column renders below the screen under 900px. */
 const NARROW_QUERY = "(max-width: 899px)";
 
-type PanelWidth = "list" | "wide" | "mid";
-
-const WIDE_ROUTES = ["/board", "/timeline", "/progress", "/workflow"];
-
-/** The page panel is narrow for the list, wide for the boards and mid for everything else. */
-function panelWidth(location: string): PanelWidth {
-  if (location === "/") return "list";
-  return WIDE_ROUTES.some((href) => isActive(href, location)) ? "wide" : "mid";
-}
+/** The band folds away once the page has scrolled this far, and opens again when it is back at the top. */
+const SCROLLED_PAST_PX = 48;
+const AT_TOP_PX = 2;
 
 /** Mounts the palette on first use: it loads the appearance on mount, which the shell does not need until then. */
 function LazyCommandPalette() {
@@ -91,10 +102,10 @@ function LazyCommandPalette() {
 export function AppShell({ user, authLoading = false, onSignOut, signingOut = false, children, appearanceSlot }: AppShellProps) {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerTab | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const bellRef = useRef<HTMLButtonElement>(null);
-  const screenRef = useRef<HTMLDivElement>(null);
-  const bandRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const title = pageTitle(location);
   const overdueCount = useOverdueCount();
   const tick = useDayTick();
@@ -103,13 +114,20 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
   void tick;
   const { notifications, unread, markRead, clear } = useNotifications(todos);
   const { prefs, toggle } = useShellPrefs();
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const todosHref = useLastTodoView(location);
+  useNewTodoNavigation();
+  const closeDrawer = useCallback(() => setDrawer(null), []);
+  const toggleDrawer = (tab: DrawerTab) => setDrawer((open) => (open === tab ? null : tab));
   const signedOut = !user && !authLoading;
-  const showBand = !!user;
+  const inTodos = isTodoView(location);
+
+  const navItems: RailItem[] = NAV_ITEMS.map((item) => (item.href === "/" ? { ...item, href: todosHref, overdue: overdueCount } : item));
 
   useEffect(() => {
     setMenuOpen(false);
-    setDrawerOpen(false);
+    setDrawer(null);
+    setScrolled(false);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [location]);
 
   useEffect(() => {
@@ -123,31 +141,21 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
     document.title = title ? `${title} - qa-happy-2711` : "qa-happy-2711";
   }, [title]);
 
-  // The page panel sits under the band, so it needs the band's live height; 0 while the band is hidden.
-  useEffect(() => {
-    const screen = screenRef.current;
-    const band = bandRef.current;
-    if (!screen || !band || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      const height = entry.borderBoxSize?.[0]?.blockSize ?? (entry.target as HTMLElement).offsetHeight;
-      screen.style.setProperty("--band-h", `${Math.ceil(height)}px`);
-    });
-    observer.observe(band);
-    return () => {
-      observer.disconnect();
-      screen.style.removeProperty("--band-h");
-    };
-  }, [showBand, signedOut]);
-
   // Under 900px the column renders below the screen, so opening it brings it into view.
   useEffect(() => {
-    if (drawerOpen && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches) document.getElementById("shell-drawer")?.scrollIntoView?.({ block: "nearest" });
-  }, [drawerOpen]);
+    if (drawer && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches) document.getElementById("shell-drawer")?.scrollIntoView?.({ block: "nearest" });
+  }, [drawer]);
 
-  const deskClass = ["desk", signedOut ? "desk-auth wp-dusk" : drawerOpen && user ? "drawerOpen" : "drawerClosed"].join(" ");
+  // Past 48px the band folds up; it opens again at 2px or less. Between the two it keeps whichever state it has.
+  const onMainScroll = (e: UIEvent<HTMLElement>) => {
+    const top = e.currentTarget.scrollTop;
+    setScrolled((was) => (top > SCROLLED_PAST_PX ? true : top <= AT_TOP_PX ? false : was));
+  };
+
+  const deskClass = ["desk", signedOut ? "desk-auth wp-dusk" : drawer && user ? "drawerOpen" : "drawerClosed"].join(" ");
 
   return (
-    <ShellListProvider>
+    <ShellListProvider prefs={prefs} onTogglePref={toggle}>
       <div className={deskClass}>
         <a
           href="#main"
@@ -155,60 +163,58 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
         >
           Skip to main content
         </a>
-        {signedOut ? (
-          <main id="main" tabIndex={-1} className="auth-card frame focus:outline-none">
-            {children}
-          </main>
-        ) : (
-          <>
-            <Rail
-              items={NAV_ITEMS}
-              location={location}
-              isActive={isActive}
-              title={title}
-              overdueCount={overdueCount}
-              signedIn={!!user}
-              unread={unread}
-              drawerOpen={drawerOpen}
-              onBell={() => setDrawerOpen((o) => !o)}
-              bellRef={bellRef}
-              menuOpen={menuOpen}
-              onMenu={() => setMenuOpen((o) => !o)}
-              onSignOut={onSignOut}
-              signingOut={signingOut}
-            />
-            <div ref={screenRef} className="screen">
-              {user && title && (
-                <p data-testid="breadcrumb" className="sr-only">
-                  Home / <span aria-current="location">{title}</span>
-                </p>
+        <Rail
+          items={navItems}
+          location={location}
+          isActive={isNavActive}
+          signedIn={!!user}
+          user={user}
+          unread={unread}
+          drawerTab={drawer}
+          onBell={() => toggleDrawer("notes")}
+          onAppearance={() => toggleDrawer("appearance")}
+          bellRef={bellRef}
+          menuOpen={menuOpen}
+          onMenu={() => setMenuOpen((o) => !o)}
+          onSignOut={onSignOut}
+          signingOut={signingOut}
+        />
+        <div className="screen">
+          {user && title && (
+            <p data-testid="breadcrumb" className="sr-only">
+              Home / <span aria-current="location">{title}</span>
+            </p>
+          )}
+          {user && (
+            <>
+              <span data-testid="user-name" className="sr-only">
+                {user.displayName ?? user.email}
+              </span>
+              {user.displayName && (
+                <span data-testid="user-email" className="sr-only">
+                  {user.email}
+                </span>
               )}
-              {user && (
-                <>
-                  <span data-testid="user-name" className="sr-only">
-                    {user.displayName ?? user.email}
-                  </span>
-                  {user.displayName && (
-                    <span data-testid="user-email" className="sr-only">
-                      {user.email}
-                    </span>
-                  )}
-                </>
-              )}
-              {user && (
-                <div ref={bandRef} className="att att-top frame">
-                  <TodayDashboard todos={todos} pageTitle={title} />
-                </div>
-              )}
-              <main id="main" tabIndex={-1} className="att att-bot frame focus:outline-none" data-panel={panelWidth(location)}>
-                <div className="att-scroll">{children}</div>
+            </>
+          )}
+          {user && !prefs.focus && <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} />}
+          {signedOut ? (
+            <div className="main">
+              <main id="main" tabIndex={-1} className="card auth-card focus:outline-none">
+                {children}
               </main>
             </div>
-          </>
-        )}
+          ) : (
+            <main ref={mainRef} id="main" tabIndex={-1} className="main focus:outline-none" onScroll={onMainScroll}>
+              {user && inTodos && <ViewSwitcher location={location} />}
+              {children}
+            </main>
+          )}
+        </div>
         {user && (
           <Drawer
-            open={drawerOpen}
+            open={drawer !== null}
+            tab={drawer ?? "notes"}
             onClose={closeDrawer}
             notifications={notifications}
             onRead={markRead}
