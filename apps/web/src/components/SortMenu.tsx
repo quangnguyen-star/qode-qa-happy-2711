@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { ArrowUpDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Popover } from "@/components/ui/popover";
 import { useDismiss } from "@/components/FilterBar";
 import { FIELD_LABELS } from "@/lib/format";
 import type { SortDir, SortKey } from "@/lib/api";
+import "@/pages/list.css";
 
 export const SORT_OPTIONS: Record<SortKey, string> = {
   priority: "Priority",
@@ -11,8 +14,6 @@ export const SORT_OPTIONS: Record<SortKey, string> = {
   createdAt: "Created",
   title: "Title",
 };
-
-const selectClass = "h-9 max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:min-h-11";
 
 export function SortMenu({
   sortBy,
@@ -23,20 +24,20 @@ export function SortMenu({
   sortBy: SortKey | null;
   sortDir: SortDir;
   onChange: (key: SortKey | null, dir: SortDir) => void;
-  /** An icon button that opens the two selects in a popover (the List page header). */
+  /** An icon button that opens the two selects in a popover (the older List header). */
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useDismiss(open, () => setOpen(false));
   const group = (
-    <div role="group" aria-label="Sort todos" className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="Sort todos" className="fb-sort">
       <label htmlFor="sort-key" className="sr-only">
         Sort by
       </label>
       <select
         id="sort-key"
         data-testid="sort-key"
-        className={selectClass}
+        className="inp sm"
         value={sortBy ?? ""}
         onChange={(e) => onChange((e.target.value || null) as SortKey | null, sortDir)}
       >
@@ -53,7 +54,7 @@ export function SortMenu({
       <select
         id="sort-dir"
         data-testid="sort-dir"
-        className={selectClass}
+        className="inp sm"
         value={sortDir}
         disabled={sortBy === null}
         onChange={(e) => onChange(sortBy, e.target.value as SortDir)}
@@ -65,19 +66,23 @@ export function SortMenu({
   );
   if (!compact) return group;
   return (
-    <div ref={wrapRef} className="relative">
-      <button
+    <div ref={wrapRef} className="fb-anchor">
+      <Button
         type="button"
-        className="lh-ib"
+        variant="ghost"
+        size="icon-sm"
         data-testid="sort-menu-toggle"
         aria-label="Sort"
         aria-expanded={open}
-        aria-haspopup="true"
         onClick={() => setOpen((v) => !v)}
       >
-        <ArrowUpDown aria-hidden="true" />
-      </button>
-      {open && <div className="lh-pop card">{group}</div>}
+        <ArrowUpDown aria-hidden="true" size={16} />
+      </Button>
+      {open && (
+        <Popover pad className="fb-pop fb-pop-end">
+          {group}
+        </Popover>
+      )}
     </div>
   );
 }

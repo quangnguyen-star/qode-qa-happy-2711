@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
+import type { Stage } from "@/lib/api";
 import { FilterBar } from "./FilterBar";
 
 function setup(over: Partial<React.ComponentProps<typeof FilterBar>> = {}) {
@@ -94,4 +95,116 @@ test("removing a tag chip toggles that tag", async () => {
   const props = setup({ selected: ["home"] });
   await userEvent.click(screen.getByTestId("filter-chip"));
   expect(props.onToggle).toHaveBeenCalledWith("home");
+});
+
+const stage = (id: string, name: string, category: Stage["category"]): Stage => ({
+  id,
+  name,
+  color: "#888888",
+  position: 0,
+  category,
+  allowedNext: null,
+});
+
+test("the design's row draws the search box and the Filters button up front, not inside a popover", () => {
+  setup();
+  const search = screen.getByRole("searchbox", { name: "Search todos" });
+  expect(search).toHaveAttribute("placeholder", "Search by title");
+  expect(search.closest(".sr-only")).toBeNull();
+  expect(search).not.toHaveAttribute("tabindex");
+  expect(screen.queryByTestId("filters-popover")).toBeNull();
+  expect(screen.getByTestId("filters-popover-toggle")).toHaveTextContent("Filters");
+  expect(screen.getByTestId("filters-popover-toggle")).toHaveAttribute("aria-expanded", "false");
+});
+
+test("the Filters button counts the active filters and its popover is the design's .pop", async () => {
+  setup({ search: "milk", selected: ["home"] });
+  const toggle = screen.getByTestId("filters-popover-toggle");
+  expect(toggle).toHaveTextContent("Filters (2)");
+  await userEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("group", { name: "Filters" })).toHaveClass("pop", "pad");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByTestId("filters-popover")).toBeNull();
+});
+
+test("the Overdue chip carries the count and toggles the overdue filter", async () => {
+  const onDue = vi.fn();
+  setup({ onDue, overdueCount: 3, due: "overdue" });
+  const chip = screen.getByTestId("quick-overdue");
+  expect(chip).toHaveTextContent("Overdue (3)");
+  expect(chip).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(chip);
+  expect(onDue).toHaveBeenCalledWith("overdue");
+});
+
+test("Show done is only drawn when onShowDone is given", () => {
+  setup({ showDone: false, doneCount: 4 });
+  expect(screen.queryByTestId("show-done-toggle")).toBeNull();
+});
+
+test("Show done carries the done count, is not pressed, and asks to show them", async () => {
+  const onShowDone = vi.fn();
+  setup({ showDone: false, onShowDone, doneCount: 20 });
+  const chip = screen.getByRole("button", { name: "Show done (20)" });
+  expect(chip).toHaveAttribute("aria-pressed", "false");
+  expect(chip).toBeEnabled();
+  await userEvent.click(chip);
+  expect(onShowDone).toHaveBeenCalledWith(true);
+});
+
+test("Show done reads Hide done, pressed, once done todos are shown, and asks to hide them", async () => {
+  const onShowDone = vi.fn();
+  setup({ showDone: true, onShowDone, doneCount: 20 });
+  const chip = screen.getByRole("button", { name: "Hide done" });
+  expect(chip).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(chip);
+  expect(onShowDone).toHaveBeenCalledWith(false);
+});
+
+test("Show done without a count drops the number, and a missing showDone counts as hidden", () => {
+  setup({ onShowDone: vi.fn() });
+  const chip = screen.getByTestId("show-done-toggle");
+  expect(chip).toHaveTextContent("Show done");
+  expect(chip).not.toHaveTextContent("(");
+  expect(chip).toHaveAttribute("aria-pressed", "false");
+});
+
+test("Show done is disabled while a Done stage is in the filter", () => {
+  const stages = [stage("s-new", "Queued", "not_started"), stage("s-fin", "Shipped", "done")];
+  const base = {
+    tags: [],
+    selected: [],
+    search: "",
+    onSearch: vi.fn(),
+    onToggle: vi.fn(),
+    onClear: vi.fn(),
+    onShowDone: vi.fn(),
+    doneCount: 2,
+  };
+  const { rerender } = render(<FilterBar {...base} />);
+  expect(screen.getByTestId("show-done-toggle")).toBeEnabled();
+  rerender(<FilterBar {...base} stages={stages} stageIds={["s-new"]} />);
+  expect(screen.getByTestId("show-done-toggle")).toBeEnabled();
+  rerender(<FilterBar {...base} stages={stages} stageIds={["s-fin"]} />);
+  expect(screen.getByTestId("show-done-toggle")).toBeDisabled();
+  rerender(<FilterBar {...base} stageCategory={["done"]} />);
+  expect(screen.getByTestId("show-done-toggle")).toBeDisabled();
+});
+
+test("compact leaves Show done and Overdue to the page", () => {
+  setup({ compact: true, onShowDone: vi.fn(), doneCount: 2, onDue: vi.fn(), overdueCount: 1 });
+  expect(screen.queryByTestId("show-done-toggle")).toBeNull();
+  expect(screen.queryByTestId("quick-overdue")).toBeNull();
+});
+
+test("an active filter is a removable chip next to Clear all, labelled as the design words it", async () => {
+  const onPriority = vi.fn();
+  setup({ priority: ["none"], onPriority, search: "milk", due: "today", onDue: vi.fn() });
+  const row = screen.getByRole("group", { name: "Active filters" });
+  expect(within(row).getByRole("button", { name: "Remove filter Search: milk" })).toBeInTheDocument();
+  expect(within(row).getByRole("button", { name: "Remove filter Expected end today" })).toBeInTheDocument();
+  await userEvent.click(within(row).getByRole("button", { name: "Remove filter Priority: No priority" }));
+  expect(onPriority).toHaveBeenCalledWith("none");
+  expect(within(row).getByRole("button", { name: "Clear all" })).toBeInTheDocument();
 });

@@ -2,14 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useConfirmDelete } from "@/components/ui/confirm-dialog";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useDismiss } from "@/components/FilterBar";
 import { api, type SavedFilter, type SavedFilterInput } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import "@/pages/list.css";
 
 export const SAVED_FILTERS_KEY = ["saved-filters"] as const;
 const NAME_MAX = 60;
@@ -26,14 +31,16 @@ export function SavedFilters({
 }: {
   current: SavedFilterInput;
   onApply: (filter: SavedFilter) => void;
-  /** An icon button whose popover opens to the left (the List page header). */
+  /** An icon button whose popover opens to the left (the older List header). */
   compact?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [open, setOpen] = useState(false);
   const [naming, setNaming] = useState(false);
-  const wrapRef = useDismiss(open, () => setOpen(false));
+  const { confirmDelete, dialog } = useConfirmDelete();
+  // Dismissal pauses while the confirm dialog is open, so pressing its buttons or Esc leaves this popover alone.
+  const wrapRef = useDismiss(open && dialog === null, () => setOpen(false));
   const [selectedId, setSelectedId] = useState("");
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +108,10 @@ export function SavedFilters({
   const nameInvalid = `Name must be 1-${NAME_MAX} characters`;
   const nameOk = (raw: string) => raw.trim().length >= 1 && raw.trim().length <= NAME_MAX;
 
+  async function askDelete(f: SavedFilter) {
+    if (await confirmDelete({ label: `Saved filter "${f.name}"` })) setDeleting(f);
+  }
+
   function pick(id: string) {
     setSelectedId(id);
     setRenameDraft(null);
@@ -111,19 +122,19 @@ export function SavedFilters({
   }
 
   return (
-    <div ref={wrapRef} className="relative" data-testid="saved-filters">
+    <div ref={wrapRef} className="fb-anchor" data-testid="saved-filters">
       {compact ? (
-        <button
+        <Button
           type="button"
-          className="lh-ib"
+          variant="ghost"
+          size="icon-sm"
           data-testid="saved-menu-toggle"
           aria-label="Saved"
           aria-expanded={open}
-          aria-haspopup="true"
           onClick={() => setOpen((v) => !v)}
         >
-          <Bookmark aria-hidden="true" />
-        </button>
+          <Bookmark aria-hidden="true" size={16} />
+        </Button>
       ) : (
         <Button
           type="button"
@@ -131,159 +142,150 @@ export function SavedFilters({
           size="sm"
           data-testid="saved-menu-toggle"
           aria-expanded={open}
-          aria-haspopup="true"
           onClick={() => setOpen((v) => !v)}
         >
           Saved
         </Button>
       )}
       {open && (
-    <div
-      role="group"
-      aria-label="Saved filters"
-      className={
-        compact
-          ? "lh-pop lh-pop-wide card space-y-2"
-          : "absolute left-0 z-20 mt-1 w-80 max-w-[90vw] space-y-2 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md"
-      }
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="saved-filter-pick" className="sr-only">
-          Saved filters
-        </label>
-        <select
-          id="saved-filter-pick"
-          data-testid="saved-filter-pick"
-          className="h-9 max-w-full rounded-md border border-[var(--color-input)] bg-transparent px-2 text-sm pointer-coarse:min-h-11"
-          value={selectedId}
-          onChange={(e) => pick(e.target.value)}
-        >
-          <option value="">Choose a saved filter</option>
-          {filters.map((f) => (
-            <option key={f.id} value={f.id} data-testid={`saved-filter-option-${f.id}`}>
-              {f.name}
-            </option>
-          ))}
-        </select>
-        {selected && (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-testid={`saved-filter-rename-${selected.id}`}
-              aria-label={`Rename saved filter "${selected.name}"`}
-              onClick={() => setRenameDraft(renameDraft === null ? selected.name : null)}
-            >
-              Rename
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-testid={`saved-filter-delete-${selected.id}`}
-              aria-label={`Delete saved filter "${selected.name}"`}
-              onClick={() => setDeleting(selected)}
-            >
-              Delete
-            </Button>
-          </>
-        )}
-      </div>
-      {selected && renameDraft !== null && (
-        <form
-          className="flex flex-wrap items-end gap-2"
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError(null);
-            if (!nameOk(renameDraft)) {
-              setRenameError(nameInvalid);
-              renameRef.current?.focus();
-              return;
-            }
-            setRenameError(null);
-            rename.mutate({ id: selected.id, name: renameDraft.trim() });
-          }}
-        >
-          <Field id="saved-filter-rename-field" label="Rename to" error={renameError ?? undefined}>
-            <Input
-              ref={renameRef}
-              aria-label="New saved filter name"
-              data-testid="saved-filter-rename-input"
-              className="w-48 max-w-full"
-              maxLength={NAME_MAX}
-              value={renameDraft}
-              onChange={(e) => {
-                setRenameDraft(e.target.value);
-                if (nameOk(e.target.value)) setRenameError(null);
+        <Popover pad role="group" aria-label="Saved filters" className={cn("fb-pop fb-saved", compact && "fb-pop-end")}>
+          <label htmlFor="saved-filter-pick" className="sr-only">
+            Saved filters
+          </label>
+          <select
+            id="saved-filter-pick"
+            data-testid="saved-filter-pick"
+            className="inp sm"
+            value={selectedId}
+            onChange={(e) => pick(e.target.value)}
+          >
+            <option value="">Choose a saved filter</option>
+            {filters.map((f) => (
+              <option key={f.id} value={f.id} data-testid={`saved-filter-option-${f.id}`}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          {selected && (
+            <div className="fb-saved-row">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="del"
+                title="Delete"
+                data-testid={`saved-filter-delete-${selected.id}`}
+                aria-label={`Delete saved filter "${selected.name}"`}
+                onClick={() => void askDelete(selected)}
+              >
+                <Icon name="delete" size={16} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-testid={`saved-filter-rename-${selected.id}`}
+                aria-label={`Rename saved filter "${selected.name}"`}
+                onClick={() => setRenameDraft(renameDraft === null ? selected.name : null)}
+              >
+                Rename
+              </Button>
+            </div>
+          )}
+          {selected && renameDraft !== null && (
+            <form
+              className="fb-form"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                setError(null);
+                if (!nameOk(renameDraft)) {
+                  setRenameError(nameInvalid);
+                  renameRef.current?.focus();
+                  return;
+                }
+                setRenameError(null);
+                rename.mutate({ id: selected.id, name: renameDraft.trim() });
               }}
-            />
-          </Field>
-          <Button type="submit" size="sm" data-testid="saved-filter-rename-save" disabled={rename.isPending}>
-            Save name
+            >
+              <Field id="saved-filter-rename-field" label="Rename to" error={renameError ?? undefined}>
+                <Input
+                  ref={renameRef}
+                  sm
+                  aria-label="New saved filter name"
+                  data-testid="saved-filter-rename-input"
+                  maxLength={NAME_MAX}
+                  value={renameDraft}
+                  onChange={(e) => {
+                    setRenameDraft(e.target.value);
+                    if (nameOk(e.target.value)) setRenameError(null);
+                  }}
+                />
+              </Field>
+              <Button type="submit" size="sm" data-testid="saved-filter-rename-save" disabled={rename.isPending}>
+                Save name
+              </Button>
+            </form>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="saved-filter-start-save"
+            aria-expanded={naming}
+            onClick={() => setNaming((v) => !v)}
+          >
+            Save current filters
           </Button>
-        </form>
+          {naming && (
+            <form
+              className="fb-form"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                setError(null);
+                if (!nameOk(name)) {
+                  setNameError(nameInvalid);
+                  nameRef.current?.focus();
+                  return;
+                }
+                setNameError(null);
+                save.mutate({ ...current, name: name.trim() });
+              }}
+            >
+              <Field id="saved-filter-name" label="Saved filter name" error={nameError ?? undefined}>
+                <Input
+                  ref={nameRef}
+                  sm
+                  autoFocus
+                  data-testid="saved-filter-name"
+                  maxLength={NAME_MAX}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (nameOk(e.target.value)) setNameError(null);
+                  }}
+                />
+              </Field>
+              <Button type="submit" size="sm" data-testid="saved-filter-save" disabled={save.isPending}>
+                Save filter
+              </Button>
+            </form>
+          )}
+          {query.isError && (
+            <ErrorNotice
+              message="We could not load your saved filters. Check your connection and try again."
+              retry={() => void query.refetch()}
+            />
+          )}
+          {error && (
+            <p role="alert" data-testid="saved-filter-error" className="err">
+              {error}
+            </p>
+          )}
+        </Popover>
       )}
-      {!naming && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          data-testid="saved-filter-start-save"
-          onClick={() => setNaming(true)}
-        >
-          Save current filters
-        </Button>
-      )}
-      {naming && (
-      <form
-        className="flex flex-wrap items-end gap-2"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          setError(null);
-          if (!nameOk(name)) {
-            setNameError(nameInvalid);
-            nameRef.current?.focus();
-            return;
-          }
-          setNameError(null);
-          save.mutate({ ...current, name: name.trim() });
-        }}
-      >
-        <Field id="saved-filter-name" label="Saved filter name" error={nameError ?? undefined}>
-          <Input
-            ref={nameRef}
-            autoFocus
-            data-testid="saved-filter-name"
-            className="w-48 max-w-full"
-            maxLength={NAME_MAX}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (nameOk(e.target.value)) setNameError(null);
-            }}
-          />
-        </Field>
-        <Button type="submit" size="sm" data-testid="saved-filter-save" disabled={save.isPending}>
-          Save filter
-        </Button>
-      </form>
-      )}
-      {query.isError && (
-        <ErrorNotice
-          message="We could not load your saved filters. Check your connection and try again."
-          retry={() => void query.refetch()}
-        />
-      )}
-      {error && (
-        <p role="alert" data-testid="saved-filter-error" className="text-sm text-[var(--color-destructive)]">
-          {error}
-        </p>
-      )}
-    </div>
-      )}
+      {dialog}
     </div>
   );
 }

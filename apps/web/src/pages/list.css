@@ -1,0 +1,202 @@
+/* The List page's lists nav and filter row, from the design's List section (Main.dc.html 402-496). Buttons, inputs,
+   chips and popovers are the shared blocks (components/ui/blocks.css, overlays.css); this file only lays them out.
+   In the components layer so a Tailwind utility on a call site still wins. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  /* Lists nav: All, each list with its more button, then New list. Wraps; the menus are absolute inside the item. */
+  .lp {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .lp-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lp-row > li {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .lp-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .lp-new {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .lp-menu {
+    top: calc(100% + 4px);
+    left: 0;
+    width: 144px;
+  }
+  .lp-menu .mi svg {
+    margin-right: 8px;
+    opacity: 0.8;
+  }
+  .lp-share {
+    top: calc(100% + 4px);
+    left: 0;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+  }
+  .lp-share .fld {
+    flex: 1;
+    min-width: 0;
+  }
+  .lp-note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .lp-share-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .lp-share-row > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Filter row: Overdue, Show done, search, Filters, Sort, Saved. The row is the anchor of its popovers, so Filters
+     opens at the row's left edge and Saved at its right edge, as the design draws them. */
+  .fb {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .fb-row {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .fb-anchor {
+    position: relative;
+  }
+  .fb-row .fb-anchor {
+    position: static;
+  }
+  .fb-sort {
+    display: flex;
+    gap: 8px;
+  }
+  .fb-pop {
+    top: calc(100% + 4px);
+    left: 0;
+    width: min(288px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    box-sizing: border-box;
+  }
+  .fb-saved {
+    width: min(320px, calc(100vw - 32px));
+  }
+  .fb-row .fb-pop {
+    max-width: 100%;
+  }
+  .fb-row .fb-saved {
+    left: auto;
+    right: 0;
+  }
+  .fb-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fb-sec-t {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .fb-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .fb-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .fb-form .fld {
+    flex: 1;
+    min-width: 0;
+  }
+  .fb-saved-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fb-active {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* compact: Filters, Sort and Saved as icon buttons at the end of a header; popovers open to the left. */
+  .fb-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .fb-pop-end,
+  .fb-row .fb-pop-end {
+    left: auto;
+    right: 0;
+  }
+  .fb-active.fb-compact {
+    flex: 1 0 100%;
+  }
+  .fb-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    box-sizing: border-box;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 14px;
+    text-align: center;
+  }
+  .fb-tools .btn {
+    position: relative;
+  }
+  .fb-tools .btn[aria-expanded="true"] {
+    background: var(--muted);
+  }
+}
+
+/* Outside the layer on purpose: .pop (overlays.css) is unlayered and sets position, so only an unlayered rule can
+   turn the share popover into a bottom sheet on a phone. */
+@media (max-width: 639px) {
+  .pop.lp-share {
+    position: fixed;
+    inset: auto 8px 8px;
+    z-index: 30;
+    width: auto;
+    max-width: none;
+  }
+}

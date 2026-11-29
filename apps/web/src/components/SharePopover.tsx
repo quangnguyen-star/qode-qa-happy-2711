@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
 import { api, type List } from "@/lib/api";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { LISTS_KEY } from "@/components/ListsPanel";
 
-/** Share form anchored under its list chip (a bottom sheet on small screens); it overlays, so the chip row never reflows. */
+/** Share form anchored under its list item (a bottom sheet on small screens); it overlays, so the chip row never reflows. */
 export function SharePopover({ list, onClose }: { list: List; onClose: () => void }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -18,7 +20,6 @@ export function SharePopover({ list, onClose }: { list: List; onClose: () => voi
   const [notice, setNotice] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
-  const ref = useRef<HTMLDivElement>(null);
   const sharesKey = ["list-shares", list.id] as const;
 
   const shares = useQuery({ queryKey: sharesKey, queryFn: () => api.listShares(list.id) });
@@ -52,19 +53,7 @@ export function SharePopover({ list, onClose }: { list: List; onClose: () => voi
 
   useEffect(() => {
     emailRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (ref.current?.contains(target) || ref.current?.parentElement?.contains(target)) return;
-      onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onDown);
-    };
-  }, [onClose]);
+  }, []);
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,14 +75,15 @@ export function SharePopover({ list, onClose }: { list: List; onClose: () => voi
   }
 
   return (
-    <div
-      ref={ref}
+    <Popover
+      pad
       role="dialog"
       aria-label={`Share list "${list.name}"`}
       data-testid="share-popover"
-      className="absolute left-0 top-full z-30 mt-1 w-80 max-w-[calc(100vw-2rem)] space-y-2 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-3 shadow-md max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-6"
+      className="lp-share"
+      onClose={onClose}
     >
-      <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-2">
+      <form onSubmit={onSubmit} noValidate className="lp-form">
         <Field id={`share-email-${list.id}`} label="Email address" error={emailError ?? undefined}>
           <Input
             ref={emailRef}
@@ -108,44 +98,43 @@ export function SharePopover({ list, onClose }: { list: List; onClose: () => voi
             }}
           />
         </Field>
-        <Button type="submit" size="sm" data-testid="share-submit" disabled={add.isPending}>
+        <Button type="submit" data-testid="share-submit" disabled={add.isPending}>
+          <Icon name="share" size={16} />
           Share
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-          Close
+        <Button type="button" variant="ghost" size="icon" aria-label="Close" title="Close" onClick={onClose}>
+          <Icon name="close" size={16} />
         </Button>
       </form>
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+        <p role="alert" className="err">
           {error}
         </p>
       )}
       {notice && (
-        <p role="status" data-testid="share-notice" className="text-sm text-[var(--color-muted-foreground)]">
+        <p role="status" data-testid="share-notice" className="lp-note">
           {notice}
         </p>
       )}
       {recipients.length === 0 ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">Not shared with anyone</p>
+        <p className="lp-note">Not shared with anyone</p>
       ) : (
-        <ul className="space-y-1">
-          {recipients.map((r) => (
-            <li key={r.id} className="flex items-center gap-2 text-sm">
-              <span className="flex-1">{r.email}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid="share-remove"
-                aria-label={`Stop sharing with ${r.email}`}
-                onClick={() => unshare.mutate(r.id)}
-              >
-                Stop sharing
-              </Button>
-            </li>
-          ))}
-        </ul>
+        recipients.map((r) => (
+          <div key={r.id} className="lp-share-row">
+            <span>{r.email}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-testid="share-remove"
+              aria-label={`Stop sharing with ${r.email}`}
+              onClick={() => unshare.mutate(r.id)}
+            >
+              Stop sharing
+            </Button>
+          </div>
+        ))
       )}
-    </div>
+    </Popover>
   );
 }

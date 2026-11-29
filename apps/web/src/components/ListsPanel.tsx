@@ -1,33 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useConfirmDelete } from "@/components/ui/confirm-dialog";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { MenuItem, Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useDismiss } from "@/components/FilterBar";
 import { SharePopover } from "@/components/SharePopover";
 import { api, type List } from "@/lib/api";
 import { useSaveFailed } from "@/lib/use-save-failed";
+import "@/pages/list.css";
 
 export const LISTS_KEY = ["lists"] as const;
 
-// Matches the menu's w-36 plus the screen margin, so a menu opened near the right edge stays on screen.
-const MENU_WIDTH = 152;
+const NEW_LIST_ERROR_ID = "new-list-error";
 
 type Props = {
   selected: string | null;
   onSelect: (id: string | null) => void;
-  /** Extra chips after the lists (the page's Overdue toggle). */
+  /** Extra items after New list (a page's own chip). */
   children?: ReactNode;
 };
 
 export function ListsPanel({ selected, onSelect, children }: Props) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [sharing, setSharing] = useState<string | null>(null);
@@ -35,9 +37,12 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const newListRef = useRef<HTMLButtonElement>(null);
   const renameRef = useRef<HTMLInputElement>(null);
+  const wasAdding = useRef(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<List | null>(null);
+  const { confirmDelete, dialog } = useConfirmDelete();
 
   const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
   const items: List[] = (Array.isArray(lists.data) ? lists.data : []).filter((l) => !hiddenIds.includes(l.id));
@@ -48,7 +53,7 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
   const create = useMutation({
     mutationFn: api.createList,
     onSuccess: () => {
-      setName("");
+      closeAdd();
       return refresh();
     },
     onError: (err, listName) => {
@@ -88,7 +93,31 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
     setDeleting(null);
   }, [deleting]);
 
+  // The New list input takes focus when it opens, and the New list button gets it back when the form closes.
+  useEffect(() => {
+    if (adding) nameRef.current?.focus();
+    else if (wasAdding.current) newListRef.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
+
   const closeShare = useCallback(() => setSharing(null), []);
+
+  function openAdd() {
+    setError(null);
+    setNameError(null);
+    setAdding(true);
+  }
+
+  function closeAdd() {
+    setAdding(false);
+    setName("");
+    setNameError(null);
+    setError(null);
+  }
+
+  async function askDelete(list: List) {
+    if (await confirmDelete({ label: `List "${list.name}"` })) setDeleting(list);
+  }
 
   function onCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -117,26 +146,29 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
   }
 
   return (
-    <nav aria-label="Lists" data-tour="lists-panel" className="lh-lists">
-      <ul className="lh-chips">
+    <nav aria-label="Lists" data-tour="lists-panel" className="lp">
+      <ul className="lp-row">
         <li>
-          <button
+          <Button
             type="button"
-            className={`lh-chip${selected === null ? " is-on" : ""}`}
+            size="sm"
+            variant="ghost"
+            selected={selected === null}
             aria-pressed={selected === null}
             data-testid={selected === null ? "list-chip-selected" : undefined}
             onClick={() => onSelect(null)}
           >
             All
-          </button>
+          </Button>
         </li>
         {items.map((l) => (
           <li key={l.id} data-testid="list-item">
             {renaming === l.id ? (
-              <form onSubmit={(e) => onRename(e, l.id)} noValidate className="flex flex-wrap items-end gap-2">
+              <form onSubmit={(e) => onRename(e, l.id)} noValidate className="lp-form">
                 <Field id={`rename-list-${l.id}`} label="List name" error={renameError ?? undefined}>
                   <Input
                     ref={renameRef}
+                    sm
                     aria-label={`New name for list "${l.name}"`}
                     value={renameValue}
                     onChange={(e) => {
@@ -148,24 +180,31 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
                 <Button type="submit" size="sm" disabled={rename.isPending}>
                   Save
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => {
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
                     setRenaming(null);
                     setRenameError(null);
-                  }}>
+                  }}
+                >
                   Cancel
                 </Button>
               </form>
             ) : (
               <>
-                <button
+                <Button
                   type="button"
-                  className={`lh-chip${selected === l.id ? " is-on" : ""}`}
+                  size="sm"
+                  variant="ghost"
+                  selected={selected === l.id}
                   aria-pressed={selected === l.id}
                   data-testid={selected === l.id ? "list-chip-selected" : undefined}
                   onClick={() => onSelect(l.id)}
                 >
                   {l.name}
-                </button>
+                </Button>
                 <ListMenu
                   list={l}
                   onRename={() => {
@@ -174,38 +213,61 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
                     setRenameError(null);
                   }}
                   onShare={() => setSharing(sharing === l.id ? null : l.id)}
-                  onDelete={() => setDeleting(l)}
+                  onDelete={() => askDelete(l)}
                 />
+                {sharing === l.id && <SharePopover list={l} onClose={closeShare} />}
               </>
             )}
           </li>
         ))}
+        <li>
+          {adding ? (
+            <form onSubmit={onCreate} noValidate className="lp-new">
+              <Input
+                ref={nameRef}
+                sm
+                className="w-40"
+                data-testid="new-list-name"
+                aria-label="New list name"
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? NEW_LIST_ERROR_ID : undefined}
+                placeholder="List name"
+                value={name}
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  e.stopPropagation();
+                  closeAdd();
+                }}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                  if (e.target.value.trim()) setNameError(null);
+                }}
+              />
+              <Button type="submit" size="sm" data-testid="new-list-submit" disabled={create.isPending}>
+                Create
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={closeAdd}>
+                Cancel
+              </Button>
+            </form>
+          ) : (
+            <Button ref={newListRef} type="button" variant="ghost" size="sm" onClick={openAdd}>
+              <Icon name="add" size={14} />
+              New list
+            </Button>
+          )}
+        </li>
         {children && <li>{children}</li>}
       </ul>
-      {sharing && items.some((l) => l.id === sharing) && (
-        <SharePopover list={items.find((l) => l.id === sharing)!} onClose={closeShare} />
-      )}
       {lists.isLoading && <Skeleton className="h-8 w-48" />}
-      <form onSubmit={onCreate} noValidate className="lh-newlist">
-        <Field id="new-list-name" label="New list" error={nameError ?? undefined}>
-          <Input
-            ref={nameRef}
-            data-testid="new-list-name"
-            aria-label="New list name"
-            placeholder="+ New list"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (e.target.value.trim()) setNameError(null);
-            }}
-          />
-        </Field>
-        <Button type="submit" size="sm" variant="secondary" data-testid="new-list-submit" disabled={create.isPending}>
-          Create list
-        </Button>
-      </form>
+      {nameError && (
+        <p id={NEW_LIST_ERROR_ID} className="err">
+          {nameError}
+        </p>
+      )}
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+        <p role="alert" className="err">
           {error}
         </p>
       )}
@@ -215,11 +277,13 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
           retry={() => void lists.refetch()}
         />
       )}
+      {dialog}
     </nav>
   );
 }
 
-// Rename, Share and Delete for one list behind a single toggle; Delete is styled as danger.
+// Rename, Share and Delete for one list behind a single toggle; Delete is drawn in the destructive colour. The popover
+// is absolute inside the list's item, so it opens under the list's name.
 function ListMenu({
   list,
   onRename,
@@ -229,30 +293,33 @@ function ListMenu({
   list: List;
   onRename: () => void;
   onShare: () => void;
-  onDelete: () => void;
+  /** Resolves once the delete was confirmed or cancelled. */
+  onDelete: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  // display: contents, so the popover still anchors to the list's item while a press on the toggle or the menu is "inside".
   const ref = useDismiss(open, () => setOpen(false));
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const pick = (fn: () => void) => () => {
     setOpen(false);
     fn();
   };
 
+  // The menu item that asked is gone by the time the dialog closes, so the toggle takes the focus back.
+  const pickDelete = async () => {
+    setOpen(false);
+    await onDelete();
+    toggleRef.current?.focus();
+  };
+
+  const menuItems = () => Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+
   useEffect(() => {
-    if (open) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    if (open) menuItems()[0]?.focus();
   }, [open]);
 
-  // The chip row scrolls sideways, which would clip an absolutely positioned menu, so the menu is fixed to the screen.
-  function place() {
-    const r = toggleRef.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - MENU_WIDTH)) });
-  }
-
   function onMenuKeyDown(e: React.KeyboardEvent) {
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    const items = menuItems();
     const at = items.indexOf(document.activeElement as HTMLElement);
     const move = (i: number) => {
       e.preventDefault();
@@ -269,78 +336,66 @@ function ListMenu({
     }
   }
   return (
-    <div ref={ref} className="relative">
-      <button
+    <div ref={ref} className="contents">
+      <Button
         ref={toggleRef}
         type="button"
-        className="lh-chip lh-chip-more"
+        variant="ghost"
+        size="icon-sm"
         aria-expanded={open}
         aria-haspopup="menu"
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
             e.preventDefault();
-            place();
             setOpen(true);
           }
         }}
         aria-label={`Actions for list "${list.name}"`}
+        title="More"
         data-testid={`list-menu-toggle-${list.id}`}
-        onClick={() => {
-          if (!open) place();
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
       >
-        <MoreHorizontal aria-hidden="true" />
-      </button>
+        <Icon name="more_horiz" size={16} />
+      </Button>
       {open && (
-        <div
-          ref={menuRef}
+        <Popover
           role="menu"
           aria-label={`Actions for list "${list.name}"`}
           onKeyDown={onMenuKeyDown}
           data-testid="list-menu"
-          style={pos ?? undefined}
-          className="lh-menu flex w-36 flex-col gap-1 rounded-md border border-[var(--color-input)] bg-[var(--color-background)] p-1 shadow-md"
+          className="lp-menu"
         >
-          <Button
-            type="button"
+          <MenuItem
             role="menuitem"
             tabIndex={-1}
-            variant="ghost"
-            size="sm"
-            className="justify-start"
             aria-label={`Rename list "${list.name}"`}
             onClick={pick(onRename)}
           >
+            <Icon name="edit" size={15} />
             Rename
-          </Button>
-          <Button
-            type="button"
+          </MenuItem>
+          <MenuItem
             role="menuitem"
             tabIndex={-1}
-            variant="ghost"
-            size="sm"
-            className="justify-start"
             data-testid="list-share-open"
             aria-label={`Share list "${list.name}"`}
             onClick={pick(onShare)}
           >
+            <Icon name="share" size={15} />
             Share
-          </Button>
-          <Button
-            type="button"
+          </MenuItem>
+          <MenuItem
             role="menuitem"
             tabIndex={-1}
-            variant="destructive"
-            size="sm"
-            className="justify-start"
+            danger
             data-testid="list-menu-delete"
             aria-label={`Delete list "${list.name}"`}
-            onClick={pick(onDelete)}
+            onClick={() => void pickDelete()}
           >
+            <Icon name="delete" size={15} />
             Delete
-          </Button>
-        </div>
+          </MenuItem>
+        </Popover>
       )}
     </div>
   );
