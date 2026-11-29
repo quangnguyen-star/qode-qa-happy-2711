@@ -6,8 +6,22 @@ const CHANGE_EVENT = "app:shortcuts-changed";
 const FOCUS_RETRY_MS = 150;
 export const PALETTE_EVENT = "app:command-palette";
 
-export function openCommandPalette(): void {
+// A query handed to openCommandPalette waits here until the palette consumes it. The palette mounts lazily on the
+// first open event, so the event that carries the query fires before its listener exists, and the shell then
+// re-fires a bare open event once it has mounted. Holding the query at module level lets it survive both.
+let pendingQuery: string | undefined;
+
+/** Opens the command palette. `query` is the prefilled input verbatim: pass a leading ">" for command mode. */
+export function openCommandPalette(query?: string): void {
+  if (query !== undefined) pendingQuery = query;
   window.dispatchEvent(new Event(PALETTE_EVENT));
+}
+
+/** Returns the query waiting for the palette ("" when none) and clears it. */
+export function takePendingPaletteQuery(): string {
+  const query = pendingQuery ?? "";
+  pendingQuery = undefined;
+  return query;
 }
 
 // Focuses a field by testid, going to the list page first when it is not on screen.
