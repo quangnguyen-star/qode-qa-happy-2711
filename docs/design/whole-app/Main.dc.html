@@ -37,7 +37,8 @@ a{color:inherit}
 .s-terminal .h::before{content:"[ ";color:var(--primary)}
 .s-terminal .h::after{content:" ]";color:var(--primary)}
 .frame{display:flex;height:100vh;background:var(--background)}
-@media (min-width:900px){html,body{height:100%;overflow:hidden}.app{height:100vh}.rail{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;min-height:0}}
+@media (min-width:900px){html,body{height:100%;overflow:hidden;overscroll-behavior:none}.app{height:100vh}.rail{min-height:0}}
+@media (min-width:900px) and (max-height:560px){.rail{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:none}}
 @media (min-width:900px) and (max-height:720px){.rlabel{display:none}}
 @media (min-width:900px) and (max-height:600px){.rclock{display:none}.rail{gap:6px;padding-top:8px;padding-bottom:8px}}
 .s-terminal{--R:3px}
@@ -60,7 +61,7 @@ a{color:inherit}
 .rclock{display:flex;flex-direction:column;align-items:center;line-height:1.15;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
 .content{flex:1;min-width:0;display:flex;flex-direction:column;margin:10px 10px 10px 0;border-radius:var(--R);overflow:hidden;position:relative;min-height:0;background-color:var(--muted);background-size:cover;background-position:center}
 .drawer-on .content{margin-right:0}
-.today{position:relative;z-index:2;align-self:center;width:min(880px,calc(100% - 80px));box-sizing:border-box;background:var(--background);border-radius:0 0 var(--R) var(--R);padding:10px 14px 14px}
+.today{position:sticky;top:0;z-index:4;margin:0 auto 16px;width:min(880px,100%);box-sizing:border-box;background:var(--background);border-radius:0 0 var(--R) var(--R);padding:10px 14px 14px}
 .today::before,.today::after{content:"";position:absolute;top:0;width:var(--R);height:var(--R)}
 .today::before{left:calc(var(--R) * -1);background:radial-gradient(circle at 0 100%,transparent calc(var(--R) - .5px),var(--background) var(--R))}
 .today::after{right:calc(var(--R) * -1);background:radial-gradient(circle at 100% 100%,transparent calc(var(--R) - .5px),var(--background) var(--R))}
@@ -76,7 +77,7 @@ a{color:inherit}
 .avatar.on,.avatar:hover{box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--primary)}
 .s-terminal .avatar{border-radius:3px}
 .crumbs{display:inline-flex;gap:10px;align-items:center;background:var(--background);border-radius:999px;padding:6px 14px}
-.main{flex:1;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px max(20px, calc((100% - 1024px) / 2)) 32px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:color-mix(in srgb, var(--foreground) 28%, transparent) transparent;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px,#000 calc(100% - 20px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 28px,#000 calc(100% - 20px),transparent 100%)}
+.main{flex:1;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:none;padding:0 max(20px, calc((100% - 1024px) / 2)) 32px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:color-mix(in srgb, var(--foreground) 28%, transparent) transparent}
 .card{border-radius:var(--R);border:0;background:var(--card);color:var(--foreground);padding:24px;display:flex;flex-direction:column;gap:16px}
 .plain{display:flex;flex-direction:column;gap:16px;background:var(--card);border-radius:var(--R);padding:20px;border:0}
 .h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}
@@ -227,6 +228,57 @@ a{color:inherit}
 .hp-sw input:disabled+i{opacity:.4}.hp-sw:has(input:disabled){cursor:not-allowed}
 .glass-blur .plain,.glass-blur .card,.glass-blur .col,.glass-blur .dsec{background:color-mix(in srgb, var(--card) 72%, transparent);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
 .glass-blur .main{-webkit-mask-image:none;mask-image:none}
+.wf-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wf-row{display:flex;flex-direction:column;gap:8px;background:var(--muted);border-radius:calc(var(--R) - 4px);padding:10px 12px 12px}
+.wf-main{display:flex;align-items:center;gap:10px;min-width:0}
+.wf-name{flex:1;min-width:0;height:34px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--foreground);font:inherit;font-size:14.5px;font-weight:600}
+.wf-name:hover{background:color-mix(in srgb, var(--foreground) 6%, transparent)}
+.wf-name:focus{outline:none;background:color-mix(in srgb, var(--foreground) 8%, transparent);box-shadow:inset 0 0 0 1px var(--primary)}
+.wf-name::placeholder{color:var(--muted-foreground);font-weight:400}
+.wf-acts{display:inline-flex;gap:2px;margin-left:auto}
+.swatch{-webkit-appearance:none;appearance:none;width:22px;height:22px;flex:none;padding:0;margin:0 0 0 4px;border:0;border-radius:999px;background:none;cursor:pointer}
+.swatch::-webkit-color-swatch-wrapper{padding:0}.swatch::-webkit-color-swatch{border:0;border-radius:999px}.swatch::-moz-color-swatch{border:0;border-radius:999px}
+.wf-next{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-left:36px}.wf-next>.small{margin-right:2px}
+.wf-chip{position:relative;display:inline-flex}.wf-chip input{position:absolute;opacity:0;width:1px;height:1px}
+.wf-chip span{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;background:color-mix(in srgb, var(--foreground) 6%, transparent);color:var(--muted-foreground);font-size:12px;cursor:pointer}
+.wf-chip input:checked+span{background:color-mix(in srgb, var(--primary) 22%, transparent);color:var(--foreground)}
+.wf-chip input:focus-visible+span{outline:2px solid var(--ring);outline-offset:2px}
+.wf-add{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-radius:calc(var(--R) - 4px);background:var(--muted)}.wf-add select{width:auto}
+label.swatch{position:relative;display:inline-block;width:22px;height:22px;flex:none;margin:0 0 0 4px;border-radius:999px;cursor:pointer;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--foreground) 15%, transparent)}
+label.swatch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+label.swatch:focus-within{outline:2px solid var(--ring);outline-offset:2px}
+.today.under{background:linear-gradient(to bottom,var(--background) 0,color-mix(in srgb, var(--background) 40%, transparent) 34px);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
+.today.under::before,.today.under::after{background:linear-gradient(to bottom,var(--background) 0,color-mix(in srgb, var(--background) 40%, transparent) 34px);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
+.today.under::before{-webkit-mask:radial-gradient(circle at 0 100%,transparent calc(var(--R) - .5px),#000 var(--R));mask:radial-gradient(circle at 0 100%,transparent calc(var(--R) - .5px),#000 var(--R))}
+.today.under::after{-webkit-mask:radial-gradient(circle at 100% 100%,transparent calc(var(--R) - .5px),#000 var(--R));mask:radial-gradient(circle at 100% 100%,transparent calc(var(--R) - .5px),#000 var(--R))}
+.today,.today::before,.today::after{transition:background .2s ease}
+.today.under{background-image:linear-gradient(color-mix(in srgb, var(--foreground) 14%, transparent),color-mix(in srgb, var(--foreground) 14%, transparent)),linear-gradient(color-mix(in srgb, var(--foreground) 14%, transparent),color-mix(in srgb, var(--foreground) 14%, transparent)),linear-gradient(color-mix(in srgb, var(--foreground) 14%, transparent),color-mix(in srgb, var(--foreground) 14%, transparent)),radial-gradient(circle at 100% 0,transparent calc(var(--R) - 1px),color-mix(in srgb, var(--foreground) 14%, transparent) calc(var(--R) - .5px),color-mix(in srgb, var(--foreground) 14%, transparent) var(--R),transparent calc(var(--R) + .5px)),radial-gradient(circle at 0 0,transparent calc(var(--R) - 1px),color-mix(in srgb, var(--foreground) 14%, transparent) calc(var(--R) - .5px),color-mix(in srgb, var(--foreground) 14%, transparent) var(--R),transparent calc(var(--R) + .5px)),linear-gradient(to bottom,var(--background) 0,color-mix(in srgb, var(--background) 40%, transparent) 34px);background-repeat:no-repeat;background-position:0 var(--R),100% var(--R),var(--R) 100%,0 100%,100% 100%,0 0;background-size:1px calc(100% - 2 * var(--R)),1px calc(100% - 2 * var(--R)),calc(100% - 2 * var(--R)) 1px,var(--R) var(--R),var(--R) var(--R),100% 100%}
+.today.under::before{background-image:radial-gradient(circle at 0 100%,transparent calc(var(--R) - 1px),color-mix(in srgb, var(--foreground) 14%, transparent) calc(var(--R) - .5px),color-mix(in srgb, var(--foreground) 14%, transparent) calc(var(--R) + .5px),transparent calc(var(--R) + 1px)),linear-gradient(to bottom,var(--background) 0,color-mix(in srgb, var(--background) 40%, transparent) 34px);-webkit-mask:radial-gradient(circle at 0 100%,transparent calc(var(--R) - 1.5px),#000 calc(var(--R) - 1px));mask:radial-gradient(circle at 0 100%,transparent calc(var(--R) - 1.5px),#000 calc(var(--R) - 1px))}
+.today.under::after{background-image:radial-gradient(circle at 100% 100%,transparent calc(var(--R) - 1px),color-mix(in srgb, var(--foreground) 14%, transparent) calc(var(--R) - .5px),color-mix(in srgb, var(--foreground) 14%, transparent) calc(var(--R) + .5px),transparent calc(var(--R) + 1px)),linear-gradient(to bottom,var(--background) 0,color-mix(in srgb, var(--background) 40%, transparent) 34px);-webkit-mask:radial-gradient(circle at 100% 100%,transparent calc(var(--R) - 1.5px),#000 calc(var(--R) - 1px));mask:radial-gradient(circle at 100% 100%,transparent calc(var(--R) - 1.5px),#000 calc(var(--R) - 1px))}
+.s-terminal .today.under{box-shadow:none}
+.today.under{filter:drop-shadow(0 6px 14px rgb(0 0 0 / .26)) drop-shadow(0 1px 2px rgb(0 0 0 / .16))}
+.today.under::before,.today.under::after{-webkit-backdrop-filter:none;backdrop-filter:none}
+.s-terminal .today.under{filter:none}
+
+.s-terminal .today.under,.s-terminal .today.under::before,.s-terminal .today.under::after{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--background)}
+.wf-track{display:flex;align-items:center;gap:0;padding:18px 16px;border-radius:calc(var(--R) - 4px);background:var(--muted);overflow-x:auto}
+.wf-stage{display:inline-flex;align-items:center;gap:8px;flex:none;height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--card);color:var(--foreground);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.wf-stage i{width:10px;height:10px;border-radius:999px;flex:none}
+.wf-stage:hover{background:color-mix(in srgb, var(--card) 85%, var(--foreground))}
+.wf-stage.on{box-shadow:0 0 0 2px var(--primary)}
+.wf-arrow{position:relative;flex:1 1 48px;min-width:48px;height:38px;border:0;padding:0;background:transparent;cursor:pointer;color:var(--muted-foreground)}
+.wf-arrow::before{content:"";position:absolute;left:8px;right:12px;top:50%;border-top:2px solid color-mix(in srgb, var(--foreground) 35%, transparent)}
+.wf-arrow::after{content:"";position:absolute;right:9px;top:50%;width:8px;height:8px;border-top:2px solid color-mix(in srgb, var(--foreground) 35%, transparent);border-right:2px solid color-mix(in srgb, var(--foreground) 35%, transparent);transform:translateY(-50%) rotate(45deg)}
+.wf-plus{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.6);display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);opacity:0;transition:opacity .15s,transform .15s}
+.wf-arrow:hover .wf-plus,.wf-arrow:focus-visible .wf-plus{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.wf-end{flex:none;width:32px;height:32px;margin-left:12px;border:0;border-radius:999px;background:transparent;color:var(--muted-foreground);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 25%, transparent)}
+.wf-end:hover{color:var(--foreground)}
+.wf-edit{display:flex;flex-direction:column;gap:8px;background:var(--muted);border-radius:calc(var(--R) - 4px);padding:10px 12px;animation:m-up .18s ease-out}
+.wf-more summary{cursor:pointer;font-size:12.5px;color:var(--muted-foreground);padding:4px 0 4px 36px;list-style-position:inside}
+.wf-more .wf-next{padding-top:6px}
+.wf-dialog{width:min(440px,92%);box-sizing:border-box;background:var(--background);color:var(--foreground);border-radius:var(--R);padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgb(0 0 0 / .5)}
+.wf-dialog .wf-name{background:color-mix(in srgb, var(--foreground) 7%, transparent)}
+.swatch-dot{width:22px;height:22px;border-radius:999px;flex:none;margin-left:4px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500}
@@ -340,8 +392,9 @@ select.inp option{color:#111}
   </aside>
 
   <div class="content {{wallClass}}">
+    <div class="main" onScroll="{{onMainScroll}}">
     <sc-if value="{{signedIn}}" hint-placeholder-val="{{ true }}">
-    <section class="today" aria-label="Today">
+    <section class="today {{todayScrollCls}}" aria-label="Today">
       <div class="today-head {{todayHeadCls}}" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px">
         <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
           <h2 class="h" style="margin: 0; font-size: 13px; font-weight: 600; color: var(--primary)">Today</h2>
@@ -384,8 +437,6 @@ select.inp option{color:#111}
       </sc-if>
     </section>
     </sc-if>
-
-    <div class="main" onScroll="{{onMainScroll}}">
       <sc-if value="{{signedIn}}" hint-placeholder-val="{{ true }}">
       </sc-if>
 
@@ -773,30 +824,41 @@ select.inp option{color:#111}
 
       <!-- WORKFLOW -->
       <sc-if value="{{is.workflow}}" hint-placeholder-val="{{ false }}">
-      <main class="card">
-        <h1 class="h h1">Workflow</h1>
-        <form style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px" onKeyDown="{{formEnter}}" novalidate><button type="button" class="sr" tabindex="-1" aria-hidden="true" data-submit="1" onClick="{{addStage}}"></button>
-          <label class="fld">Stage name<input class="inp" value="{{ns.name}}" onChange="{{ns.onName}}"><span class="hint">1 to 40 characters</span></label>
-          <label class="fld">Stage colour<input type="color" value="{{ns.color}}" onChange="{{ns.onColor}}" style="height: 36px; width: 44px; border: 1px solid var(--input); border-radius: calc(var(--radius) - 2px); padding: 4px; background: transparent"></label>
-          <label class="fld">Stage category<select class="inp" value="{{ns.cat}}" onChange="{{ns.onCat}}"><option value="backlog">Backlog</option><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="done">Done</option><option value="cancelled">Cancelled</option></select></label>
-          <button class="btn" type="button" onClick="{{addStage}}">Add stage</button>
-        </form>
-        <sc-if value="{{stageErr}}" hint-placeholder-val="{{ false }}"><p role="alert" class="err" style="margin: 0; font-size: 14px">{{stageErr}}</p></sc-if>
-        <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
-          <sc-for list="{{wf}}" as="s" hint-placeholder-count="3">
-            <li style="background: var(--muted); border-radius: calc(var(--R) - 4px); padding: 14px; font-size: 14px; display: flex; flex-direction: column; gap: 12px">
-              <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
-                <span style="width: 16px; height: 16px; border-radius: 8px; background: {{s.color}}; margin-bottom: 10px"></span>
-                <label class="fld">Name<input class="inp" style="width: 160px" value="{{s.draft}}" onChange="{{s.onDraft}}" aria-label="{{s.nameAria}}"></label>
-                <label class="fld">Colour<input type="color" value="{{s.color}}" onChange="{{s.onColor}}" style="height: 36px; width: 44px; border: 1px solid var(--input); border-radius: calc(var(--radius) - 2px); padding: 4px; background: transparent"></label>
-                <span class="muted" style="margin-bottom: 10px">{{s.catLabel}}</span>
-              </div>
-              <div style="display: flex; gap: 6px"><button class="btn sm" onClick="{{s.save}}">Save</button><button class="btn sm sec ib" aria-label="Move up" title="Move up" disabled="{{s.first}}" onClick="{{s.up}}"><span class="ms" aria-hidden="true" style="font-size: 16px">keyboard_arrow_up</span></button><button class="btn sm sec ib" aria-label="Move down" title="Move down" disabled="{{s.last}}" onClick="{{s.down}}"><span class="ms" aria-hidden="true" style="font-size: 16px">keyboard_arrow_down</span></button><button class="btn sm ghost ib del" aria-label="Delete" title="Delete" onClick="{{s.del}}"><span class="ms" aria-hidden="true" style="font-size: 16px">delete</span></button></div>
-              <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px"><legend class="small" style="margin-bottom: 4px">{{s.legend}}</legend><sc-for list="{{s.next}}" as="x" hint-placeholder-count="2"><label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px"><input type="checkbox" class="ck sq" checked="{{x.on}}" onChange="{{x.flip}}">{{x.name}}</label></sc-for></fieldset>
-            </li>
+      <main class="plain wf">
+        <div><h1 class="h h1">Workflow</h1><p class="small" style="margin-top: 4px">How a todo moves from start to finish. Select a stage to edit it, or choose + on an arrow to add a stage there.</p></div>
+        <div class="wf-track" role="list" aria-label="Stages in order">
+          <sc-for list="{{flow.nodes}}" as="n" hint-placeholder-count="3">
+            <sc-if value="{{n.insAria}}" hint-placeholder-val="{{ true }}"><button type="button" class="wf-arrow" aria-label="{{n.insAria}}" title="{{n.insAria}}" onClick="{{n.insBefore}}"><span class="wf-plus"><span class="ms" aria-hidden="true" style="font-size: 16px">add</span></span></button></sc-if>
+            <button type="button" role="listitem" class="wf-stage {{n.cls}}" aria-pressed="{{n.cur}}" onClick="{{n.select}}"><i style="background: {{n.tone}}"></i>{{n.name}}</button>
           </sc-for>
-        </ul>
+          <button type="button" class="wf-end" aria-label="Add a stage at the end" title="Add a stage at the end" onClick="{{wfAddEnd}}"><span class="ms" aria-hidden="true" style="font-size: 18px">add</span></button>
+        </div>
+        <sc-if value="{{flow.sel}}" hint-placeholder-val="{{ false }}">
+          <section class="wf-edit" aria-label="Edit stage">
+            <div class="wf-main">
+              <label class="swatch" style="background: {{flow.sel.tone}}" title="{{flow.sel.colorTitle}}"><input type="color" value="{{flow.sel.pickVal}}" onChange="{{flow.sel.onColor}}" aria-label="{{flow.sel.colorTitle}}"></label>
+              <input class="wf-name" value="{{flow.sel.draft}}" onChange="{{flow.sel.onDraft}}" aria-label="{{flow.sel.nameAria}}" maxlength="40">
+              <span class="tag">{{flow.sel.catLabel}}</span>
+              <sc-if value="{{flow.sel.custom}}" hint-placeholder-val="{{ false }}"><button class="btn sm ghost" title="Go back to the theme colour" onClick="{{flow.sel.resetColor}}"><span class="ms" aria-hidden="true" style="font-size: 16px">format_color_reset</span>Theme colour</button></sc-if>
+              <sc-if value="{{flow.sel.dirty}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{flow.sel.save}}">Save</button></sc-if>
+              <span class="wf-acts"><button class="btn sm ghost ib" aria-label="Move earlier" title="Move earlier" disabled="{{flow.sel.first}}" onClick="{{flow.sel.up}}"><span class="ms" aria-hidden="true" style="font-size: 18px">arrow_back</span></button><button class="btn sm ghost ib" aria-label="Move later" title="Move later" disabled="{{flow.sel.last}}" onClick="{{flow.sel.down}}"><span class="ms" aria-hidden="true" style="font-size: 18px">arrow_forward</span></button><button class="btn sm ghost ib del" aria-label="Delete stage" title="Delete stage" onClick="{{flow.sel.del}}"><span class="ms" aria-hidden="true" style="font-size: 18px">delete</span></button></span>
+            </div>
+            <details class="wf-more"><summary>Allowed moves</summary><div class="wf-next" role="group" aria-label="{{flow.sel.legend}}"><span class="small">Can move to</span><sc-for list="{{flow.sel.next}}" as="x" hint-placeholder-count="2"><label class="wf-chip"><input type="checkbox" checked="{{x.on}}" onChange="{{x.flip}}"><span>{{x.name}}</span></label></sc-for></div></details>
+          </section>
+        </sc-if>
+        <sc-if value="{{stageErr}}" hint-placeholder-val="{{ false }}"><p role="alert" class="err" style="margin: 0; font-size: 13px">{{stageErr}}</p></sc-if>
       </main>
+      <sc-if value="{{flow.ins}}" hint-placeholder-val="{{ false }}">
+        <div class="scrim center" onMouseDown="{{wfCloseIns}}">
+          <form role="dialog" aria-modal="true" aria-labelledby="wf-ins-h" class="wf-dialog" onMouseDown="{{stop}}" onKeyDown="{{formEnter}}" novalidate><button type="button" class="sr" tabindex="-1" aria-hidden="true" data-submit="1" onClick="{{wfInsert}}"></button>
+            <h2 id="wf-ins-h" class="h h2">{{flow.insTitle}}</h2>
+            <div class="wf-main"><span class="swatch-dot" style="background: {{wfInsTone}}" aria-hidden="true"></span><input class="wf-name" placeholder="Stage name, e.g. In review" aria-label="Stage name" maxlength="40" autofocus="autofocus" value="{{wfInsName}}" onChange="{{onWfInsName}}"></div>
+            <label class="fld">Category<select class="inp" value="{{wfInsCat}}" onChange="{{onWfInsCat}}"><option value="backlog">Backlog</option><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="done">Done</option><option value="cancelled">Cancelled</option></select><span class="hint">Colour follows the theme. You can change it after adding.</span></label>
+            <sc-if value="{{wfInsErr}}" hint-placeholder-val="{{ false }}"><span class="err">{{wfInsErr}}</span></sc-if>
+            <div style="display: flex; justify-content: flex-end; gap: 8px"><button class="btn sec" type="button" onClick="{{wfCloseIns}}">Cancel</button><button class="btn" type="button" onClick="{{wfInsert}}">Add stage</button></div>
+          </form>
+        </div>
+      </sc-if>
       </sc-if>
 
       <!-- HELP -->
@@ -999,9 +1061,9 @@ function over(fg, alpha, bg) { const f = hexToRgb(fg), b = hexToRgb(bg); return 
 const WORST = { dark: rgbToHex(6 * 0.3 + 255 * 0.7, 6 * 0.3 + 255 * 0.7, 10 * 0.3 + 255 * 0.7), light: rgbToHex(255 * 0.22, 255 * 0.22, 255 * 0.22) };
 function ensure(h, s, l, bgs, min, dir) { let light = l; for (let i = 0; i < 100; i++) { const hex = hslToHex(h, s, light); if (bgs.every((bg) => contrast(hex, bg) >= min)) return hex; const next = light + dir * 0.01; if (next < 0 || next > 1) break; light = next; } return dir === 1 ? '#ffffff' : '#000000'; }
 const DARK = { solid: [0.1, 0.14, 0.19, 0.27, 0.3, 0.28], glass: [0.08, 0.12, 0.17, 0.3, 0.3, 0.28], material: [0.11, 0.17, 0.23, 0.3, 0.3, 0.28], terminal: [0.05, 0.08, 0.12, 0.22, 0.5, 0.35] };
-const LIGHT = { solid: [0.96, 0.995, 0.93, 0.85, 0.3, 0.28], glass: [0.97, 0.99, 0.94, 0.8, 0.3, 0.28], material: [0.94, 0.985, 0.91, 0.82, 0.35, 0.3] };
+const LIGHT = { solid: [0.96, 0.995, 0.93, 0.85, 0.3, 0.28], glass: [0.97, 0.99, 0.94, 0.8, 0.3, 0.28], material: [0.94, 0.985, 0.91, 0.82, 0.35, 0.3], terminal: [0.97, 1, 0.93, 0.7, 0.5, 0.35] };
 function derive(seed, style, mode) {
-  const base = hexToHsl(seed), light = style !== 'terminal' && mode === 'light';
+  const base = hexToHsl(seed), light = mode === 'light';
   const p = light ? LIGHT[style] : DARK[style], h = base.h, sat = Math.min(base.s * p[4], p[5]);
   const frame = hslToHex(h, sat, p[0]), surface = hslToHex(h, sat, p[1]), surface2 = hslToHex(h, sat, p[2]), line = hslToHex(h, sat, p[3]);
   const worst = WORST[light ? 'light' : 'dark'], backs = [frame, surface, surface2];
@@ -1133,7 +1195,7 @@ class Component extends DCLogic {
       confirm: null, hidden: {}, toasts: [], prioMenu: null,
       panel: null, panelStatus: '', tagDraft: '', tagErr: '', subDraft: '', subErr: '', commentDraft: '', commentErr: '', planErr: '',
       boardAdd: null, boardAddVal: '', boardAddErr: '', moveMenu: null, dragId: null, zoom: 'day',
-      ns: { name: '', color: '#3b82f6', cat: 'in_progress' }, stageErr: '', stageDrafts: {},
+      ns: { name: '', color: '#3b82f6', cat: 'in_progress' }, stageErr: '', stageDrafts: {}, wfSel: null, wfIns: null, wfInsName: '', wfInsCat: 'in_progress', wfInsErr: '',
       keys: [], keyName: '', keyErr: '', createdKey: null, keyCopied: false, revoking: null, copyUrlLabel: 'Copy URL',
       displayName: 'Quang', nameDraft: 'Quang', profileErr: '', profileOk: false, pwCur: '', pwNew: '', pwNew2: '', pwErr: {}, pwOk: false, delEmail: '',
       sharedOpen: false, notesRead: [], notesCleared: [], palette: false, palQ: '', palActive: 0, tour: null, shortcutsOn: true, delOpen: false, helpOpen: 0, helpQ: ''
@@ -1270,7 +1332,7 @@ class Component extends DCLogic {
   }
   renderVals() {
     const st = this.state, self = this;
-    const mode = st.style === 'terminal' ? 'dark' : st.mode === 'auto' ? (systemDark() ? 'dark' : 'light') : st.mode;
+    const mode = st.mode === 'auto' ? (systemDark() ? 'dark' : 'light') : st.mode;
     const wall = WALLS.find((w) => w.key === st.wallpaper) || WALLS[1];
     const v = derive(wall.seed, st.style, mode);
     const stop = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
@@ -1434,8 +1496,8 @@ class Component extends DCLogic {
     const unreadN = notes.filter((n) => st.notesRead.indexOf(n.id) < 0).length;
     // ---- workflow ----
     const wf = st.stages.map((s, i) => ({
-      color: s.color, draft: st.stageDrafts[s.id] != null ? st.stageDrafts[s.id] : s.name, catLabel: CATS[s.category], first: i === 0, last: i === st.stages.length - 1,
-      nameAria: 'Name of stage "' + s.name + '"', legend: 'Stage "' + s.name + '" can move to',
+      id: s.id, color: s.color, tone: stageTone(s), custom: !!(s.color && !DEFAULT_STAGE_HEX[String(s.color).toLowerCase()]), pickVal: s.color && !DEFAULT_STAGE_HEX[String(s.color).toLowerCase()] ? s.color : '#808080', colorTitle: s.color && !DEFAULT_STAGE_HEX[String(s.color).toLowerCase()] ? 'Custom colour. Click to change' : 'Follows the theme. Click to pick your own', resetColor: () => this.setState({ stages: st.stages.map((y) => y.id === s.id ? Object.assign({}, y, { color: null }) : y) }), draft: st.stageDrafts[s.id] != null ? st.stageDrafts[s.id] : s.name, catLabel: CATS[s.category], first: i === 0, last: i === st.stages.length - 1,
+      nameAria: 'Name of stage "' + s.name + '"', legend: 'Stage "' + s.name + '" can move to', dirty: st.stageDrafts[s.id] != null && st.stageDrafts[s.id] !== s.name,
       onDraft: val((x) => this.setState({ stageDrafts: Object.assign({}, st.stageDrafts, { [s.id]: x }) })),
       onColor: val((x) => this.setState({ stages: st.stages.map((y) => y.id === s.id ? Object.assign({}, y, { color: x }) : y) })),
       save: () => { const nm = (st.stageDrafts[s.id] != null ? st.stageDrafts[s.id] : s.name).trim(); if (!nm || nm.length > 40) { this.setState({ stageErr: 'Enter a stage name of 1–40 characters' }); return; } this.setState({ stageErr: '', stages: st.stages.map((y) => y.id === s.id ? Object.assign({}, y, { name: nm }) : y) }); },
@@ -1444,6 +1506,17 @@ class Component extends DCLogic {
       del: () => { const n = st.todos.filter((t) => t.stageId === s.id).length; if (n > 0) { this.setState({ stageErr: 'Stage "' + s.name + '" has ' + n + ' ' + (n === 1 ? 'todo' : 'todos') + '. Choose where to move them before deleting.' }); return; } this.undoable('Stage "' + s.name + '"', 'stage:' + s.id, () => this.setState((x) => ({ stages: x.stages.filter((y) => y.id !== s.id) }))); },
       next: st.stages.filter((o) => o.id !== s.id).map((o) => { const on = s.next == null || s.next.indexOf(o.id) >= 0; return { name: o.name, on: on, flip: () => { const others = st.stages.filter((z) => z.id !== s.id).map((z) => z.id); let cur = s.next == null ? others.slice() : s.next.slice(); cur = on ? cur.filter((z) => z !== o.id) : cur.concat([o.id]); this.setState({ stages: st.stages.map((y) => y.id === s.id ? Object.assign({}, y, { next: cur.length === others.length ? null : cur }) : y) }); } }; })
     })).filter((x, i) => !st.hidden['stage:' + st.stages[i].id]);
+    const flow = (() => {
+      const nodes = wf.map((x, i) => ({ id: x.id, name: x.draft, tone: x.tone, first: i === 0, cls: x.id === st.wfSel ? 'on' : '', cur: x.id === st.wfSel ? 'true' : null,
+        select: () => this.setState({ wfSel: x.id === st.wfSel ? null : x.id }),
+        insAria: i === 0 ? '' : 'Add a stage between ' + wf[i - 1].draft + ' and ' + x.draft,
+        insBefore: () => this.setState({ wfIns: x.id, wfInsName: '', wfInsErr: '' }) }));
+      const sel = wf.find((x) => x.id === st.wfSel) || null;
+      const insIdx = st.wfIns === '$end' ? wf.length : wf.findIndex((x) => x.id === st.wfIns);
+      const prevName = insIdx > 0 ? wf[insIdx - 1].draft : '', nextName = insIdx >= 0 && insIdx < wf.length ? wf[insIdx].draft : '';
+      const insTitle = st.wfIns == null ? '' : st.wfIns === '$end' ? 'New stage after ' + (prevName || 'the last stage') : 'New stage between ' + prevName + ' and ' + nextName;
+      return { nodes: nodes, sel: sel, noSel: !sel, ins: st.wfIns != null, insTitle: insTitle };
+    })();
     // ---- auth ----
     const isSignup = st.authMode === 'signup';
     const auth = {
@@ -1477,8 +1550,8 @@ class Component extends DCLogic {
       tour: { nav: tourAnchor === 'nav' ? 'tour-on' : '', add: tourAnchor === 'add' ? 'tour-on' : '', filters: tourAnchor === 'filters' ? 'tour-on' : '', lists: tourAnchor === 'lists' ? 'tour-on' : '' },
       drawer: st.drawer, toggleDrawer: () => this.setState(st.drawer && st.drawerTab !== 'ap' ? { drawer: false } : { drawer: true, drawerTab: 'notes', panel: null }), drawerNotes: st.drawerTab !== 'ap', drawerAp: st.drawerTab === 'ap', drawerLabel: st.drawerTab === 'ap' ? 'Appearance' : 'Notifications and quick settings', bellOpen: !!st.drawer && st.drawerTab !== 'ap', apOpen: !!st.drawer && st.drawerTab === 'ap', unread: unreadN > 0, bellLabel: unreadN > 0 ? 'Notifications, ' + unreadN + ' unread' : 'Notifications', openAppearance: () => { if (st.drawer && st.drawerTab === 'ap') { this.setState({ drawer: false }); return; } this.setState({ drawer: true, drawerTab: 'ap', panel: null }); setTimeout(() => { const h = document.getElementById('ap-h'); if (h) { h.scrollIntoView({ block: 'start' }); h.focus({ preventScroll: true }); } }, 60); },
       signOut: () => { this.setState({ signedIn: false, view: '/login', authMode: 'login', drawer: false, panel: null, tour: null }); this.toast('Signed out', 'info'); },
-      dash: dashOpen && !st.dashAuto, dashLabel: dashOpen && !st.dashAuto ? 'Collapse' : 'Expand', chevron: dashOpen && !st.dashAuto ? 'keyboard_arrow_up' : 'keyboard_arrow_down', todayHeadCls: dashOpen && !st.dashAuto ? 'open' : '', toggleDash: () => { if (st.dashAuto) this.setState({ dashAuto: false, dashPin: true }); else this.setState({ dashPrefs: Object.assign({}, st.dashPrefs, { [dashGroup]: !dashOpen }), dashPin: false }); },
-      onMainScroll: (e) => { const y = e && e.target ? e.target.scrollTop : 0; if (y > 48 && dashOpen && !st.dashAuto && !st.dashPin) this.setState({ dashAuto: true }); else if (y <= 2 && (st.dashAuto || st.dashPin)) this.setState({ dashAuto: false, dashPin: false }); },
+      dash: dashOpen && !st.dashAuto, dashLabel: dashOpen && !st.dashAuto ? 'Collapse' : 'Expand', chevron: dashOpen && !st.dashAuto ? 'keyboard_arrow_up' : 'keyboard_arrow_down', todayHeadCls: dashOpen && !st.dashAuto ? 'open' : '', todayScrollCls: st.scrolledUnder ? 'under' : '', toggleDash: () => { if (st.dashAuto) this.setState({ dashAuto: false, dashPin: true }); else this.setState({ dashPrefs: Object.assign({}, st.dashPrefs, { [dashGroup]: !dashOpen }), dashPin: false }); },
+      onMainScroll: (e) => { const y = e && e.target ? e.target.scrollTop : 0; if ((y > 4) !== !!st.scrolledUnder) this.setState({ scrolledUnder: y > 4 }); if (y > 48 && dashOpen && !st.dashAuto && !st.dashPin) this.setState({ dashAuto: true }); else if (y <= 2 && (st.dashAuto || st.dashPin)) this.setState({ dashAuto: false, dashPin: false }); },
       stats: stats, days: days,
       // lists panel
       allOn: st.selList === null, allCls: st.selList === null ? 'sel' : 'ghost', pickAll: () => this.setState({ selList: null }),
@@ -1546,9 +1619,14 @@ class Component extends DCLogic {
       keys: st.keys.map((k) => ({ name: k.name, prefix: k.prefix, aria: 'Revoke key "' + k.name + '"', confirming: st.revoking === k.id, notConfirming: st.revoking !== k.id, msg: 'Revoke "' + k.name + '"? Anything using it will stop working.', ask: () => this.askConfirm({ title: 'Revoke key "' + k.name + '"?', body: 'Anything using this key will stop working. This cannot be undone.', label: 'Revoke' }, () => this.setState((x) => ({ revoking: null, keys: x.keys.filter((y) => y.id !== k.id), createdKey: x.createdKey && x.createdKey.name === k.name ? null : x.createdKey }))), cancel: () => this.setState({ revoking: null }), revoke: () => this.setState({ revoking: null, keys: st.keys.filter((y) => y.id !== k.id), createdKey: st.createdKey && st.createdKey.name === k.name ? null : st.createdKey }) })),
       tools: TOOLS,
       // workflow
-      ns: { name: st.ns.name, color: st.ns.color, cat: st.ns.cat, onName: val((x) => this.setState({ ns: Object.assign({}, st.ns, { name: x }) })), onColor: val((x) => this.setState({ ns: Object.assign({}, st.ns, { color: x }) })), onCat: val((x) => this.setState({ ns: Object.assign({}, st.ns, { cat: x }) })) },
+      ns: { name: st.ns.name, color: st.ns.color, cat: st.ns.cat, tone: stageTone({ color: st.ns.color, category: st.ns.cat }), pickVal: DEFAULT_STAGE_HEX[String(st.ns.color).toLowerCase()] ? '#808080' : st.ns.color, onName: val((x) => this.setState({ ns: Object.assign({}, st.ns, { name: x }) })), onColor: val((x) => this.setState({ ns: Object.assign({}, st.ns, { color: x }) })), onCat: val((x) => this.setState({ ns: Object.assign({}, st.ns, { cat: x }) })) },
       addStage: prevent(() => { const nm = st.ns.name.trim(); if (!nm || nm.length > 40) { this.setState({ stageErr: 'Enter a stage name of 1–40 characters' }); return; } this.setState({ stageErr: '', ns: Object.assign({}, st.ns, { name: '' }), stages: st.stages.concat([{ id: 's' + (++this.nextId), name: nm, color: st.ns.color, category: st.ns.cat, next: null }]) }); }),
-      stageErr: st.stageErr, wf: wf, stagesSorted: stagesSorted,
+      stageErr: st.stageErr, wf: wf, flow: flow, stagesSorted: stagesSorted,
+      wfAddEnd: () => this.setState({ wfIns: '$end', wfInsName: '', wfInsErr: '' }),
+      wfCloseIns: () => this.setState({ wfIns: null, wfInsErr: '' }),
+      wfInsName: st.wfInsName, wfInsCat: st.wfInsCat, wfInsErr: st.wfInsErr, wfInsTone: CAT_TONE[st.wfInsCat] || 'var(--muted-foreground)',
+      onWfInsName: val((x) => this.setState({ wfInsName: x, wfInsErr: '' })), onWfInsCat: val((x) => this.setState({ wfInsCat: x })),
+      wfInsert: () => { const nm = (st.wfInsName || '').trim(); if (!nm || nm.length > 40) { this.setState({ wfInsErr: 'Enter a stage name of 1–40 characters' }); return; } const ns = { id: 's' + (++this.nextId), name: nm, color: null, category: st.wfInsCat, next: null }; const arr = st.stages.slice(); const at = st.wfIns === '$end' ? arr.length : arr.findIndex((y) => y.id === st.wfIns); arr.splice(at < 0 ? arr.length : at, 0, ns); this.setState({ stages: arr, wfIns: null, wfInsName: '', wfSel: ns.id }); this.toast('Stage "' + nm + '" added', 'success'); },
       // help + tour
       help: helpView.list, helpSel: helpView.sel, helpNone: !helpView.sel,
       helpQ: st.helpQ || '', onHelpQ: val((x) => this.setState({ helpQ: x, helpOpen: null })), goSettings: () => this.go('/settings'), focusKey: () => { const el = document.querySelector('input[data-key-name]'); if (el) el.focus(); }, shortcutsOn: st.shortcutsOn, flipShortcuts: () => this.setState({ shortcutsOn: !st.shortcutsOn }),
@@ -1571,7 +1649,7 @@ class Component extends DCLogic {
       blurOff: st.style !== 'glass', blurHint: st.style === 'glass' ? 'Frosts cards over the wallpaper' : 'Only applies to the Glass style',
       apBlur: st.apBlur, flipApBlur: () => this.setState({ apBlur: !st.apBlur }),
       themes: THEMES.map((t) => ({ name: t.name, wall: t.wall, on: st.theme === t.key, cls: st.theme === t.key ? 'on' : '', pick: () => this.setAp({ wallpaper: t.wall, style: t.style, mode: t.mode, theme: t.key }, true) })),
-      modes: MODES.map((m) => { const blocked = m[0] === 'light' && st.style === 'terminal'; return { label: m[1], on: st.mode === m[0], cls: st.mode === m[0] ? 'on' : '', disabled: blocked, title: blocked ? 'Terminal is dark-only' : '', pick: () => this.setAp({ mode: m[0] }) }; }),
+      modes: MODES.map((m) => { const blocked = false; return { label: m[1], on: st.mode === m[0], cls: st.mode === m[0] ? 'on' : '', disabled: blocked, title: '', pick: () => this.setAp({ mode: m[0] }) }; }),
       styles: STYLES.map((s) => ({ label: s[1], on: st.style === s[0], cls: st.style === s[0] ? 'on' : '', pick: () => this.setAp({ style: s[0] }) })),
       walls: WALLS.map((w) => ({ key: w.key, label: w.label, on: st.wallpaper === w.key, cls: st.wallpaper === w.key ? 'on' : '', pick: () => this.setAp({ wallpaper: w.key }) })),
       resetAp: () => this.setState({ style: 'solid', wallpaper: 'dusk', mode: 'dark', theme: 'dusk-solid', apBlur: true }),
