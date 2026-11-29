@@ -1,0 +1,245 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "signup",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "signup",
+    "email": "qa+signup@gomu.ai",
+    "tag": "QA RUN signup"
+  },
+  "scenarios": [
+    {
+      "name": "A new user signs up through the form and lands signed in",
+      "tags": [
+        "happy-path",
+        "auth",
+        "signup"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign up",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-signup@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign up",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign up form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-up lands signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header shows our email",
+          "expected": {
+            "kind": "text_present",
+            "text": "qa+{{run_id}}-signup@gomu.ai"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "confirm the account exists server-side: the credentials sign in",
+          "method": "POST",
+          "api_path": "/api/auth/login",
+          "body": {
+            "email": "qa+{{run_id}}-signup@gomu.ai",
+            "password": "Qa-{{run_id}}-pw1"
+          },
+          "capture": {
+            "account_email": "$.email"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server knows the account we just created",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "account_email",
+            "value": "qa+{{run_id}}-signup@gomu.ai"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "A signed-up user signs out and logs back in",
+      "tags": [
+        "happy-path",
+        "auth",
+        "signup"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign up",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-relogin@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign up",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign up form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-up lands signed in on the todo page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header shows our email",
+          "expected": {
+            "kind": "text_present",
+            "text": "qa+{{run_id}}-relogin@gomu.ai"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "sign out",
+          "target": {
+            "by": "testid",
+            "name": "logout"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "sign-out redirects to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter email to sign in again",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-relogin@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter password to sign in again",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit the sign in form",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in again, the todo input is available",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "todo-input"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "header shows our email after sign-in",
+          "expected": {
+            "kind": "text_present",
+            "text": "qa+{{run_id}}-relogin@gomu.ai"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}
