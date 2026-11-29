@@ -1,3 +1,5 @@
+> **Superseded** by `docs/design/whole-app/plan.md`. This plan was built from the wrong artboard; do not use it as the target.
+
 # Caelestia shell redesign: port plan
 
 Target repo `quangnguyen-star/qode-qa-happy-2711`, base `main` @ `b729e46` (df2fef2 QH2-187 + the reference file). Frontend only.
