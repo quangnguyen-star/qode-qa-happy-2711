@@ -1,197 +1,409 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Link } from "wouter";
+import { AnnotateControl } from "@/components/Annotation";
+import { LISTS_KEY } from "@/components/ListsPanel";
+import { TodoPanel } from "@/components/TodoPanel";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
+import { Icon } from "@/components/ui/icon";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { AnnotateControl } from "@/components/Annotation";
+import { Tag } from "@/components/ui/tag";
 import { api, type DueTodo } from "@/lib/api";
-import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
+import { dayInZone, useDayTick } from "@/lib/due";
+import { browserTimeZone, formatDate } from "@/lib/format";
+import {
+  COLUMN_UNITS,
+  NO_LIST_NAME,
+  OTHER_LIST_NAME,
+  WINDOW_DAYS,
+  byList,
+  chartModel,
+  dueThisWeek,
+  dueWhen,
+  kpis,
+  openByPriority,
+  pipeline,
+  rangeLabel,
+  recentlyCompleted,
+  roundTenth,
+  shortDay,
+  type Kpis,
+} from "@/lib/progress-stats";
+import { useTodoPanel } from "@/lib/useTodoPanel";
+import { cn } from "@/lib/utils";
+import "./progress.css";
 
-export const STATS_KEY = ["todos", "stats"] as const;
 export const PROGRESS_TODOS_KEY = ["todos", "progress"] as const;
 
-const RECENT_COUNT = 5;
-
-// Todos carry no completion timestamp, so the newest done todos stand in for the latest completed.
-export function recentlyCompleted(todos: DueTodo[]): DueTodo[] {
-  return todos
-    .filter((t) => isDoneTodo(t) && !isCancelledTodo(t))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, RECENT_COUNT);
+function deltaText(delta: number): string {
+  if (delta > 0) return `${delta} more than the ${WINDOW_DAYS} days before`;
+  if (delta < 0) return `${-delta} fewer than the ${WINDOW_DAYS} days before`;
+  return `Same as the ${WINDOW_DAYS} days before`;
 }
 
-const formatHours = (h: number) => String(Math.round(h * 10) / 10);
+function Tiles({ k }: { k: Kpis }) {
+  return (
+    <div className="pg-kpis">
+      <div className="pg-kpi" data-testid="progress-kpi-completed">
+        <span className="pg-l">Completed</span>
+        <b>{k.completed}</b>
+        <span className={cn("pg-d", k.delta > 0 && "up", k.delta < 0 && "down")}>{deltaText(k.delta)}</span>
+      </div>
+      <div className="pg-kpi" data-testid="progress-kpi-throughput">
+        <span className="pg-l">Throughput</span>
+        <b>
+          {k.perWeek}
+          <small>{" / week"}</small>
+        </b>
+        <span className="pg-d">{k.perDay} per day on average</span>
+      </div>
+      <div className="pg-kpi" data-testid="progress-kpi-on-time">
+        <span className="pg-l">On time</span>
+        <b>
+          {k.onTimePercent}
+          <small>%</small>
+        </b>
+        <div className="pg-bar">
+          <span style={{ width: `${k.onTimePercent}%` }} />
+        </div>
+        <span className="pg-d">
+          {k.onTime} of {k.onTimeOf} finished by their due date
+        </span>
+      </div>
+      <div className="pg-kpi" data-testid="progress-kpi-effort">
+        <span className="pg-l">Effort burned</span>
+        <b>
+          <span data-testid="progress-tile-effort-done">{k.burned}</span>
+          <small>
+            {" / "}
+            <span data-testid="progress-tile-effort-planned">{k.planned}</span>
+            {" h"}
+          </small>
+        </b>
+        <div className="pg-bar">
+          <span style={{ width: `${k.burnedPercent}%` }} />
+        </div>
+        <span className="pg-d">{k.left} h left</span>
+      </div>
+    </div>
+  );
+}
 
-const TILES = [
-  { testId: "progress-tile-overdue", label: "Overdue" },
-  { testId: "progress-tile-effort-planned", label: "Planned effort (h)" },
-  { testId: "progress-tile-effort-done", label: "Done effort (h)" },
-  { testId: "progress-tile-late", label: "Finished late" },
-] as const;
+function PerDayChart({ todos, today }: { todos: DueTodo[]; today: string }) {
+  const chart = chartModel(todos, today);
+  return (
+    <section className="pg-box">
+      <div className="pg-sh">
+        <h2>Completed per day</h2>
+      </div>
+      <div
+        className="pg-chart"
+        data-testid="progress-chart"
+        role="img"
+        aria-label={`Todos completed per day over the last ${WINDOW_DAYS} days`}
+      >
+        <div className="pg-y">
+          <span>{chart.max}</span>
+          <span>{chart.mid}</span>
+          <span>0</span>
+        </div>
+        <div className="pg-plot">
+          <div className="pg-grid">
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="pg-cols">
+            {chart.bars.map((bar) => (
+              <div
+                key={bar.date}
+                className={cn("pg-col", bar.isToday && "on")}
+                title={`${formatDate(bar.date)}: ${bar.count} done, ${roundTenth(bar.hours)} h`}
+              >
+                <span className="pg-n">{bar.count > 0 ? bar.count : ""}</span>
+                <div className="pg-b" style={{ height: bar.height }} />
+              </div>
+            ))}
+          </div>
+          <svg
+            className="pg-line"
+            viewBox={`0 0 ${WINDOW_DAYS * COLUMN_UNITS} 100`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d={chart.line}
+              fill="none"
+              stroke="var(--foreground)"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              strokeDasharray="4 4"
+              opacity={0.55}
+            />
+          </svg>
+        </div>
+      </div>
+      <div className="pg-x" aria-hidden="true">
+        {chart.bars.map((bar) => (
+          <span key={bar.date} className={bar.isToday ? "on" : undefined}>
+            <b>{bar.dayOfMonth}</b>
+            {bar.weekday}
+          </span>
+        ))}
+      </div>
+      <ul className="sr-only" aria-label="Completed per day">
+        {chart.bars.map((bar) => (
+          <li key={bar.date}>{`${bar.date}: ${bar.count}`}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+interface BodyProps {
+  todos: DueTodo[];
+  today: string;
+  /** Names of the user's lists in their order; null while they load or when they could not be loaded. */
+  listNames: ReadonlyMap<string, string> | null;
+  listsFailed: boolean;
+  onOpen: (todo: DueTodo, from: HTMLElement) => void;
+}
+
+function Body({ todos, today, listNames, listsFailed, onOpen }: BodyProps) {
+  const k = kpis(todos, today);
+  const stages = pipeline(todos);
+  const lists = listNames ? byList(todos, listNames) : [];
+  const priorities = openByPriority(todos);
+  const upcoming = dueThisWeek(todos, today);
+  const recent = recentlyCompleted(todos);
+
+  // A list's name is only known once the lists have loaded; until then a row simply shows no list tag.
+  const listTag = (todo: DueTodo): string | null => {
+    if (!todo.listId) return NO_LIST_NAME;
+    return listNames ? (listNames.get(todo.listId) ?? OTHER_LIST_NAME) : null;
+  };
+
+  return (
+    <>
+      <Tiles k={k} />
+      <PerDayChart todos={todos} today={today} />
+      <div className="pg-3">
+        <section className="pg-box">
+          <div className="pg-sh">
+            <h2>Pipeline</h2>
+          </div>
+          <div className="pg-seg" role="img" aria-label={stages.map((s) => `${s.name} ${s.count}`).join(", ")}>
+            {stages.map((s) => (
+              <span key={s.id} style={{ width: `${s.percent}%`, background: s.tone }} />
+            ))}
+          </div>
+          <div className="pg-rows">
+            {stages.map((s) => (
+              <div key={s.id} className="pg-row" data-testid={`progress-stage-${s.id}`}>
+                <i className="dot2" style={{ background: s.tone }} />
+                <span className="pg-name">{s.name}</span>
+                <span className="muted">{s.hours} h</span>
+                <b>{s.count}</b>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="pg-box">
+          <div className="pg-sh">
+            <h2>By list</h2>
+          </div>
+          {listsFailed && <p className="pg-note">Your lists could not be loaded.</p>}
+          {!listsFailed && !listNames && <Skeleton className="h-16 w-full" />}
+          <div className="pg-rows">
+            {lists.map((l) => (
+              <div key={l.id ?? "none"} className="pg-lst" data-testid={`progress-list-${l.id ?? "none"}`}>
+                <div className="pg-row">
+                  <span className="pg-name">{l.name}</span>
+                  <span className="muted">{l.left} h left</span>
+                  <b>
+                    {l.done}/{l.total}
+                  </b>
+                </div>
+                <div className="pg-bar">
+                  <span style={{ width: `${l.percent}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="pg-box">
+          <div className="pg-sh">
+            <h2>Open by priority</h2>
+          </div>
+          <div className="pg-rows">
+            {priorities.map((p) => (
+              <div key={p.priority} className="pg-row" data-testid={`progress-priority-${p.priority}`}>
+                <span className={cn("pg-fl", `p-${p.priority}`)}>
+                  <Icon name="flag" size={14} filled={p.priority !== "none"} />
+                </span>
+                <span className="pg-name">{p.label}</span>
+                <span className="pg-mini">
+                  <span className={`p-${p.priority}`} style={{ width: `${p.percent}%` }} />
+                </span>
+                <b>{p.count}</b>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <div className="pg-2">
+        <section className="pg-box">
+          <div className="pg-sh">
+            <h2>Due this week</h2>
+          </div>
+          {upcoming.length === 0 ? (
+            <p className="pg-note">Nothing due in the next 7 days.</p>
+          ) : (
+            <ul data-testid="progress-upcoming" aria-label="Due this week" className="pg-list">
+              {upcoming.map((row) => {
+                const when = dueWhen(row);
+                const priority = row.todo.priority ?? "none";
+                const tag = listTag(row.todo);
+                return (
+                  <li key={row.todo.id}>
+                    <button
+                      type="button"
+                      className="pg-item"
+                      data-open-todo={row.todo.id}
+                      aria-label={`Open details for "${row.todo.title}"`}
+                      onClick={(e) => onOpen(row.todo, e.currentTarget)}
+                    >
+                      <span className={cn("pg-fl", `p-${priority}`)}>
+                        <Icon name="flag" size={14} filled={priority !== "none"} />
+                      </span>
+                      <span className="pg-t">{row.todo.title}</span>
+                      {tag && <Tag>{tag}</Tag>}
+                      <span
+                        className={cn("pg-when", when.tone === "overdue" && "w-over", when.tone === "today" && "w-today")}
+                      >
+                        {when.text}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+        <section className="pg-box">
+          <div className="pg-sh">
+            <h2>Recently completed</h2>
+          </div>
+          {recent.length === 0 ? (
+            <p className="pg-note">No completed todos yet.</p>
+          ) : (
+            <ul data-testid="progress-recent" aria-label="Recently completed" className="pg-list">
+              {recent.map((row) => (
+                <li key={row.todo.id} className="pg-line-item">
+                  <button
+                    type="button"
+                    className="pg-item"
+                    data-open-todo={row.todo.id}
+                    aria-label={`Open details for "${row.todo.title}"`}
+                    onClick={(e) => onOpen(row.todo, e.currentTarget)}
+                  >
+                    <span className="pg-ck">
+                      <Icon name="check_circle" size={20} />
+                    </span>
+                    <span className="pg-t">{row.todo.title}</span>
+                    <span className={cn("pg-st", row.lateDays > 0 ? "s-late" : "s-ok")}>
+                      {row.lateDays > 0 ? `Late ${row.lateDays}d` : "On time"}
+                    </span>
+                    <span className="pg-when">{shortDay(row.end)}</span>
+                  </button>
+                  <AnnotateControl todoId={row.todo.id} todoTitle={row.todo.title} view="progress" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
 
 export default function ProgressPage() {
-  const stats = useQuery({
-    queryKey: STATS_KEY,
-    queryFn: () => api.getTodoStats(),
+  const tick = useDayTick();
+  const todos = useQuery({
+    queryKey: PROGRESS_TODOS_KEY,
+    queryFn: () => api.listTodos({}),
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
     refetchInterval: 15_000,
   });
+  const lists = useQuery({ queryKey: LISTS_KEY, queryFn: api.listLists });
+  const panel = useTodoPanel();
 
-  const todos = useQuery({ queryKey: PROGRESS_TODOS_KEY, queryFn: () => api.listTodos() });
-  const recent = recentlyCompleted(todos.data ?? []);
-
-  if (stats.isLoading) {
-    return (
-      <section className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
-          {TILES.map((tile) => (
-            <Skeleton key={tile.testId} className="h-16 w-full" />
-          ))}
-        </div>
-        <ListSkeleton rows={2} label="Loading progress" />
-      </section>
-    );
-  }
-  if (stats.isError || !stats.data) {
-    return (
-      <section className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
-        <ErrorNotice
-          message="Your progress could not be loaded. Check your connection and try again."
-          retry={() => void stats.refetch()}
-        />
-      </section>
-    );
-  }
-
-  const { counts, completionPercent, overdue, completedPerDay, effort, lateCount, byStage } = stats.data;
-  const values = [
-    overdue,
-    formatHours(effort?.planned ?? 0),
-    formatHours(effort?.done ?? 0),
-    lateCount ?? 0,
-  ];
-  const percent = Math.max(0, Math.min(100, Math.round(completionPercent)));
+  // The figures are relative to today, so they recompute when the day turns over.
+  void tick;
+  const today = dayInZone(new Date(), browserTimeZone());
+  const listNames = lists.data ? new Map(lists.data.map((l) => [l.id, l.name] as const)) : null;
+  const loaded = todos.data !== undefined && todos.data.length > 0;
 
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Progress</h1>
-      {counts.total === 0 ? (
-        <div data-testid="progress-empty">
-          <EmptyState
-            title="No todos yet"
-            body="Add a todo and your progress shows up here."
-            action={{ label: "Add a todo", href: "/" }}
-          />
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
-            {TILES.map((tile, i) => (
-              <div key={tile.testId} data-testid={tile.testId} className="card min-w-0 border border-[var(--line)] p-3">
-                <div className="text-xs text-[var(--color-muted-foreground)]">{tile.label}</div>
-                <div className="text-2xl font-semibold">
-                  {tile.testId === "progress-tile-overdue" ? (
-                    <Link href="/?due=overdue" className="underline-offset-4 hover:underline">
-                      {values[i]}
-                    </Link>
-                  ) : (
-                    values[i]
-                  )}
-                </div>
-              </div>
-            ))}
+    <>
+      <section className="plain pg">
+        <div className="pg-head">
+          <div>
+            <h1 className="h pg-title">Progress</h1>
+            <p className="pg-range">{rangeLabel(today)}</p>
           </div>
-          <div className="space-y-2">
-            <h2 className="text-sm font-medium">Todos per stage</h2>
-            <ul aria-label="Todos per stage" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {(byStage ?? []).map((st) => (
-                <li
-                  key={st.stageId}
-                  data-testid={`progress-stage-${st.stageId}`}
-                  className="card min-w-0 border border-[var(--line)] border-t-4 p-3"
-                  style={{ borderTopColor: st.color }}
-                >
-                  <div className="text-xs text-[var(--color-muted-foreground)]">{st.name}</div>
-                  <div className="text-2xl font-semibold">{st.count}</div>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between text-sm">
-              <span>Completion</span>
-              <span data-testid="progress-percent" className="font-medium">
-                {percent}%
+          {loaded && (
+            <div className="pg-legend">
+              <span>
+                <i className="sw bar" />
+                Completed
+              </span>
+              <span>
+                <i className="sw ln" />
+                7-day average
               </span>
             </div>
-            <div
-              role="progressbar"
-              aria-label="Completion"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              className="h-2 overflow-hidden rounded bg-[var(--color-muted)]"
-            >
-              <div className="h-full bg-[var(--color-primary)]" style={{ width: `${percent}%` }} />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-sm font-medium">Completed per day, last 14 days</h2>
-            <div
-              data-testid="progress-chart"
-              role="img"
-              aria-label="Todos completed per day, last 14 days"
-              className="h-56"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={completedPerDay}>
-                  <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(5)} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
-                  <YAxis allowDecimals={false} domain={[0, (max: number) => Math.max(1, max)]} width={28} fontSize={11} tick={{ fill: "var(--color-muted-foreground)" }} stroke="var(--color-input)" />
-                  <Tooltip
-                    contentStyle={{
-                      background: "var(--frame-solid)",
-                      color: "var(--color-card-foreground)",
-                      border: "1px solid var(--color-input)",
-                    }}
-                  />
-                  <Bar dataKey="count" name="Completed" fill="var(--color-primary)" isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <ul className="sr-only" aria-label="Completed per day">
-              {completedPerDay.map((d) => (
-                <li key={d.date}>
-                  {`${d.date}: ${d.count}`}
-                </li>
+          )}
+        </div>
+        {todos.isPending && (
+          <>
+            <div className="pg-kpis">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="h-[98px] w-full" />
               ))}
-            </ul>
+            </div>
+            <ListSkeleton rows={2} label="Loading progress" />
+          </>
+        )}
+        {todos.isError && !todos.data && (
+          <ErrorNotice
+            message="Your progress could not be loaded. Check your connection and try again."
+            retry={() => void todos.refetch()}
+          />
+        )}
+        {todos.data && todos.data.length === 0 && (
+          <div data-testid="progress-empty">
+            <EmptyState
+              title="No todos yet"
+              body="Add a todo and your progress shows up here."
+              action={{ label: "Add a todo", href: "/" }}
+            />
           </div>
-          <div className="space-y-2">
-            <h2 className="text-sm font-medium">Recently completed</h2>
-            {recent.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted-foreground)]">No completed todos yet.</p>
-            ) : (
-              <ul data-testid="progress-recent" aria-label="Recently completed" className="space-y-2">
-                {recent.map((t) => (
-                  <li
-                    key={t.id}
-                    aria-label={`Recently completed: ${t.title}`}
-                    className="flex flex-wrap items-center gap-3 text-sm"
-                  >
-                    <span className="flex-1">{t.title}</span>
-                    <AnnotateControl todoId={t.id} todoTitle={t.title} view="progress" />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </>
-      )}
-    </section>
+        )}
+        {loaded && todos.data && (
+          <Body
+            todos={todos.data}
+            today={today}
+            listNames={listNames}
+            listsFailed={lists.isError}
+            onOpen={(todo, from) => panel.open(todo.id, from)}
+          />
+        )}
+      </section>
+      <TodoPanel />
+    </>
   );
 }

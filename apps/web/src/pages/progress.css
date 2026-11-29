@@ -1,0 +1,389 @@
+/* The Progress page of the whole-app design: head, four tiles, the per-day chart and five boxes. Ported from
+   docs/design/whole-app/Main.dc.html (.pg and .pg-* at CSS lines 100-141, markup at 631-678). The page sits on the
+   design's .plain surface (ui/blocks.css). Colours come from the theme tokens; --muted is a surface colour in this
+   app, so muted text is --muted-foreground. The chart is plain HTML with one SVG line over it, no charting library. */
+
+.pg {
+  gap: 16px;
+}
+.pg .muted {
+  color: var(--muted-foreground);
+}
+.pg-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pg-range {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pg-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pg-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pg-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pg .sw {
+  display: inline-block;
+}
+.pg .sw.bar {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--primary) 60%, var(--muted));
+}
+.pg .sw.ln {
+  width: 14px;
+  border-top: 2px dashed color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+
+/* The four tiles */
+.pg-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+}
+.pg-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--muted);
+  border: 0;
+  border-radius: calc(var(--R) - 4px);
+  padding: 14px 16px;
+  min-width: 0;
+}
+.pg-kpi b {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.pg-kpi b small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  letter-spacing: 0;
+}
+.pg-l {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pg-d {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.pg-d.up {
+  color: var(--primary);
+}
+.pg-d.down {
+  color: var(--due-over);
+}
+.pg-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  overflow: hidden;
+}
+.pg-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+/* Boxes */
+.pg-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--muted);
+  border: 0;
+  border-radius: calc(var(--R) - 4px);
+  padding: 14px 16px;
+  min-width: 0;
+}
+.pg-sh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pg-sh h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pg-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pg-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+}
+.pg-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+}
+
+/* Completed per day */
+.pg-chart {
+  display: flex;
+  gap: 8px;
+  height: 170px;
+  margin-top: 14px;
+}
+.pg-y {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 18px;
+  text-align: right;
+  font-size: 10.5px;
+  line-height: 1;
+  margin: -5px 0;
+  color: var(--muted-foreground);
+}
+.pg-plot {
+  position: relative;
+  flex: 1;
+}
+.pg-grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.pg-grid i {
+  display: block;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+.pg-grid i:last-child {
+  border-top-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.pg-cols {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.pg-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.pg-b {
+  flex: none;
+  width: 62%;
+  max-width: 28px;
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--primary) 60%, var(--muted));
+  transition: background 0.15s;
+}
+.pg-col:hover .pg-b,
+.pg-col.on .pg-b {
+  background: var(--primary);
+}
+.pg-n {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--foreground);
+}
+.pg-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.pg-x {
+  display: flex;
+  padding-left: 26px;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.pg-x > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+}
+.pg-x b {
+  font-weight: 600;
+  color: var(--foreground);
+  font-size: 11px;
+}
+.pg-x > span.on b {
+  color: var(--primary);
+}
+
+/* Pipeline, by list, by priority */
+.pg-seg {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+}
+.pg-seg span {
+  display: block;
+  height: 100%;
+}
+.pg-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.pg-row b {
+  min-width: 28px;
+  text-align: right;
+  font-weight: 600;
+}
+.pg-row .muted {
+  font-size: 12px;
+}
+.pg-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg .dot2 {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: none;
+}
+.pg-lst {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pg-fl {
+  display: inline-flex;
+  flex: none;
+}
+.pg-mini {
+  flex: 0 0 38%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  overflow: hidden;
+}
+.pg-mini span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* Due this week, recently completed: a row opens the todo, and Annotate sits at the row's end */
+.pg-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+.pg-line-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pg-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.pg-item:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.pg-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.pg-t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-when {
+  flex: none;
+  min-width: 72px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pg-when.w-over {
+  color: var(--due-over);
+  font-weight: 600;
+}
+.pg-when.w-today {
+  color: var(--due-today);
+  font-weight: 600;
+}
+.pg-ck {
+  display: inline-flex;
+  flex: none;
+  color: var(--primary);
+}
+.pg-st {
+  flex: none;
+  font-size: 12px;
+}
+.pg-st.s-ok {
+  color: var(--muted-foreground);
+}
+.pg-st.s-late {
+  color: var(--due-over);
+  font-weight: 500;
+}
