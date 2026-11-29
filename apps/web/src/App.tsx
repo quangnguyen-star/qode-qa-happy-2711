@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { AppearancePanel } from "@/components/shell/AppearancePanel";
-import { applyAppearance, DEFAULT_APPEARANCE, readCache, writeCache, type Appearance } from "@/lib/appearance";
+import { useAppearance } from "@/hooks/useAppearance";
+import { applyAppearance, DEFAULT_APPEARANCE, writeCache } from "@/lib/appearance";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { loginUrlForExpiry, safeNext } from "@/lib/safe-next";
 import { AppShell } from "@/components/AppShell";
@@ -22,35 +23,13 @@ import WorkflowPage from "./pages/WorkflowPage";
 import HelpPage from "./pages/HelpPage";
 import SharedWithMePage from "./pages/SharedWithMePage";
 
-function sameLook(a: Appearance, b: Appearance): boolean {
-  return a.style === b.style && a.wallpaper === b.wallpaper && a.blur === b.blur && a.seed === b.seed && a.customVersion === b.customVersion;
-}
-
-/** Reconciles the cached look with the signed-in user's saved one, once per sign-in, even while the drawer is closed. */
-function AppearanceSync({ userId }: { userId: string }) {
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getAppearance()
-      .then((server) => {
-        if (cancelled) return;
-        const next: Appearance = {
-          style: server.style,
-          wallpaper: server.wallpaper,
-          blur: server.blur,
-          seed: server.seed,
-          customVersion: server.customVersion,
-        };
-        const cached = readCache();
-        if (!cached || !sameLook(cached, next)) writeCache(next, applyAppearance(next));
-      })
-      .catch(() => {
-        // Offline: the cached look stays.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+/**
+ * Keeps the shared appearance store subscribed while signed in. The store loads the user's saved look when its first
+ * subscriber arrives and applies and caches it (mode and theme included) only when it differs, so the look follows the
+ * account even while the drawer and the palette, its other readers, are closed.
+ */
+function AppearanceSync() {
+  useAppearance();
   return null;
 }
 
@@ -92,7 +71,7 @@ export default function App() {
       signingOut={logout.isPending}
       appearanceSlot={user ? <AppearancePanel /> : null}
     >
-      {user && <AppearanceSync key={user.id} userId={user.id} />}
+      {user && <AppearanceSync key={user.id} />}
       {me.isLoading ? (
         <ListSkeleton label="Loading your account" />
       ) : me.isError ? (
