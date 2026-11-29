@@ -112,7 +112,7 @@ function Ring({ done, total }: { done: number; total: number }) {
   );
 }
 
-export function TodayDashboard({ todos }: { todos: DueTodo[] }) {
+export function TodayDashboard({ todos }: { todos: DueTodo[]; pageTitle?: string }) {
   const [collapsed, setCollapsed] = useState(isMobile);
   const now = new Date();
   const stats = todayStats(todos, now);

@@ -1,13 +1,12 @@
 /* Appearance and style variables only. Layout belongs to the layout stylesheet. */
 
 :root {
-  --blur: 0px;
-  --panel: var(--card);
   --wallpaper: none;
-  --scrim: rgb(6 6 10 / 0.3);
-}
-:root:not(.dark) {
-  --scrim: rgb(255 255 255 / 0.22);
+  --R: 20px;
+  --r-card: 16px;
+  --r-sm: 12px;
+  --fx: none;
+  --font: "Rubik", system-ui, sans-serif;
 }
 
 .wp-larch {
@@ -38,96 +37,73 @@
   --wallpaper: var(--wallpaper-url, none);
 }
 
+/* Style shapes. --radius feeds the utility classes the pages still use; --R, --r-card and --r-sm feed the shell. */
 :root[data-style="glass"] {
   --radius: 1rem;
-  --blur: 18px;
-  --panel: color-mix(in srgb, var(--card) 78%, transparent);
 }
 :root[data-style="material"] {
   --radius: 0.75rem;
+  --R: 24px;
+  --r-card: 20px;
+  --r-sm: 14px;
   --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.6), 0 1px 2px -1px rgb(0 0 0 / 0.6);
   --shadow-md: 0 6px 16px -2px rgb(0 0 0 / 0.7);
 }
 :root[data-style="terminal"] {
   --radius: 0.125rem;
-  --font: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --R: 4px;
+  --r-card: 3px;
+  --r-sm: 2px;
+  --font: "JetBrains Mono", ui-monospace, monospace;
 }
-:root[data-style="terminal"] body {
+body {
   font-family: var(--font);
 }
-:root[data-style="terminal"] h1::before,
-:root[data-style="terminal"] h2::before,
-:root[data-style="terminal"] h3::before {
+:root[data-style="terminal"] .card {
+  border: 1px solid var(--border);
+}
+:root[data-style="terminal"] :is(h1, h2, h3, .h) {
+  text-transform: lowercase;
+}
+:root[data-style="terminal"] :is(h1, h2, h3, .h)::before {
   content: "[ ";
-  color: var(--primary);
+  color: var(--accent);
 }
-:root[data-style="terminal"] h1::after,
-:root[data-style="terminal"] h2::after,
-:root[data-style="terminal"] h3::after {
+:root[data-style="terminal"] :is(h1, h2, h3, .h)::after {
   content: " ]";
-  color: var(--primary);
+  color: var(--accent);
 }
 
-/* Wallpaper and scrim behind every style. Panels carry the backdrop blur; nothing small does. */
-:root[data-style] body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(var(--scrim), var(--scrim)),
-    var(--wallpaper);
-  background-size: cover;
-  background-position: center;
+/* Glass blurs the wallpaper behind every frame, so the wallpaper also sits behind the desk. It falls back to
+   solid when blur is off, on narrow screens and under reduced transparency; --frame is set on the desk because
+   the derived value on :root is an inline style a stylesheet rule cannot override. The signed-out desk keeps
+   its Dusk wallpaper whatever the look. */
+:root[data-style="glass"] .desk {
+  --fx: blur(22px) saturate(150%);
+  background-image: var(--wallpaper);
 }
-:root[data-style="glass"] .appearance-panel {
-  background-color: var(--panel);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.2);
-  backdrop-filter: blur(var(--blur)) saturate(1.2);
-  transition: background-color 0.2s ease;
+:root[data-style="glass"][data-noblur] .desk {
+  --fx: none;
+  --frame: var(--frame-solid);
 }
-
-/* Glass falls back to solid: narrow screens, reduced transparency, blur switched off. */
-:root[data-style="glass"][data-noblur] {
-  --blur: 0px;
-  --panel: var(--card);
+:root[data-style="glass"][data-noblur] .desk:not(.desk-auth) {
+  background-image: none;
 }
-:root[data-style="glass"][data-noblur] body::before {
-  display: none;
-}
-:root[data-style="glass"][data-noblur] .appearance-panel {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-@media (max-width: 900px) {
-  :root[data-style="glass"] {
-    --blur: 0px;
-    --panel: var(--card);
+@media (max-width: 899px) {
+  :root[data-style="glass"] .desk {
+    --fx: none;
+    --frame: var(--frame-solid);
   }
-  :root[data-style="glass"] body::before {
-    display: none;
-  }
-  :root[data-style="glass"] .appearance-panel {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  :root[data-style="glass"] .desk:not(.desk-auth) {
+    background-image: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-style="glass"] {
-    --blur: 0px;
-    --panel: var(--card);
+  :root[data-style="glass"] .desk {
+    --fx: none;
+    --frame: var(--frame-solid);
   }
-  :root[data-style="glass"] body::before {
-    display: none;
-  }
-  :root[data-style="glass"] .appearance-panel {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-style="glass"] .appearance-panel {
-    transition: none;
+  :root[data-style="glass"] .desk:not(.desk-auth) {
+    background-image: none;
   }
 }
