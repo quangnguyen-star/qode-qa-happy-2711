@@ -517,13 +517,14 @@
       opacity: 0;
     }
   }
+  /* Ends at the done row's own 0.6 (.item.done .rowx), so nothing jumps when the settle ends. */
   @keyframes row-settle {
     0%,
     55% {
       opacity: 1;
     }
     100% {
-      opacity: 0.4;
+      opacity: 0.6;
     }
   }
   @keyframes m-fade {
@@ -567,7 +568,8 @@
     pointer-events: none;
     animation: ck-ring 0.5s ease-out forwards;
   }
-  .item.just {
+  /* Only the row's content settles. Fading the whole item would fade its card too and let the wallpaper show through. */
+  .item.just .rowx {
     animation: row-settle 0.9s ease-in forwards;
   }
   @media (prefers-reduced-motion: reduce) {
