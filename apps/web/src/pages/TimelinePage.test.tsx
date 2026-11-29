@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo } from "@/lib/api";
 import TimelinePage, { agendaOrder, focusDay, fromDay, moveHandle, spanOf, toDay, todayIn, windowOf } from "./TimelinePage";
@@ -32,7 +32,6 @@ const todo = (over: Partial<DueTodo>): DueTodo => {
 const mocks = vi.hoisted(() => ({
   listTodos: vi.fn(),
   setTodoDates: vi.fn(),
-  listAnnotations: vi.fn(),
   setTodoPriority: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: mocks }));
@@ -49,19 +48,27 @@ function setup(todos: DueTodo[]) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.listAnnotations.mockResolvedValue([]);
 });
 
-test("a bar gets an Annotate control outside the handles and changes no dates", async () => {
-  mocks.listAnnotations.mockResolvedValue([{ id: "n1", todoId: "a", view: "timeline", body: "timeline note", createdAt: "x", updatedAt: "x" }]);
+test("a bar's only controls are its two drag zones; effort and Annotate are not on the timeline", async () => {
+  setup([
+    todo({ startDate: "2026-11-20", dueDate: "2026-11-30", effortHours: 4 }),
+    todo({ id: "b", title: "Loose" }),
+  ]);
+  const bar = await screen.findByTestId("timeline-bar");
+  const controls = within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+  expect(controls).toEqual(['Start date of "Plan"', 'End date of "Plan"']);
+  expect(screen.queryByLabelText(/Annotate/)).toBeNull();
+  expect(screen.queryByLabelText(/Planned effort/)).toBeNull();
+  expect(screen.queryByTestId("timeline-effort")).toBeNull();
+});
+
+test("a name in the names column opens the details and sits outside the bar", async () => {
   setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
-  const button = await screen.findByLabelText('Annotate "Plan"');
-  expect(mocks.listAnnotations).toHaveBeenCalledWith("timeline");
-  expect(screen.getByTestId("timeline-bar").contains(button)).toBe(false);
-  fireEvent.pointerDown(button);
-  fireEvent.click(button);
-  expect(await screen.findByTestId("annotation-marker")).toBeTruthy();
-  expect(mocks.setTodoDates).not.toHaveBeenCalled();
+  const names = await screen.findByTestId("timeline-names");
+  const open = within(names).getByRole("button", { name: 'Open details for "Plan"' });
+  expect(open.textContent).toBe("Plan");
+  expect(screen.getByTestId("timeline-bar").contains(open)).toBe(false);
 });
 
 test("date helpers use whole UTC days", () => {
@@ -120,6 +127,18 @@ test("clicking a handle focuses it without saving, then a key press patches once
   expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-11" });
 });
 
+test("dragging the end zone two days patches dueDate once, on release", async () => {
+  mocks.setTodoDates.mockResolvedValue(todo({}));
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  const handle = await screen.findByTestId("timeline-handle-end");
+  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100 });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 180 });
+  expect(mocks.setTodoDates).not.toHaveBeenCalled();
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 180 });
+  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledTimes(1));
+  expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-02" });
+});
+
 test("scheduling an undated todo sends its date", async () => {
   mocks.setTodoDates.mockResolvedValue(todo({}));
   setup([todo({ title: "Loose" })]);
@@ -147,16 +166,12 @@ test("a bar shows a priority icon named with the title and level and sets priori
   await waitFor(() => expect(mocks.setTodoPriority).toHaveBeenCalledWith("a", "urgent"));
 });
 
-test("editing effort patches effortHours and rejects out-of-range values", async () => {
-  mocks.setTodoDates.mockResolvedValue(todo({}));
-  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
-  const effort = await screen.findByLabelText('Planned effort (h) for "Plan"');
-  fireEvent.change(effort, { target: { value: "6" } });
-  fireEvent.blur(effort);
-  await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { effortHours: 6 }));
-  fireEvent.change(effort, { target: { value: "-2" } });
-  fireEvent.blur(effort);
-  expect((await screen.findByRole("alert")).textContent).toBe("Effort must be between 0 and 999 hours");
+test("an undated todo's card offers the two dates and no effort field", async () => {
+  setup([todo({ title: "Loose", effortHours: 3 })]);
+  const aside = await screen.findByTestId("timeline-unscheduled");
+  expect(within(aside).getByLabelText('Start date for "Loose"')).toBeTruthy();
+  expect(within(aside).getByLabelText('Expected end for "Loose"')).toBeTruthy();
+  expect(within(aside).queryByLabelText(/Planned effort/)).toBeNull();
 });
 
 test("todayIn reads the calendar date in the given zone", () => {
@@ -202,6 +217,16 @@ test("bars carry their title and the dates are edited in the drawer, not inline"
   expect((await screen.findByTestId("timeline-bar-label")).textContent).toBe("Plan");
   expect(screen.queryByTestId("timeline-start-date")).toBeNull();
   expect(screen.queryByTestId("timeline-expected-end")).toBeNull();
+});
+
+test("the due pill sits inside the bar and Day/Week report which zoom is on", async () => {
+  setup([todo({ dueDate: "2000-01-01" })]);
+  const bar = await screen.findByTestId("timeline-bar");
+  expect(within(bar).getByTestId("due-chip").textContent).toMatch(/d overdue$/);
+  expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Week" }));
+  expect(screen.getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("false");
 });
 
 test("agendaOrder lists scheduled todos by start date and the agenda renders them", async () => {

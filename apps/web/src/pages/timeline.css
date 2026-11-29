@@ -1,0 +1,324 @@
+/* The Timeline page of the whole-app design: the page card, the chart box with its names column, header and bars, the
+   Unscheduled aside and the phone agenda. Ported from docs/design/whole-app/Main.dc.html (CSS 296, markup 584-624).
+   The page card (.plain), buttons, inputs and the due pill are ui/blocks.css. Rows are --tl-row tall so the names
+   column and the chart rows line up; on a coarse pointer they grow to hold the 44px priority flag. */
+
+.tl {
+  --tl-line: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --tl-row: 36px;
+  min-width: 0;
+}
+@media (pointer: coarse) {
+  .tl {
+    --tl-row: 48px;
+  }
+}
+
+.tl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tl-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.tl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.tl-group {
+  display: flex;
+  gap: 4px;
+}
+
+.tl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A plain-text button: the title of a todo that opens its details. */
+.tl-ttl {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The chart box. Phones get the agenda instead. */
+.tl-box {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  background: var(--muted);
+  border-radius: calc(var(--R) - 4px);
+}
+.tl-names {
+  width: 176px;
+  flex: none;
+  border-right: 1px solid var(--tl-line);
+}
+.tl-names-head {
+  height: 48px;
+}
+.tl-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--tl-row);
+  padding: 0 8px;
+  font-size: 13px;
+}
+.tl-name-row .tl-ttl {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: 0 calc(var(--R) - 4px) calc(var(--R) - 4px) 0;
+  scrollbar-width: thin;
+}
+.tl-canvas {
+  position: relative;
+}
+
+.tl-hrow {
+  display: flex;
+  height: 24px;
+  font-size: 11px;
+}
+.tl-wk,
+.tl-day {
+  flex: none;
+  box-sizing: border-box;
+  border-left: 1px solid var(--tl-line);
+  overflow: hidden;
+}
+.tl-wk {
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+.tl-day {
+  text-align: center;
+  line-height: 24px;
+  color: var(--muted-foreground);
+}
+
+/* Drawn over the header as well as the rows. */
+.tl-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 2px;
+  background: var(--destructive);
+  pointer-events: none;
+}
+
+.tl-row {
+  position: relative;
+  height: var(--tl-row);
+}
+.tl-over {
+  position: absolute;
+  top: calc((var(--tl-row) - 28px) / 2);
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--destructive);
+  border-left: 0;
+  background: repeating-linear-gradient(45deg, var(--destructive) 0 4px, transparent 4px 8px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* The bar clips nothing itself so the drag zones can reach past its edges; the body clips the title and the pill. */
+.tl-bar {
+  position: absolute;
+  top: calc((var(--tl-row) - 28px) / 2);
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tl-bar.is-over {
+  background: var(--destructive);
+  color: #111;
+}
+.tl-bar.is-done {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.tl-bar-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: inherit;
+}
+.tl-bar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The pill takes the bar's colour, not the due kind's. */
+.tl-bar .pill {
+  border-color: currentColor;
+  color: inherit;
+  line-height: 16px;
+}
+
+/* Drag zones on the two ends of a bar: 8px inside plus the same outside, wider on touch. They draw nothing. */
+.tl-hit {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.tl-hit::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  right: -8px;
+}
+@media (pointer: coarse) {
+  .tl-hit::after {
+    top: -8px;
+    bottom: -8px;
+    left: -20px;
+    right: -20px;
+  }
+}
+.tl-hit-start {
+  left: 0;
+}
+.tl-hit-end {
+  right: 0;
+}
+.tl-hit:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* The date a done todo actually finished: a rotated square on that day. */
+.tl-end {
+  position: absolute;
+  top: calc((var(--tl-row) - 20px) / 2);
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 2px solid var(--background);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.tl-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px;
+  background: var(--muted);
+  border-radius: calc(var(--R) - 4px);
+}
+.tl-aside-h {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tl-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.tl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tl-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--card);
+  border-radius: 12px;
+}
+.tl-item .tl-ttl {
+  font-weight: 500;
+}
+.tl-item .fld {
+  font-size: 12px;
+}
+
+/* Phone agenda: the scheduled todos by start date, in place of the chart. */
+.tl-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tl-agenda-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.tl-agenda-dates {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+@media (min-width: 768px) {
+  .tl-body {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .tl-box {
+    display: flex;
+  }
+  .tl-aside {
+    width: 256px;
+  }
+  .tl-agenda {
+    display: none;
+  }
+}

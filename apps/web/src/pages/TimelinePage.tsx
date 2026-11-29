@@ -7,15 +7,15 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
+import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AnnotateControl } from "@/components/Annotation";
 import { PriorityIcon } from "@/components/PriorityIcon";
-import { EffortField } from "@/components/PlanningFields";
 import { api, type DueTodo, type PlanningPatch } from "@/lib/api";
 import { isCancelledTodo, isDoneTodo } from "@/lib/stage";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { markDragged, useTodoPanel } from "@/lib/useTodoPanel";
+import "./timeline.css";
 
 export const TIMELINE_KEY = ["todos", "timeline"] as const;
 
@@ -25,8 +25,6 @@ export const DAY_WIDTH: Record<Zoom, number> = { day: 40, week: 14 };
 const MS_PER_DAY = 86_400_000;
 const PAD_DAYS = 3;
 const MIN_SPAN_DAYS = 14;
-const ROW_HEIGHT = 36;
-const HEADER_ROW_HEIGHT = 24;
 const NEAR_TODAY_DAYS = 7;
 
 // Dates are whole UTC days since the epoch, so arithmetic never crosses a DST boundary.
@@ -136,25 +134,17 @@ function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom
     else weeks.push({ start: d, length: 1 });
   }
   return (
-    <div aria-hidden="true" className="sticky top-0 z-10 bg-[var(--frame-solid)] text-xs">
-      <div className="flex border-b border-[var(--line)]">
+    <div aria-hidden="true">
+      <div className="tl-hrow">
         {weeks.map((w) => (
-          <div
-            key={w.start}
-            style={{ width: w.length * dayWidth, height: HEADER_ROW_HEIGHT }}
-            className="overflow-hidden whitespace-nowrap border-l border-[var(--line)] px-1 leading-6"
-          >
+          <div key={w.start} style={{ width: w.length * dayWidth }} className="tl-wk">
             {w.length * dayWidth >= (zoom === "day" ? 120 : 56) ? weekLabel(w.start, zoom) : ""}
           </div>
         ))}
       </div>
-      <div className="flex border-b border-[var(--line)] text-[var(--color-muted-foreground)]">
+      <div className="tl-hrow">
         {days.map((d) => (
-          <div
-            key={d}
-            style={{ width: dayWidth, height: HEADER_ROW_HEIGHT }}
-            className="overflow-hidden border-l border-[var(--line)] text-center leading-6"
-          >
+          <div key={d} style={{ width: dayWidth }} className="tl-day">
             {fromDay(d).slice(8)}
           </div>
         ))}
@@ -164,9 +154,9 @@ function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom
 }
 
 function barClass(overdue: boolean, done: boolean): string {
-  if (overdue) return "bg-[var(--color-destructive)] text-[var(--color-destructive-foreground)]";
-  if (done) return "bg-[var(--color-muted)] todo-done";
-  return "bg-[var(--color-primary)] text-[var(--color-primary-foreground)]";
+  if (overdue) return "tl-bar is-over";
+  if (done) return "tl-bar is-done";
+  return "tl-bar";
 }
 
 // Phone layout: the chart is too wide to read, so scheduled todos list by start date instead.
@@ -179,22 +169,22 @@ export function agendaOrder(todos: DueTodo[]): DueTodo[] {
 function Agenda({ todos }: { todos: DueTodo[] }) {
   const panel = useTodoPanel();
   return (
-    <ul data-testid="timeline-agenda" aria-label="Agenda" className="space-y-2 md:hidden">
+    <ul data-testid="timeline-agenda" aria-label="Agenda" className="tl-agenda">
       {agendaOrder(todos).map((t) => {
         const s = spanOf(t) as Span;
         return (
           <li
             key={t.id}
             data-testid={`timeline-agenda-${t.id}`}
-            className="card flex items-center justify-between gap-2 border border-[var(--line)] p-2 text-sm"
+            className="item tl-agenda-item"
             {...panel.rowProps(t.id)}
           >
             <OpenTodoButton
               todoId={t.id}
               title={t.title}
-              className={isDoneTodo(t) ? DONE_CLASS : ""}
+              className={`tl-ttl ${isDoneTodo(t) ? DONE_CLASS : ""}`}
             />
-            <span className="shrink-0 text-xs text-[var(--color-muted-foreground)]">
+            <span className="tl-agenda-dates">
               {s.start === s.end
                 ? formatDate(fromDay(s.start))
                 : `${formatDate(fromDay(s.start))} to ${formatDate(fromDay(s.end))}`}
@@ -323,31 +313,44 @@ export default function TimelinePage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Timeline</h1>
-        <div className="flex items-center gap-4 text-sm">
-          <div role="group" aria-label="Scroll" className="flex gap-1">
-            <Button type="button" size="sm" variant="secondary" onClick={() => scrollPage(-1)}>
-              Previous
+    <div className="plain tl">
+      <div className="tl-head">
+        <h1 className="h tl-title">Timeline</h1>
+        <div className="tl-controls">
+          <div role="group" aria-label="Scroll" className="tl-group">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="secondary"
+              aria-label="Previous"
+              title="Previous"
+              onClick={() => scrollPage(-1)}
+            >
+              <Icon name="chevron_left" size={16} />
             </Button>
             <Button type="button" size="sm" variant="secondary" onClick={() => scrollToDay(todayDay, true)}>
               Today
             </Button>
-            <Button type="button" size="sm" variant="secondary" onClick={() => scrollPage(1)}>
-              Next
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="secondary"
+              aria-label="Next"
+              title="Next"
+              onClick={() => scrollPage(1)}
+            >
+              <Icon name="chevron_right" size={16} />
             </Button>
           </div>
-          <div role="group" aria-label="Zoom" className="flex gap-1">
+          <div role="group" aria-label="Zoom" className="tl-group">
             {(["day", "week"] as const).map((z) => (
               <Button
                 key={z}
                 type="button"
                 size="sm"
-                variant="secondary"
+                variant={zoom === z ? "primary" : "secondary"}
                 aria-pressed={zoom === z}
                 onClick={() => setZoom(z)}
-                className={zoom === z ? "bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:bg-[var(--color-primary)]" : ""}
               >
                 {z === "day" ? "Day" : "Week"}
               </Button>
@@ -357,7 +360,7 @@ export default function TimelinePage() {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-[var(--color-destructive)]">
+        <p role="alert" className="err">
           {error}
         </p>
       )}
@@ -375,172 +378,157 @@ export default function TimelinePage() {
         />
       ) : (
         <>
-        {scheduled.length === 0 && (
-          <EmptyState
-            title="Nothing scheduled yet"
-            body="Give a todo a Start date or Expected end from the Unscheduled list and it shows up here as a bar."
-            action={{ label: "Add a todo", href: "/" }}
-          />
-        )}
-        <div className="flex flex-col gap-4 md:flex-row">
-          <div className="hidden min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--line)] md:flex">
-          <div data-testid="timeline-names" className="w-44 shrink-0 border-r border-[var(--line)]">
-            <div style={{ height: HEADER_ROW_HEIGHT * 2 }} className="border-b border-[var(--line)]" />
-            {scheduled.map((t) => (
-              <div key={t.id} className="flex items-center gap-1 px-2 text-sm" style={{ height: ROW_HEIGHT }}>
-                <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
-                <OpenTodoButton
-                  todoId={t.id}
-                  title={t.title}
-                  className={`truncate ${isDoneTodo(t) ? DONE_CLASS : ""}`}
-                />
-              </div>
-            ))}
-          </div>
-          <div
-            ref={chartRef}
-            data-testid="timeline-chart"
-            onScroll={(e) => {
-              savedScroll.current = e.currentTarget.scrollLeft;
-            }}
-            className="min-w-0 flex-1 overflow-x-auto">
-            <div className="relative" style={{ width: chartWidth }}>
-              <Header range={range} dayWidth={dayWidth} zoom={zoom} />
-              <div
-                data-testid="timeline-today"
-                role="presentation"
-                title={`Today, ${formatDate(today)}`}
-                className="pointer-events-none absolute bottom-0 z-20 w-0.5 bg-[var(--color-destructive)]"
-                style={{ top: HEADER_ROW_HEIGHT * 2, left: (todayDay - range.start) * dayWidth + dayWidth / 2 }}
-              />
-              {scheduled.map((t) => {
-                const base = spanOf(t) as Span;
-                const span = drag?.id === t.id ? drag.next : base;
-                const overdue = !isDoneTodo(t) && !!t.dueDate && t.dueDate < today;
-                const actualEnd = isDoneTodo(t) && t.endDate ? toDay(t.endDate) : null;
-                const late = actualEnd !== null && !!t.dueDate && t.endDate! > t.dueDate;
-                return (
-                  <div key={t.id} className="relative" style={{ height: ROW_HEIGHT }}>
-                    {overdue && todayDay > span.end && (
-                      <div
-                        data-testid="timeline-overdue-extension"
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-1 h-7 rounded-r-md border border-l-0 border-[var(--color-destructive)]"
-                        style={{
-                          left: (span.end + 1 - range.start) * dayWidth,
-                          width: (todayDay - span.end) * dayWidth,
-                          backgroundImage:
-                            "repeating-linear-gradient(45deg, var(--color-destructive) 0 2px, transparent 2px 6px)",
-                          opacity: 0.45,
-                        }}
-                      />
-                    )}
-                    <div
-                      data-testid="timeline-bar"
-                      {...panel.rowProps(t.id)}
-                      className={`absolute top-1 flex h-7 items-center rounded-md px-3 text-sm ${barClass(overdue, isDoneTodo(t))}`}
-                      style={{
-                        left: (span.start - range.start) * dayWidth,
-                        width: (span.end - span.start + 1) * dayWidth,
-                      }}
-                    >
-                      <span data-testid="timeline-bar-label" className="ml-3 mr-3 min-w-0 truncate text-xs font-medium">
-                        {t.title}
-                      </span>
-                                      <DueChip todo={t} />
-                      {(["start", "end"] as const).map((handle) => (
-                        <button
-                          key={handle}
-                          type="button"
-                          data-testid={`timeline-handle-${handle}`}
-                          data-hit-area=""
-                          aria-label={`${handle === "start" ? "Start" : "End"} date of "${t.title}"`}
-                          title={`${formatDate(fromDay(span.start))} to ${formatDate(fromDay(span.end))}`}
-                          className={`absolute top-0 h-full w-2 cursor-ew-resize touch-none bg-black/30 after:absolute after:-inset-x-2 after:inset-y-0 after:content-[''] focus-visible:outline focus-visible:outline-2 [@media(pointer:coarse)]:after:-inset-x-5 [@media(pointer:coarse)]:after:-inset-y-2 ${
-                            handle === "start" ? "left-0 rounded-l-md" : "right-0 rounded-r-md"
-                          }`}
-                          onPointerDown={(e) => onPointerDown(e, t, handle, base)}
-                          onPointerMove={onPointerMove}
-                          onPointerUp={() => endDrag(t, false)}
-                          onPointerCancel={() => endDrag(t, true)}
-                          onKeyDown={(e) => onKeyDown(e, t, handle, base)}
-                        />
-                      ))}
-                    </div>
-                    {actualEnd !== null && (
-                      <div
-                        data-testid="timeline-actual-end"
-                        role="img"
-                        aria-label={late ? `Finished late: ${t.title}` : `Finished: ${t.title}`}
-                        title={`Finished ${formatDate(t.endDate)}`}
-                        className={`pointer-events-none absolute top-2 z-10 h-5 w-5 rotate-45 rounded-sm border-2 border-[var(--frame-solid)] ${
-                          late ? "bg-[var(--color-destructive)]" : "bg-[var(--color-foreground)]"
-                        }`}
-                        style={{ left: (actualEnd - range.start) * dayWidth + dayWidth / 2 - 10 }}
-                      />
-                    )}
-                    <div
-                      className="absolute top-1 z-10 flex h-7 items-center gap-2"
-                      style={{ left: (Math.max(span.end, actualEnd ?? span.end) - range.start + 1) * dayWidth + 4 }}
-                    >
-                      <EffortField
-                        todo={t}
-                        testId="timeline-effort"
-                        onSave={(patch) => save.mutate({ id: t.id, patch })}
-                      />
-                      <AnnotateControl todoId={t.id} todoTitle={t.title} view="timeline" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          </div>
-
-          <Agenda todos={scheduled} />
-
-          <aside
-            data-testid="timeline-unscheduled"
-            aria-label="Unscheduled"
-            className="card w-full space-y-3 border border-[var(--line)] p-3 md:w-64"
-          >
-            <h2 className="font-medium">Unscheduled</h2>
-            {unscheduled.length === 0 ? (
-              <p className="text-sm text-[var(--color-muted-foreground)]">Every todo has a date.</p>
-            ) : (
-              <ul className="space-y-3">
-                {unscheduled.map((t) => (
-                  <li key={t.id} className="space-y-1 text-sm" {...panel.rowProps(t.id)}>
+          {scheduled.length === 0 && (
+            <EmptyState
+              title="Nothing scheduled yet"
+              body="Give a todo a Start date or Expected end from the Unscheduled list and it shows up here as a bar."
+              action={{ label: "Add a todo", href: "/" }}
+            />
+          )}
+          <div className="tl-body">
+            <div className="tl-box">
+              <div data-testid="timeline-names" className="tl-names">
+                <div className="tl-names-head" />
+                {scheduled.map((t) => (
+                  <div key={t.id} className="tl-name-row">
+                    <PriorityIcon todoId={t.id} title={t.title} priority={t.priority} />
                     <OpenTodoButton
                       todoId={t.id}
                       title={t.title}
-                      className={t.done ? DONE_CLASS : ""}
+                      className={`tl-ttl ${isDoneTodo(t) ? DONE_CLASS : ""}`}
                     />
-                    <Field id={`unscheduled-start-${t.id}`} label="Start date">
-                      <Input
-                        type="date"
-                        aria-label={`Start date for "${t.title}"`}
-                        onChange={(e) => setDate(t, "startDate", e.target.value)}
-                      />
-                    </Field>
-                    <Field id={`unscheduled-due-${t.id}`} label={FIELD_LABELS.dueDate}>
-                      <Input
-                        type="date"
-                        aria-label={`Expected end for "${t.title}"`}
-                        onChange={(e) => setDate(t, "dueDate", e.target.value)}
-                      />
-                    </Field>
-                    <EffortField
-                      todo={t}
-                      testId="timeline-effort"
-                      onSave={(patch) => save.mutate({ id: t.id, patch })}
-                    />
-                  </li>
+                  </div>
                 ))}
-              </ul>
-            )}
-          </aside>
-        </div>
+              </div>
+              <div
+                ref={chartRef}
+                data-testid="timeline-chart"
+                onScroll={(e) => {
+                  savedScroll.current = e.currentTarget.scrollLeft;
+                }}
+                className="tl-scroll"
+              >
+                <div className="tl-canvas" style={{ width: chartWidth }}>
+                  <Header range={range} dayWidth={dayWidth} zoom={zoom} />
+                  <div
+                    data-testid="timeline-today"
+                    role="presentation"
+                    title={`Today, ${formatDate(today)}`}
+                    className="tl-today"
+                    style={{ left: (todayDay - range.start) * dayWidth + dayWidth / 2 - 1 }}
+                  />
+                  {scheduled.map((t) => {
+                    const base = spanOf(t) as Span;
+                    const span = drag?.id === t.id ? drag.next : base;
+                    const done = isDoneTodo(t);
+                    const overdue = !done && !!t.dueDate && t.dueDate < today;
+                    const actualEnd = done && t.endDate ? toDay(t.endDate) : null;
+                    const late = actualEnd !== null && !!t.dueDate && t.endDate! > t.dueDate;
+                    return (
+                      <div key={t.id} className="tl-row">
+                        {overdue && todayDay > span.end && (
+                          <div
+                            data-testid="timeline-overdue-extension"
+                            aria-hidden="true"
+                            className="tl-over"
+                            style={{
+                              left: (span.end + 1 - range.start) * dayWidth,
+                              width: (todayDay - span.end) * dayWidth,
+                            }}
+                          />
+                        )}
+                        <div
+                          data-testid="timeline-bar"
+                          {...panel.rowProps(t.id)}
+                          title={`${formatDate(fromDay(span.start))} to ${formatDate(fromDay(span.end))}`}
+                          className={barClass(overdue, done)}
+                          style={{
+                            left: (span.start - range.start) * dayWidth,
+                            width: (span.end - span.start + 1) * dayWidth,
+                          }}
+                        >
+                          <div className="tl-bar-body">
+                            <span
+                              data-testid="timeline-bar-label"
+                              className={`tl-bar-label ${done ? DONE_CLASS : ""}`}
+                            >
+                              {t.title}
+                            </span>
+                            <DueChip todo={t} />
+                          </div>
+                          {(["start", "end"] as const).map((handle) => (
+                            <button
+                              key={handle}
+                              type="button"
+                              data-testid={`timeline-handle-${handle}`}
+                              data-hit-area=""
+                              aria-label={`${handle === "start" ? "Start" : "End"} date of "${t.title}"`}
+                              className={`tl-hit tl-hit-${handle}`}
+                              onPointerDown={(e) => onPointerDown(e, t, handle, base)}
+                              onPointerMove={onPointerMove}
+                              onPointerUp={() => endDrag(t, false)}
+                              onPointerCancel={() => endDrag(t, true)}
+                              onKeyDown={(e) => onKeyDown(e, t, handle, base)}
+                            />
+                          ))}
+                        </div>
+                        {actualEnd !== null && (
+                          <div
+                            data-testid="timeline-actual-end"
+                            role="img"
+                            aria-label={late ? `Finished late: ${t.title}` : `Finished: ${t.title}`}
+                            title={`Finished ${formatDate(t.endDate)}`}
+                            className="tl-end"
+                            style={{
+                              left: (actualEnd - range.start) * dayWidth + dayWidth / 2 - 10,
+                              background: late ? "var(--destructive)" : "var(--foreground)",
+                            }}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <Agenda todos={scheduled} />
+
+            <aside data-testid="timeline-unscheduled" aria-label="Unscheduled" className="tl-aside">
+              <h2 className="h tl-aside-h">Unscheduled</h2>
+              {unscheduled.length === 0 ? (
+                <p className="tl-note">Every todo has a date.</p>
+              ) : (
+                <ul className="tl-list">
+                  {unscheduled.map((t) => (
+                    <li key={t.id} className="tl-item" {...panel.rowProps(t.id)}>
+                      <OpenTodoButton
+                        todoId={t.id}
+                        title={t.title}
+                        className={`tl-ttl ${t.done ? DONE_CLASS : ""}`}
+                      />
+                      <Field id={`unscheduled-start-${t.id}`} label="Start date">
+                        <Input
+                          sm
+                          type="date"
+                          aria-label={`Start date for "${t.title}"`}
+                          onChange={(e) => setDate(t, "startDate", e.target.value)}
+                        />
+                      </Field>
+                      <Field id={`unscheduled-due-${t.id}`} label={FIELD_LABELS.dueDate}>
+                        <Input
+                          sm
+                          type="date"
+                          aria-label={`Expected end for "${t.title}"`}
+                          onChange={(e) => setDate(t, "dueDate", e.target.value)}
+                        />
+                      </Field>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </aside>
+          </div>
         </>
       )}
       <TodoPanel />
