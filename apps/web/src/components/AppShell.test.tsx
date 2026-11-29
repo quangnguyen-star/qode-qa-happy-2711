@@ -101,6 +101,14 @@ describe("AppShell", () => {
     expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
   });
 
+  it("answers ? and n on a page other than the list by going to Help and to the list", async () => {
+    renderShell("/progress");
+    await userEvent.keyboard("?");
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute("aria-current", "page");
+    await userEvent.keyboard("n");
+    expect(screen.getByRole("link", { name: "Todos" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("renders the rail, today dashboard and a closed drawer", () => {
     renderShell("/board");
     expect(screen.getByTestId("rail")).toBeInTheDocument();

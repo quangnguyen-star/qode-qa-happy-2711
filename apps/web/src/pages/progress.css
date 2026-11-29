@@ -387,3 +387,10 @@
   color: var(--due-over);
   font-weight: 500;
 }
+
+/* The 44px touch floor of index.css loses to the row height above (this file is outside the layers), so the row restates it. */
+@media (pointer: coarse), (max-width: 767px) {
+  .pg-item {
+    min-height: 44px;
+  }
+}

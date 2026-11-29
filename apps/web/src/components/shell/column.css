@@ -177,6 +177,7 @@
   gap: 4px;
   margin: 0;
   padding-left: 16px;
+  list-style: disc;
 }
 
 /* One-line settings: Accent colour on the left with its value on the right, and the Glass blur row. */
@@ -223,7 +224,7 @@
     width: auto;
     max-height: 80%;
     border-radius: 16px 16px 0 0;
-    background: var(--background);
+    background: var(--frame);
   }
   .side-wall {
     height: 44px;

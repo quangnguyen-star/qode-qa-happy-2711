@@ -374,22 +374,3 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
     </div>
   );
 }
-
-export function SubtasksToggle({ todoId, todoTitle }: { todoId: string; todoTitle: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="w-full space-y-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-expanded={open}
-        aria-label={`${open ? "Hide" : "Show"} subtasks of "${todoTitle}"`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        Subtasks
-      </Button>
-      {open && <Subtasks todoId={todoId} todoTitle={todoTitle} />}
-    </div>
-  );
-}

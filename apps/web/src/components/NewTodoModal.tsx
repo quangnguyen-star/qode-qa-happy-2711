@@ -194,7 +194,6 @@ export function NewTodoModal({ onClose }: { onClose: () => void }) {
             <Input
               ref={titleRef}
               data-testid="todo-input"
-              aria-label="New todo"
               autoComplete="off"
               placeholder="What needs doing?"
               value={title}

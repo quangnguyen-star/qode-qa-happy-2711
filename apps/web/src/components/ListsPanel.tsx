@@ -152,7 +152,7 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant={selected === null ? "primary" : "ghost"}
             selected={selected === null}
             aria-pressed={selected === null}
             data-testid={selected === null ? "list-chip-selected" : undefined}
@@ -197,7 +197,7 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant={selected === l.id ? "primary" : "ghost"}
                   selected={selected === l.id}
                   aria-pressed={selected === l.id}
                   data-testid={selected === l.id ? "list-chip-selected" : undefined}

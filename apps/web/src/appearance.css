@@ -7,7 +7,7 @@
   --r-sm: 12px;
   /* The frames are opaque in every style. shell.css still reads --fx for its filters until it drops them. */
   --fx: none;
-  --font: "Rubik", system-ui, sans-serif;
+  --font: "Rubik", ui-sans-serif, system-ui, sans-serif;
 }
 
 .wp-larch {
@@ -57,9 +57,7 @@
 body {
   font-family: var(--font);
   font-size: 14px;
-}
-:root[data-style="terminal"] .card {
-  border: 1px solid var(--border);
+  line-height: normal;
 }
 :root[data-style="terminal"] .h::before {
   content: "[ ";

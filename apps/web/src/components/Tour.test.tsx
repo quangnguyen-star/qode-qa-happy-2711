@@ -85,7 +85,7 @@ afterEach(() => {
   Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: originalHeight });
 });
 
-test("visits anchors in page order and the card never overlaps the anchor", async () => {
+test("visits anchors in the design's order, not page order, and the card never overlaps the anchor", async () => {
   Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 800 });
   const tops: Record<string, number> = { "lists-panel": 700, "add-todo": 100, filters: 500 };
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -102,7 +102,7 @@ test("visits anchors in page order and the card never overlaps the anchor", asyn
   for (let i = 0; i < 3; i++) {
     seen.push(screen.getByRole("heading", { level: 2 }).textContent ?? "");
     const anchor = document.querySelector<HTMLElement>(
-      `[data-tour="${["lists-panel", "add-todo", "filters"][i]}"]`,
+      `[data-tour="${["add-todo", "filters", "lists-panel"][i]}"]`,
     )!;
     const a = anchor.getBoundingClientRect();
     await waitFor(() => {
@@ -111,7 +111,7 @@ test("visits anchors in page order and the card never overlaps the anchor", asyn
     });
     if (i < 2) await userEvent.click(screen.getByRole("button", { name: "Next" }));
   }
-  expect(seen).toEqual(["Organise with lists", "Add a todo", "Find things fast"]);
+  expect(seen).toEqual(["Add a todo", "Find things fast", "Organise with lists"]);
 });
 
 test("step 1 is Add a todo on the add-todo anchor with the design copy, and the other four follow", async () => {

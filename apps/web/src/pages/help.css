@@ -98,6 +98,8 @@
 }
 .hp-art ol {
   margin: 0;
+  /* Tailwind's preflight clears list-style; the design's steps keep their numbers, coloured by the marker rule below. */
+  list-style: decimal;
   padding-left: 1.4em;
   display: flex;
   flex-direction: column;
@@ -121,9 +123,6 @@
   border: 0;
   border-radius: calc(var(--R) - 4px);
   padding: 14px 16px;
-}
-:root[data-style="terminal"] .hp-keys {
-  border: 1px solid var(--border);
 }
 .hp-kh {
   display: flex;

@@ -41,6 +41,7 @@ test("it is a labelled modal dialog with the title focused and every design fiel
   expect(dialog).toHaveAttribute("aria-modal", "true");
   expect(title()).toHaveFocus();
   expect(title().id).toBe("todo-input");
+  expect(within(dialog).getByRole("textbox", { name: "Title" })).toBe(title());
   expect(title().placeholder).toBe("What needs doing?");
   expect(within(dialog).getByLabelText("Start date")).toHaveAttribute("type", "date");
   expect(within(dialog).getByLabelText("Expected end")).toHaveAttribute("type", "date");

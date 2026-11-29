@@ -47,6 +47,8 @@
   .pf-id {
     flex: 1;
     min-width: 180px;
+    /* The name falls back to the email, which is one long word at 390px. */
+    overflow-wrap: anywhere;
   }
   .pf-id .small {
     margin-top: 4px;
@@ -65,9 +67,6 @@
     background: var(--muted);
     border: 0;
     border-radius: calc(var(--R) - 4px);
-  }
-  :root[data-style="terminal"] .pf-box {
-    border: 1px solid var(--border);
   }
   .pf-bh,
   .pf-dh {

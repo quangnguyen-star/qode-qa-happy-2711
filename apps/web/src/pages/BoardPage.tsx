@@ -21,6 +21,7 @@ import { SavedFilters } from "@/components/SavedFilters";
 import { useTodoFilters } from "@/lib/useTodoFilters";
 import { api, type DueTodo, type Stage } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
+import { stageTone } from "@/lib/today";
 import { useAnnotations } from "@/lib/useAnnotations";
 import { useConfirmDone } from "@/lib/confirm-done";
 import { cn } from "@/lib/utils";
@@ -239,7 +240,7 @@ function Column({
     >
       <div className="col-head">
         <h2 className="h col-title">
-          <i className="dot2" aria-hidden="true" style={{ background: stage.color }} />
+          <i className="dot2" aria-hidden="true" style={{ background: stageTone(stage) }} />
           {title}
           <span className="font-normal text-[var(--color-muted-foreground)]">{cards.length}</span>
         </h2>

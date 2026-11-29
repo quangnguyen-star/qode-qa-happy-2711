@@ -14,17 +14,21 @@ test("signup, add, toggle, delete and sign out", async ({ page }) => {
   await page.getByTestId("submit").click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Todos" })).toBeVisible();
   await expect(page.getByText("No todos yet")).toBeVisible();
 
+  await page.getByRole("button", { name: "New todo" }).click();
   await page.getByTestId("todo-input").fill("Buy milk");
-  await page.getByRole("button", { name: "Add" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByTestId("todo-item")).toHaveCount(1);
 
+  // Done todos are hidden by default; Show done keeps the ticked row on screen to assert on.
+  await page.getByTestId("show-done-toggle").click();
   await page.getByTestId("todo-done").check();
   await expect(page.getByTestId("todo-done")).toBeChecked();
 
   await page.getByTestId("todo-delete").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No todos yet")).toBeVisible();
 
   await page.getByTestId("logout").click();
@@ -39,19 +43,25 @@ test("set, clear and highlight due dates", async ({ page }) => {
   await page.getByTestId("submit").click();
   await expect(page).toHaveURL(/\/$/);
 
+  await page.getByRole("button", { name: "New todo" }).click();
   await page.getByTestId("todo-input").fill("Pay rent");
   await page.getByTestId("new-todo-due-date").fill("2000-01-01");
-  await page.getByRole("button", { name: "Add" }).click();
-  await expect(page.getByTestId("todo-due-date")).toHaveValue("2000-01-01");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByTestId("due-chip")).toContainText("overdue");
   await expect(page.getByTestId("todo-overdue")).toBeVisible();
 
   await page.reload();
-  await expect(page.getByTestId("todo-due-date")).toHaveValue("2000-01-01");
+  await expect(page.getByTestId("todo-overdue")).toBeVisible();
 
-  await page.getByTestId("todo-due-date").fill("2999-12-31");
+  await page.getByRole("button", { name: 'Open details for "Pay rent"' }).click();
+  const end = page.getByTestId("planning-end-details");
+  await expect(end).toHaveValue("2000-01-01");
+
+  await end.fill("2999-12-31");
   await expect(page.getByTestId("todo-overdue")).toHaveCount(0);
-  await expect(page.getByTestId("todo-due-date")).toHaveValue("2999-12-31");
+  await expect(end).toHaveValue("2999-12-31");
 
-  await page.getByTestId("todo-due-clear").click();
-  await expect(page.getByTestId("todo-due-date")).toHaveValue("");
+  await end.fill("");
+  await expect(end).toHaveValue("");
+  await expect(page.getByTestId("due-chip")).toHaveCount(0);
 });

@@ -67,9 +67,6 @@ function pageTitle(location: string): string {
   return page ? page.title : (EXTRA_TITLES[location] ?? NOT_FOUND_TITLE);
 }
 
-/** Matches the stylesheet's mobile breakpoint: the column renders below the screen under 900px. */
-const NARROW_QUERY = "(max-width: 899px)";
-
 /** The band folds away once the page has scrolled this far, and opens again when it is back at the top. */
 const SCROLLED_PAST_PX = 48;
 const AT_TOP_PX = 2;
@@ -136,19 +133,15 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // On window, after every document listener: a modal opened later has already taken Esc and set defaultPrevented.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
   useEffect(() => {
     document.title = title ? `${title} - qa-happy-2711` : "qa-happy-2711";
   }, [title]);
-
-  // Under 900px the column renders below the screen, so opening it brings it into view.
-  useEffect(() => {
-    if (drawer && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches) document.getElementById("shell-drawer")?.scrollIntoView?.({ block: "nearest" });
-  }, [drawer]);
 
   // Past 48px the band folds up; it opens again at 2px or less. Between the two it keeps whichever state it has.
   const onMainScroll = (e: UIEvent<HTMLElement>) => {

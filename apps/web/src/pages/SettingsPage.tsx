@@ -161,7 +161,7 @@ export default function SettingsPage() {
             <li>
               <p>Add a custom connector (MCP server) in Claude with this URL and header.</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                MCP URL: <code data-testid="mcp-url">{`${window.location.origin}/mcp`}</code>
+                MCP URL: <code data-testid="mcp-url" className="break-all">{`${window.location.origin}/mcp`}</code>
                 <CopyButton text={`${window.location.origin}/mcp`} label="Copy URL" testId="copy-mcp-url" />
               </div>
               <p data-testid="mcp-auth-hint" className="text-xs text-[var(--color-muted-foreground)]">

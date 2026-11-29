@@ -19,7 +19,7 @@ export function Tag({ onRemove, removeLabel, className, children, ...props }: Ta
           aria-label={removeLabel ?? (typeof children === "string" ? `Remove tag ${children}` : "Remove tag")}
           onClick={onRemove}
         >
-          <Icon name="close" size={14} />
+          <Icon name="close" size={12} />
         </button>
       )}
     </span>

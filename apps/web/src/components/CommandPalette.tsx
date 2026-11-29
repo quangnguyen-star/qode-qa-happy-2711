@@ -22,7 +22,8 @@ interface Item {
 
 const STYLE_LABELS: Record<Style, string> = { solid: "Solid", glass: "Glass", material: "Material", terminal: "Terminal" };
 const MAX_TODO_RESULTS = 8;
-// Above the todo panel (z-40) and the tour card (z-50), as the palette always was; Modal's own default sits below both.
+// Ctrl+K opens over anything, so the palette sits above the confirm dialog and the image viewer (both 50) as well as
+// the tour card (35) and the todo panel (21); Modal's own default of 30 is the design's and would hide it behind them.
 const PALETTE_Z = 60;
 
 export function CommandPalette() {

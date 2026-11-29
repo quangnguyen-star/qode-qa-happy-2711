@@ -1,11 +1,12 @@
 /* The product tour: the highlight ring and the card. Ported from docs/design/whole-app/Main.dc.html (.tour-on D:304,
    card D:972). The design outlines the anchor element itself; the ring here is a separate fixed box laid over the
-   anchor with the same 2px outline, 4px offset and 8px corners, so the anchor's own markup is left alone. The card
-   keeps the app's existing z-index (50): the todo panel is z-40 here, where the design's 35 sits above its own panel. */
+   anchor with the same 2px outline, 4px offset and 8px corners, so the anchor's own markup is left alone. Both sit at
+   the design's z-index 35: above the New todo scrim (30) and the todo panel (21), below the toasts (40) and the
+   confirm dialog (50), so an Undo toast is never hidden under the card. */
 
 .tour-ring {
   position: fixed;
-  z-index: 50;
+  z-index: 35;
   box-sizing: border-box;
   border-radius: 8px;
   outline: 2px solid var(--ring);
@@ -17,7 +18,7 @@
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 50;
+  z-index: 35;
   display: flex;
   flex-direction: column;
   gap: 8px;

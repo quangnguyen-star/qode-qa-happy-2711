@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 import {
   TOUR_EVENT,
+  TOUR_STEPS,
   consumeTourRequest,
-  availableSteps,
   findAnchor,
   getTourStatus,
   setTourStatus,
@@ -25,8 +25,9 @@ export function Tour() {
   const cardRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
 
+  // The design's order, not page order: the rail sits before the page in the DOM, but "Switch views" is step 4.
   const start = useCallback(() => {
-    const found = availableSteps();
+    const found = TOUR_STEPS.filter((s) => findAnchor(s.anchor));
     if (found.length === 0) return;
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setIndex(0);
@@ -97,8 +98,11 @@ export function Tour() {
 
   useEffect(() => {
     if (!steps) return;
+    // An open modal takes Esc first and the tour waits, as in the design's close order. The modal's own listener may
+    // run before or after this one, so check both that it is on the page and that it already handled the key.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close("skipped");
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[aria-modal='true']")) return;
+      close("skipped");
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -120,6 +124,7 @@ export function Tour() {
       <div
         ref={cardRef}
         role="dialog"
+        aria-modal="false"
         aria-label="Product tour"
         tabIndex={-1}
         data-placement={placeTop ? "top" : "bottom"}

@@ -1,6 +1,6 @@
 /* Today band of the whole-app design: a head row, then the calendar and the stats card. Ported from
    docs/design/whole-app/Main.dc.html (.today, .dbox, .cal, the band markup at 344-385). It sits in normal flow at the
-   top of AppShell's `.content`; this file owns everything inside and around it. .dbox itself is ui/blocks.css. */
+   top of AppShell's `.screen`; this file owns everything inside and around it. .dbox itself is ui/blocks.css. */
 
 .band {
   position: relative;
@@ -10,7 +10,7 @@
   width: min(880px, calc(100% - 80px));
   padding: 10px 14px 14px;
   border-radius: 0 0 var(--R) var(--R);
-  background: var(--background);
+  background: var(--frame);
 }
 /* Concave corners: the band hangs from the top edge with a quarter-circle cut out beside each lower corner. */
 .band::before,
@@ -23,11 +23,11 @@
 }
 .band::before {
   left: calc(var(--R) * -1);
-  background: radial-gradient(circle at 0 100%, transparent calc(var(--R) - 0.5px), var(--background) var(--R));
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--R) - 0.5px), var(--frame) var(--R));
 }
 .band::after {
   right: calc(var(--R) * -1);
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--R) - 0.5px), var(--background) var(--R));
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--R) - 0.5px), var(--frame) var(--R));
 }
 :root[data-style="terminal"] .band::before,
 :root[data-style="terminal"] .band::after {
@@ -247,8 +247,17 @@
   background: var(--tone);
 }
 
-/* Under 900px the ring and the figures stack so three tiles still fit a 390px screen. */
+/* Under 900px the band spans the screen with tighter padding and no concave corners; the ring and the figures stack
+   so three tiles still fit a 390px screen. */
 @media (max-width: 899px) {
+  .band {
+    width: 100%;
+    padding: 8px 12px;
+  }
+  .band::before,
+  .band::after {
+    display: none;
+  }
   .band-stats {
     flex-wrap: wrap;
     justify-content: center;

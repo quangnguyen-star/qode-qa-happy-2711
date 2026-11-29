@@ -8,6 +8,7 @@ test("open the side panel from a row, edit the title, reload and close with Esca
   await page.getByTestId("submit").click();
   await expect(page).toHaveURL(/\/$/);
 
+  await page.getByRole("button", { name: "New todo" }).click();
   await page.getByTestId("todo-input").fill("Panel todo");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("button", { name: 'Open details for "Panel todo"' }).click();

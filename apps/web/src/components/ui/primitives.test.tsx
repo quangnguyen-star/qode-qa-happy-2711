@@ -1,5 +1,8 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Card } from "./card";
@@ -449,10 +452,12 @@ describe("Segmented and Radio", () => {
 });
 
 describe("blocks.css", () => {
-  const withoutComments = async () => (await import("./blocks.css?raw")).default.replace(/\/\*[\s\S]*?\*\//g, "");
+  // Read as plain text: a ?raw import of a stylesheet comes back empty under this test setup.
+  const withoutComments = () =>
+    readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "blocks.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-  it("defines every block class and keyframe of the contract inside the components layer", async () => {
-    const css = await withoutComments();
+  it("defines every block class and keyframe of the contract inside the components layer", () => {
+    const css = withoutComments();
     expect(css).toMatch(/@layer components \{/);
     const classes = [
       "card", "plain", "dbox", "dsec", "btn", "sm", "sec", "out", "ghost", "danger", "sel", "tall", "ib", "inp",
@@ -466,18 +471,18 @@ describe("blocks.css", () => {
     }
   });
 
-  it("leaves the popover, menu and scrim to overlays.css", async () => {
-    expect(await withoutComments()).not.toMatch(/\.(pop|mi|scrim)(?![\w-])/);
+  it("leaves the popover, menu and scrim to overlays.css", () => {
+    expect(withoutComments()).not.toMatch(/\.(pop|mi|scrim)(?![\w-])/);
   });
 
-  it("turns animation and transition off under reduced motion", async () => {
-    expect(await withoutComments()).toMatch(
+  it("turns animation and transition off under reduced motion", () => {
+    expect(withoutComments()).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*,\s*\*::before,\s*\*::after\s*\{\s*animation: none !important;\s*transition: none !important;/,
     );
   });
 
-  it("restates the 44px touch floor on coarse pointers and narrow screens", async () => {
-    expect(await withoutComments()).toMatch(
+  it("restates the 44px touch floor on coarse pointers and narrow screens", () => {
+    expect(withoutComments()).toMatch(
       /@media \(pointer: coarse\), \(max-width: 767px\)\s*\{[^}]*\.btn,[^}]*min-height: 44px/,
     );
   });

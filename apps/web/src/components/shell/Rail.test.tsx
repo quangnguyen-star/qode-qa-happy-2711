@@ -246,7 +246,7 @@ describe("Rail under 900px", () => {
   it("turns the rail into a top row, closes the nav behind the toggle and hides the label and clock in CSS", () => {
     const media = railCss.slice(railCss.indexOf("@media (max-width: 899px)"));
     expect(media).toMatch(/aside\.rail\s*{\s*flex-direction: row;\s*flex-wrap: wrap;\s*width: auto;\s*padding: 4px 8px;/);
-    expect(media).toMatch(/border-bottom: 1px solid var\(--line\)/);
+    expect(media).toMatch(/border-bottom: 1px solid var\(--border\)/);
     expect(media).toMatch(/\.rail \.rail-menu-toggle\s*{\s*display: inline-flex;/);
     expect(media).toMatch(/\.rail \.rail-pill\s*{\s*display: none;/);
     expect(media).toMatch(/\.rail \.rail-pill\[data-open="true"\]\s*{\s*display: flex;\s*flex-direction: row;\s*flex-wrap: wrap;\s*order: 10;\s*width: 100%;/);

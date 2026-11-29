@@ -227,7 +227,8 @@ export default function TimelinePage() {
   const today = todayIn(browserZone());
   const todayDay = toDay(today);
   const all = (todos.data ?? []).filter((t) => !isCancelledTodo(t));
-  const scheduled = all.filter((t) => !isUnscheduled(t));
+  // Rows run by start date (the due date when there is no start), as the design lists them; ties keep the server's order.
+  const scheduled = all.filter((t) => !isUnscheduled(t)).sort((a, b) => (spanOf(a) as Span).start - (spanOf(b) as Span).start);
   const unscheduled = all.filter(isUnscheduled);
   const range = windowOf(all, todayDay);
   const dayWidth = DAY_WIDTH[zoom];
@@ -444,7 +445,7 @@ export default function TimelinePage() {
                           className={barClass(overdue, done)}
                           style={{
                             left: (span.start - range.start) * dayWidth,
-                            width: (span.end - span.start + 1) * dayWidth,
+                            width: Math.max(dayWidth, (span.end - span.start + 1) * dayWidth),
                           }}
                         >
                           <div className="tl-bar-body">
