@@ -45,7 +45,7 @@ describe("shell stylesheets", () => {
   it("lay the frame out as a column of band and scrolling page, with no attached panels", () => {
     const shell = sheets["./shell.css"];
     expect(shell).not.toMatch(/\.att\b|\.att-|--band-h|data-panel/);
-    expect(shell).not.toMatch(/\.screen::before|\.desk-auth::before/);
+    expect(shell).not.toMatch(/\.screen::before|\.desk-auth|\.auth-card/);
     expect(shell).toMatch(/\.screen\s*{[^}]*display: flex;[^}]*flex-direction: column;[^}]*margin: 10px 10px 10px 0;/);
     expect(shell).toMatch(/\.main\s*{[^}]*overflow-y: auto;[^}]*padding: 20px max\(20px, calc\(\(100% - 1024px\) \/ 2\)\) 32px;/);
   });
@@ -57,6 +57,16 @@ describe("shell stylesheets", () => {
     expect(media).toMatch(/\.desk\s*{\s*flex-direction: column;\s*height: auto;/);
     expect(media).toMatch(/\.desk > \.screen\s*{[^}]*margin: 0 8px 8px;/);
     expect(media).toMatch(/\.main\s*{[^}]*overflow: visible;[^}]*padding: 12px 12px 32px;/);
+  });
+
+  it("fade the desk in over 150 to 200ms without filling, and not at all under reduced motion", () => {
+    const shell = sheets["./shell.css"];
+    const enter = shell.match(/\.desk-enter\s*{\s*animation: desk-enter (\d+)ms ease-out;\s*}/);
+    expect(enter).not.toBeNull();
+    expect(Number(enter?.[1])).toBeGreaterThanOrEqual(150);
+    expect(Number(enter?.[1])).toBeLessThanOrEqual(200);
+    expect(shell).toMatch(/@keyframes desk-enter\s*{\s*from\s*{\s*opacity: 0;\s*}\s*to\s*{\s*opacity: 1;\s*}\s*}/);
+    expect(shell).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{\s*\.desk-enter\s*{\s*animation: none;\s*}\s*}/);
   });
 
   it("leave Hide done to the list, which hides done todos in script from the shell preferences", () => {

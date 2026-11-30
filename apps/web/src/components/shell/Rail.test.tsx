@@ -35,7 +35,6 @@ function renderRail(over: Partial<RailProps> & { path?: string } = {}) {
         items={ITEMS}
         location={path}
         isActive={isActive}
-        signedIn
         user={ADA}
         unread={0}
         drawerTab={null}
@@ -61,15 +60,12 @@ afterEach(() => {
 });
 
 describe("Rail", () => {
-  it("shows only the logo when signed out", () => {
-    renderRail({ signedIn: false, user: null });
+  it("is the Rail landmark and has no signed-out variant: the logo is always the home link", () => {
+    renderRail();
     const rail = screen.getByTestId("rail");
     expect(rail).toHaveAccessibleName("Rail");
-    expect(within(rail).getByRole("img", { name: "qa-happy-2711" })).toBeInTheDocument();
-    expect(within(rail).queryAllByRole("link")).toEqual([]);
-    expect(within(rail).queryAllByRole("button")).toEqual([]);
-    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
-    expect(screen.queryByTestId("rail-clock")).toBeNull();
+    expect(within(rail).queryByRole("img", { name: "qa-happy-2711" })).toBeNull();
+    expect(within(rail).getByRole("link", { name: "qa-happy-2711 home" })).toBeInTheDocument();
   });
 
   it("links the logo home and keeps the Primary landmark anchor for the tour", () => {
@@ -189,7 +185,7 @@ describe("Rail", () => {
     const { unmount } = renderRail({ user: { displayName: null, email: "zed@example.com" } });
     expect(screen.getByRole("link", { name: "Profile, zed@example.com" })).toHaveTextContent("Z");
     unmount();
-    renderRail({ user: null });
+    renderRail({ user: { displayName: null, email: "" } });
     expect(screen.getByRole("link", { name: "Profile" })).toHaveTextContent("?");
   });
 

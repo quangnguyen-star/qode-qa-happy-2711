@@ -19,8 +19,27 @@
   background-color: var(--frame);
 }
 
+/* The workspace fades in once the session is confirmed, over what the auth backdrop showed. The animation has no fill, so
+   nothing is left on the desk afterwards, and it is off under reduced motion. */
+.desk-enter {
+  animation: desk-enter 180ms ease-out;
+}
+@keyframes desk-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-enter {
+    animation: none;
+  }
+}
+
 /* The screen is the rounded window onto the wallpaper. The Today band is its first child, in flow, and the page is
-   the scrolling .main below it. Signed out, the desk carries wp-dusk so the screen paints Dusk whatever look is cached. */
+   the scrolling .main below it. */
 .screen {
   position: relative;
   flex: 1;
@@ -58,14 +77,6 @@
 :root[data-style="glass"]:not([data-noblur]) .main {
   -webkit-mask-image: none;
   mask-image: none;
-}
-
-/* Signed out: a top-aligned 400px card on the screen, with no band. */
-.auth-card {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 400px;
-  margin: 48px auto 0;
 }
 
 /* The view switcher: List, Board and Timeline as tabs above the page. The tabs are links, so the .vseg button rules

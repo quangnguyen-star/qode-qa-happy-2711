@@ -1,15 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppearancePanel } from "@/components/shell/AppearancePanel";
 import { useAppearance } from "@/hooks/useAppearance";
 import { applyAppearance, DEFAULT_APPEARANCE, writeCache } from "@/lib/appearance";
 import { Redirect, Route, Switch, useLocation } from "wouter";
-import { loginUrlForExpiry, safeNext } from "@/lib/safe-next";
+import { loginUrlFor, loginUrlForExpiry, safeNext } from "@/lib/safe-next";
 import { AppShell } from "@/components/AppShell";
+import { AuthShell } from "@/components/shell/AuthShell";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorNotice } from "@/components/ui/error-notice";
-import { ListSkeleton } from "@/components/ui/skeleton";
-import { api, SESSION_EXPIRED_EVENT, type ProfileUser } from "@/lib/api";
+import { api, SESSION_EXPIRED_EVENT } from "@/lib/api";
 import { ME_KEY, useMe } from "@/lib/auth";
 import BoardPage from "./pages/BoardPage";
 import AuthPage from "./pages/AuthPage";
@@ -33,10 +32,36 @@ function AppearanceSync() {
   return null;
 }
 
+/** Where a signed-out visit to `path` goes: sign-in, which brings them back to it. The bare root needs no `next`. */
+function signInFor(path: string): string {
+  return path === "/" ? "/login" : loginUrlFor(path);
+}
+
+/** The signed-out pages: sign-in, sign-up and the reset page. Any other path asks to sign in first. */
+function SignedOutRoutes() {
+  return (
+    <Switch>
+      <Route path="/login">
+        <AuthPage mode="login" />
+      </Route>
+      <Route path="/signup">
+        <AuthPage mode="signup" />
+      </Route>
+      <Route path="/reset-password">
+        <ResetPasswordPage />
+      </Route>
+      <Route>
+        <Redirect to={signInFor(window.location.pathname + window.location.search)} replace />
+      </Route>
+    </Switch>
+  );
+}
+
 export default function App() {
   const queryClient = useQueryClient();
   const me = useMe();
-  const user: ProfileUser | null = me.data ?? null;
+  const user = me.data;
+  const [retrying, setRetrying] = useState(false);
 
   const [, navigate] = useLocation();
 
@@ -63,44 +88,74 @@ export default function App() {
     },
   });
 
+  // The session check has not answered with a user or a 401 yet: a pending check, or one that failed for another reason
+  // (which says nothing about whether the user is signed in). Retry keeps the connection notice up while it runs.
+  if (user === undefined) {
+    if (!me.isError && !retrying) return <AuthShell state="opening" />;
+    const retry = () => {
+      setRetrying(true);
+      void me.refetch().finally(() => setRetrying(false));
+    };
+    return <AuthShell state="connection" onRetry={retry} retrying={retrying} />;
+  }
+
+  // The same AuthShell as the states above, so the backdrop is not rebuilt when the check settles on signed out.
+  if (user === null) {
+    return (
+      <AuthShell>
+        <SignedOutRoutes />
+      </AuthShell>
+    );
+  }
+
   return (
-    <AppShell
-      user={user}
-      authLoading={me.isLoading}
-      onSignOut={() => logout.mutate()}
-      signingOut={logout.isPending}
-      appearanceSlot={user ? <AppearancePanel /> : null}
-    >
-      {user && <AppearanceSync key={user.id} />}
-      {me.isLoading ? (
-        <ListSkeleton label="Loading your account" />
-      ) : me.isError ? (
-        <ErrorNotice title="Could not load your account" message={me.error.message} retry={() => me.refetch()} />
-      ) : (
-        <Switch>
-          <Route path="/">{user ? <HomePage /> : <Redirect to="/login" />}</Route>
-          <Route path="/board">{user ? <BoardPage /> : <Redirect to="/login" />}</Route>
-          <Route path="/timeline">{user ? <TimelinePage /> : <Redirect to="/login" />}</Route>
-          <Route path="/progress">{user ? <ProgressPage /> : <Redirect to="/login" />}</Route>
-          <Route path="/profile">{user ? <ProfilePage user={user} /> : <Redirect to="/login" />}</Route>
-          <Route path="/settings">{user ? <SettingsPage /> : <Redirect to="/login" />}</Route>
-          <Route path="/workflow">{user ? <WorkflowPage /> : <Redirect to="/login" />}</Route>
-          <Route path="/shared">{user ? <SharedWithMePage /> : <Redirect to="/login" />}</Route>
-          <Route path="/help">{user ? <HelpPage /> : <Redirect to="/login" />}</Route>
-          <Route path="/login">{user ? <Redirect to={safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/"} /> : <AuthPage mode="login" />}</Route>
-          <Route path="/signup">{user ? <Redirect to="/" /> : <AuthPage mode="signup" />}</Route>
-          <Route path="/reset-password">
-            <ResetPasswordPage />
-          </Route>
-          <Route>
-            <EmptyState
-              title="Page not found"
-              body="This page does not exist or has moved."
-              action={{ label: "Back to your list", href: "/" }}
-            />
-          </Route>
-        </Switch>
-      )}
+    <AppShell user={user} onSignOut={() => logout.mutate()} signingOut={logout.isPending} appearanceSlot={<AppearancePanel />}>
+      <AppearanceSync key={user.id} />
+      <Switch>
+        <Route path="/">
+          <HomePage />
+        </Route>
+        <Route path="/board">
+          <BoardPage />
+        </Route>
+        <Route path="/timeline">
+          <TimelinePage />
+        </Route>
+        <Route path="/progress">
+          <ProgressPage />
+        </Route>
+        <Route path="/profile">
+          <ProfilePage user={user} />
+        </Route>
+        <Route path="/settings">
+          <SettingsPage />
+        </Route>
+        <Route path="/workflow">
+          <WorkflowPage />
+        </Route>
+        <Route path="/shared">
+          <SharedWithMePage />
+        </Route>
+        <Route path="/help">
+          <HelpPage />
+        </Route>
+        <Route path="/login">
+          <Redirect to={safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/"} />
+        </Route>
+        <Route path="/signup">
+          <Redirect to="/" />
+        </Route>
+        <Route path="/reset-password">
+          <ResetPasswordPage />
+        </Route>
+        <Route>
+          <EmptyState
+            title="Page not found"
+            body="This page does not exist or has moved."
+            action={{ label: "Back to your list", href: "/" }}
+          />
+        </Route>
+      </Switch>
     </AppShell>
   );
 }

@@ -1,5 +1,5 @@
 /* The signed-out forms (sign in, create account, reset request, new password): one compact column. The card around it
-   is AppShell's; this is only its content, and it holds in any container up to 400px wide. The fields, buttons and
+   is AuthShell's; this is only its content, and it holds in any container up to 400px wide. The fields, buttons and
    notices are the shared blocks (components/ui/blocks.css); this file lays them out and adds the eye button inside
    the password field, the pending spinner and the quiet links.
    The layer order is restated so the file cannot lower itself below base if it is ever imported first. */

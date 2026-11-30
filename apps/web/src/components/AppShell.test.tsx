@@ -432,33 +432,39 @@ describe("AppShell", () => {
     expect(band()).toBeInTheDocument();
   });
 
-  it("renders the signed-out card top-aligned on Dusk beside a logo-only rail, with no band", () => {
-    renderShell("/login", vi.fn(), [], { user: null });
-    const main = screen.getByRole("main");
-    expect(main).toHaveClass("card", "auth-card");
-    expect(main.parentElement).toHaveClass("main");
-    expect(document.querySelector(".desk")).toHaveClass("desk-auth", "wp-dusk");
-    expect(screen.getByRole("heading", { name: "Content" })).toBeInTheDocument();
-    expect(screen.getByTestId("rail")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "qa-happy-2711" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "qa-happy-2711 home" })).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
-    for (const testId of ["bell", "appearance-toggle", "logout", "rail-clock", "view-switcher"]) expect(screen.queryByTestId(testId)).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Profile/ })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
-    expect(screen.queryByTestId("breadcrumb")).toBeNull();
-    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main");
-  });
-
-  it("keeps the signed-in chrome while the account loads instead of flashing the card", () => {
-    renderShell("/", vi.fn(), [], { user: null, authLoading: true });
-    expect(screen.getByTestId("rail")).toBeInTheDocument();
+  it("is always the signed-in workspace: the full rail, the band and the page, and no signed-out card", () => {
+    renderShell("/settings");
+    expect(document.querySelector(".desk")?.className).not.toMatch(/desk-auth|wp-dusk/);
     expect(screen.getByRole("main")).toHaveClass("main");
     expect(screen.getByRole("main")).not.toHaveClass("auth-card");
-    expect(document.querySelector(".desk")).not.toHaveClass("desk-auth");
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
-    expect(screen.queryByTestId("bell")).toBeNull();
-    expect(screen.queryByTestId("view-switcher")).toBeNull();
+    expect(screen.getByRole("link", { name: "qa-happy-2711 home" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    for (const testId of ["bell", "appearance-toggle", "logout", "rail-clock", "breadcrumb"]) expect(screen.getByTestId(testId)).toBeInTheDocument();
+    expect(band()).toBeInTheDocument();
+  });
+
+  it("fades the workspace in with a class on the desk, and keeps the drawer classes beside it", async () => {
+    renderShell("/");
+    const desk = document.querySelector(".desk");
+    expect(desk).toHaveClass("desk-enter", "drawerClosed");
+    await userEvent.click(screen.getByTestId("bell"));
+    expect(desk).toHaveClass("desk-enter", "drawerOpen");
+  });
+
+  it("puts focus on the main landmark on arrival, the target of the skip link", () => {
+    renderShell("/settings");
+    expect(screen.getByRole("main")).toHaveFocus();
+    expect(document.querySelectorAll("#main")).toHaveLength(1);
+  });
+
+  it("leaves focus where it is when something already has it on arrival", () => {
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    renderShell("/settings");
+    expect(outside).toHaveFocus();
+    expect(screen.getByRole("main")).not.toHaveFocus();
+    outside.remove();
   });
 
   it("shares the selected list with pages through the shell context", () => {
