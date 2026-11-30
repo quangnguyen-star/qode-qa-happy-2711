@@ -1,34 +1,34 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useSearch } from "wouter";
-import { Button } from "@/components/ui/button";
-import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { ApiError, api } from "@/lib/api";
 import { PASSWORD_MIN, PASSWORD_REQUIRED } from "@/lib/messages";
-import { PasswordInput } from "./AuthPage";
-import "./account.css";
+import { AuthCard, CONNECTION_FAILURE, FormNotice, PasswordInput, SubmitButton, useDocumentTitle, type Failure } from "./AuthPage";
+
+const LINK_INVALID: Failure = {
+  title: "Could not reset password",
+  message: "This reset link is invalid or has expired. Request a new one from the log in page.",
+  retryable: false,
+};
 
 // Route: /reset-password?token=... (registered in App.tsx by the route owner).
 export default function ResetPasswordPage() {
   const token = new URLSearchParams(useSearch()).get("token") ?? "";
   const [password, setPassword] = useState("");
   const [fieldError, setFieldError] = useState<string | undefined>();
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+
+  useDocumentTitle("Choose a new password");
 
   const reset = useMutation({
     mutationFn: (value: string) => api.resetPassword(token, value),
-    onError: (err: Error) =>
-      setError(
-        err instanceof ApiError && err.status === 400
-          ? "This reset link is invalid or has expired. Request a new one from the log in page."
-          : "We could not reset your password. Check your connection and try again.",
-      ),
+    onError: (err: Error) => setFailure(err instanceof ApiError && err.status === 400 ? LINK_INVALID : CONNECTION_FAILURE),
   });
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
+  function submit() {
+    if (reset.isPending) return;
+    setFailure(null);
     const message = !password ? PASSWORD_REQUIRED : password.length < 8 ? PASSWORD_MIN : undefined;
     setFieldError(message);
     if (message) {
@@ -38,20 +38,19 @@ export default function ResetPasswordPage() {
     reset.mutate(password);
   }
 
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    submit();
+  }
+
   return (
-    <div data-testid="auth-card" className="auth-form">
-      <h1 className="h h1">Choose a new password</h1>
+    <AuthCard title="Choose a new password">
       {reset.isSuccess ? (
-        <>
-          <p role="status" data-testid="reset-done">
-            Your password has been reset.
-          </p>
-          <Link href="/login" className="link">
-            Log in
-          </Link>
-        </>
+        <p role="status" data-testid="reset-done">
+          Your password has been reset.
+        </p>
       ) : (
-        <form onSubmit={onSubmit} noValidate>
+        <form onSubmit={onSubmit} noValidate aria-busy={reset.isPending}>
           <Field id="password" label="New password" error={fieldError} hint={PASSWORD_MIN}>
             <PasswordInput
               id="password"
@@ -62,12 +61,13 @@ export default function ResetPasswordPage() {
               onChange={setPassword}
             />
           </Field>
-          {error && <ErrorNotice title="Could not reset password" message={error} />}
-          <Button type="submit" variant="primary" data-testid="submit" disabled={reset.isPending}>
-            {reset.isPending ? "Resetting…" : "Reset password"}
-          </Button>
+          {failure && <FormNotice failure={failure} onRetry={failure.retryable ? submit : undefined} />}
+          <SubmitButton pending={reset.isPending} label="Reset password" pendingLabel="Resetting…" />
         </form>
       )}
-    </div>
+      <Link href="/login" className="link af-back">
+        Back to sign in
+      </Link>
+    </AuthCard>
   );
 }

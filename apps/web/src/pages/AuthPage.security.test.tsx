@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/toast";
@@ -7,6 +7,7 @@ import AuthPage from "./AuthPage";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(window, "matchMedia");
   window.history.replaceState({}, "", "/");
 });
 
@@ -22,9 +23,24 @@ function setup(mode: "login" | "signup", path = "/login") {
 }
 
 function stubFetch(status: number, body: unknown) {
-  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
+}
+
+function stubPointer(kind: "fine" | "coarse") {
+  window.matchMedia = ((query: string) => ({
+    matches: query === `(pointer: ${kind})`,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+}
+
+async function fillAndSubmit(email = "qa+a@example.com", password = "whatever") {
+  await userEvent.type(screen.getByTestId("email"), email);
+  await userEvent.type(screen.getByTestId("password"), password);
+  await userEvent.click(screen.getByTestId("submit"));
 }
 
 test.each(["login", "signup"] as const)("%s: show/hide password swaps type, name and aria-pressed", async (mode) => {
@@ -41,17 +57,63 @@ test.each(["login", "signup"] as const)("%s: show/hide password swaps type, name
   expect(input.getAttribute("type")).toBe("password");
 });
 
-test("email is focused on load and inputs carry name attributes", () => {
+test("the eye button sits inside the password field, is not a submit, and never clears or submits the value", async () => {
+  const fetchMock = stubFetch(200, {});
+  setup("login");
+  const input = screen.getByTestId("password") as HTMLInputElement;
+  const eye = screen.getByRole("button", { name: "Show password" });
+  expect(eye.getAttribute("type")).toBe("button");
+  expect(input.parentElement?.contains(eye)).toBe(true);
+  await userEvent.click(eye);
+  expect(screen.queryByText("Password is required")).toBeNull();
+  await userEvent.type(input, "secret-value");
+  await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(input.value).toBe("secret-value");
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.queryByText("Email is required")).toBeNull();
+});
+
+test("Enter in a field submits the form, and a pasted value is sent as is", async () => {
+  const fetchMock = stubFetch(401, { error: "no" });
+  setup("login");
+  await userEvent.click(screen.getByTestId("email"));
+  await userEvent.paste("qa+paste@example.com");
+  await userEvent.click(screen.getByTestId("password"));
+  await userEvent.paste("pasted-secret");
+  await userEvent.keyboard("{Enter}");
+  expect(await screen.findByText("That email and password do not match. Check them and try again.")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "qa+paste@example.com", password: "pasted-secret" });
+});
+
+test("email takes focus on load for a fine pointer when nothing else has focus", () => {
+  stubPointer("fine");
   setup("login");
   expect(document.activeElement).toBe(screen.getByTestId("email"));
   expect(screen.getByTestId("email").getAttribute("name")).toBe("email");
   expect(screen.getByTestId("password").getAttribute("name")).toBe("password");
 });
 
+test("email does not take focus on a coarse pointer, nor when something else already has it", () => {
+  stubPointer("coarse");
+  const { unmount } = setup("login");
+  expect(document.activeElement).toBe(document.body);
+  unmount();
+
+  stubPointer("fine");
+  const other = document.createElement("button");
+  document.body.append(other);
+  other.focus();
+  setup("login");
+  expect(document.activeElement).toBe(other);
+  other.remove();
+});
+
 test("forgot password always shows the generic confirmation, even when the request fails", async () => {
   stubFetch(500, { error: "boom" });
   setup("login");
-  await userEvent.click(screen.getByRole("button", { name: "Forgot password" }));
+  await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
   await userEvent.type(screen.getByTestId("email"), "qa+nobody@example.com");
   await userEvent.click(screen.getByTestId("submit"));
   expect((await screen.findByTestId("forgot-sent")).textContent).toBe(
@@ -59,31 +121,120 @@ test("forgot password always shows the generic confirmation, even when the reque
   );
 });
 
-test("a 429 shows the retry time in minutes", async () => {
+test("a 429 shows the retry time in minutes, without a Retry button", async () => {
   stubFetch(429, { error: "Rate limited", retryAfterSec: 600 });
   setup("login");
-  await userEvent.type(screen.getByTestId("email"), "qa+a@example.com");
-  await userEvent.type(screen.getByTestId("password"), "whatever");
-  await userEvent.click(screen.getByTestId("submit"));
+  await fillAndSubmit();
   expect(await screen.findByText("Too many attempts, try again in 10 min")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });
 
-test("pending submit shows progress text and is disabled", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => undefined)));
+test("a 401 shows the generic credentials message near the form and keeps the email", async () => {
+  stubFetch(401, { error: "Invalid email or password" });
   setup("login");
-  await userEvent.type(screen.getByTestId("email"), "qa+a@example.com");
-  await userEvent.type(screen.getByTestId("password"), "whatever");
-  await userEvent.click(screen.getByTestId("submit"));
-  const submit = await screen.findByRole("button", { name: "Logging in…" });
-  expect((submit as HTMLButtonElement).disabled).toBe(true);
+  await fillAndSubmit();
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("That email and password do not match. Check them and try again.");
+  expect(alert.textContent).not.toContain("connection");
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  expect((screen.getByTestId("email") as HTMLInputElement).value).toBe("qa+a@example.com");
+  expect(alert.closest("form")).not.toBeNull();
+});
+
+test("a 409 on sign up keeps its message", async () => {
+  stubFetch(409, { error: "exists" });
+  setup("signup", "/signup");
+  await fillAndSubmit("qa+a@example.com", "longenough1");
+  expect(await screen.findByText("An account with this email already exists. Log in instead.")).toBeTruthy();
+});
+
+test("a network error shows a distinct connection message, and Retry resubmits the same credentials", async () => {
+  const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockReturnValue(new Promise(() => undefined));
+  vi.stubGlobal("fetch", fetchMock);
+  setup("login");
+  await fillAndSubmit();
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Connection problem");
+  expect(alert.textContent).not.toContain("do not match");
+  expect((screen.getByTestId("email") as HTMLInputElement).value).toBe("qa+a@example.com");
+  await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(JSON.parse(fetchMock.mock.calls[0][1].body));
+  expect(await screen.findByRole("button", { name: "Signing in…" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a 5xx is the connection message too", async () => {
+  stubFetch(503, { error: "down" });
+  setup("login");
+  await fillAndSubmit();
+  expect((await screen.findByRole("alert")).textContent).toContain("Connection problem");
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+});
+
+test("pending submit shows a spinner and progress text, keeps one button, and ignores a second submit", async () => {
+  const fetchMock = vi.fn().mockReturnValue(new Promise(() => undefined));
+  vi.stubGlobal("fetch", fetchMock);
+  setup("login");
+  const submit = screen.getByTestId("submit") as HTMLButtonElement;
+  expect(submit.querySelector(".af-spin")).toBeNull();
+  await fillAndSubmit();
+  const pending = await screen.findByRole("button", { name: "Signing in…" });
+  expect(pending).toBe(submit);
+  expect((pending as HTMLButtonElement).disabled).toBe(true);
+  expect(pending.querySelector(".af-spin")?.getAttribute("aria-hidden")).toBe("true");
+  expect(pending.classList.contains("af-submit")).toBe(true);
+  const form = pending.closest("form") as HTMLFormElement;
+  expect(within(form).getByRole("status").textContent).toBe("Signing in…");
+  fireEvent.submit(form);
+  await userEvent.click(pending);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("sign up pending reads Creating account…", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => undefined)));
+  setup("signup", "/signup");
+  await fillAndSubmit("qa+a@example.com", "longenough1");
+  expect(await screen.findByRole("button", { name: "Creating account…" })).toBeTruthy();
 });
 
 test("?signedout=1 shows the Signed out toast", () => {
   setup("login", "/login?signedout=1");
   expect(screen.getByTestId("toast").textContent).toContain("Signed out");
+  expect(screen.queryByTestId("session-expired")).toBeNull();
 });
 
-test("?expired=1 shows the session expired toast", () => {
+test("?expired=1 shows the inline notice in the form, not a toast", () => {
   setup("login", "/login?expired=1");
-  expect(screen.getByTestId("toast").textContent).toContain("Session expired, log in again");
+  const notice = within(screen.getByTestId("auth-card")).getByText("Session expired. Sign in again.");
+  expect(notice.getAttribute("role")).toBe("status");
+  expect(notice.closest("form")).toBeNull();
+  expect(screen.getByTestId("auth-card").contains(notice)).toBe(true);
+  expect(screen.queryByTestId("toast")).toBeNull();
+});
+
+test("no expiry notice on a plain login, on sign up, or once a failure replaces it", async () => {
+  const view = setup("login", "/login");
+  expect(screen.queryByText("Session expired. Sign in again.")).toBeNull();
+  view.unmount();
+
+  setup("signup", "/signup?expired=1");
+  expect(screen.queryByText("Session expired. Sign in again.")).toBeNull();
+});
+
+test("the expiry notice gives way to the failure message after a rejected sign in", async () => {
+  stubFetch(401, { error: "no" });
+  setup("login", "/login?expired=1&next=%2Fboard");
+  expect(screen.getByText("Session expired. Sign in again.")).toBeTruthy();
+  await fillAndSubmit();
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Session expired. Sign in again.")).toBeNull();
+});
+
+test("the tab title follows the form shown", async () => {
+  const view = setup("login");
+  expect(document.title).toBe("Sign in - qa-happy-2711");
+  view.unmount();
+  setup("signup", "/signup");
+  expect(document.title).toBe("Create account - qa-happy-2711");
 });

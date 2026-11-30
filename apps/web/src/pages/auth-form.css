@@ -1,0 +1,168 @@
+/* The signed-out forms (sign in, create account, reset request, new password): one compact column. The card around it
+   is AppShell's; this is only its content, and it holds in any container up to 400px wide. The fields, buttons and
+   notices are the shared blocks (components/ui/blocks.css); this file lays them out and adds the eye button inside
+   the password field, the pending spinner and the quiet links.
+   The layer order is restated so the file cannot lower itself below base if it is ever imported first. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+  .auth-form .h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .auth-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .auth-form p {
+    margin: 0;
+  }
+
+  /* Password field: the eye sits inside the input's right edge, so the input leaves room for it. */
+  .af-pw {
+    position: relative;
+    display: flex;
+  }
+  .af-pw .inp {
+    padding-right: 40px;
+  }
+  .af-eye {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--radius) + 2px);
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .af-eye:hover {
+    color: var(--foreground);
+  }
+  .af-eye:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Forgot password sits under the field it belongs to, on the right. */
+  .af-aux {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -4px;
+    font-size: 14px;
+  }
+  .af-aux .link,
+  .af-back {
+    display: inline-flex;
+    align-items: center;
+    color: var(--muted-foreground);
+    font-size: 14px;
+  }
+  .af-aux .link:hover,
+  .af-back:hover,
+  .af-foot .link:hover {
+    color: var(--foreground);
+  }
+  .af-back {
+    align-self: flex-start;
+  }
+
+  /* The footer's Create account / Sign in is a quiet link, not a second primary button. */
+  .af-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    text-align: center;
+  }
+  .af-foot .link {
+    color: var(--foreground);
+  }
+
+  /* Notices: the session-expired line is informational, the failure notice is the shared destructive one. */
+  .af-note {
+    padding: 10px 12px;
+    border-radius: calc(var(--R) - 6px);
+    background: var(--muted);
+    color: var(--foreground);
+    font-size: 14px;
+  }
+  .af-notice-title {
+    color: var(--destructive);
+    font-weight: 500;
+  }
+  .af-retry {
+    align-self: flex-start;
+  }
+
+  /* Pending: the submit keeps one fixed box, so the spinner and the longer label never move anything. */
+  .af-submit {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+  }
+  .af-spin {
+    flex: none;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: af-spin 0.7s linear infinite;
+  }
+  @keyframes af-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .af-spin {
+      animation: none;
+    }
+  }
+
+  /* Touch: 16px text keeps the browser from zooming into a field, and the eye and the quiet links get a 44px hit
+     area (the field is 44px tall here, from the floor in index.css). */
+  @media (pointer: coarse), (max-width: 767px) {
+    .auth-form .inp {
+      font-size: 16px;
+    }
+    .af-pw .inp {
+      padding-right: 48px;
+    }
+    .af-eye {
+      width: 44px;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .af-aux .link,
+    .af-back,
+    .af-foot .link {
+      min-height: 44px;
+    }
+  }
+}
