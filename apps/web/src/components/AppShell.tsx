@@ -9,6 +9,7 @@ import { TodayDashboard } from "@/components/shell/TodayDashboard";
 import { ViewSwitcher, isTodoView, useLastTodoView } from "@/components/shell/ViewSwitcher";
 import "@/components/shell/shell.css";
 import { api, type ProfileUser } from "@/lib/api";
+import { AT_TOP_PX, SCROLLED_PAST_PX, canAutoFold, type BandHeights } from "@/lib/band-fold";
 import { useNewTodoNavigation } from "@/lib/newTodo";
 import { PALETTE_EVENT, openCommandPalette, useShortcuts, useShortcutsEnabled } from "@/lib/useShortcuts";
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
@@ -67,9 +68,25 @@ function pageTitle(location: string): string {
   return page ? page.title : (EXTRA_TITLES[location] ?? NOT_FOUND_TITLE);
 }
 
-/** The band folds away once the page has scrolled this far, and opens again when it is back at the top. */
-const SCROLLED_PAST_PX = 48;
-const AT_TOP_PX = 2;
+const px = (value: string) => Number.parseFloat(value) || 0;
+
+/** The vertical padding and border of an element, in px. */
+function verticalFrame(el: Element): number {
+  const style = getComputedStyle(el);
+  return px(style.paddingTop) + px(style.paddingBottom) + px(style.borderTopWidth) + px(style.borderBottomWidth);
+}
+
+/**
+ * The band's height as it is now, and as it would be folded to its head row: the head's content plus the band's own
+ * padding and border, whatever state the band is in. Their difference is what folding gives back to the page, so a band
+ * that is already folded or collapsed by preference gives back nothing. No band, or a hidden one, gives back nothing.
+ */
+function measureBand(band: HTMLElement | null): BandHeights {
+  const head = band?.querySelector(".band-head");
+  if (!band || !head) return { openHeight: 0, foldedHeight: 0 };
+  const foldedHeight = verticalFrame(band) + head.getBoundingClientRect().height - verticalFrame(head);
+  return { openHeight: Math.max(band.getBoundingClientRect().height, foldedHeight), foldedHeight };
+}
 
 /** Mounts the palette on first use: it loads the appearance on mount, which the shell does not need until then. */
 function LazyCommandPalette() {
@@ -104,6 +121,7 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
   const [scrolled, setScrolled] = useState(false);
   const bellRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const bandRef = useRef<HTMLElement>(null);
   const title = pageTitle(location);
   const overdueCount = useOverdueCount();
   const tick = useDayTick();
@@ -143,10 +161,16 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
     document.title = title ? `${title} - qa-happy-2711` : "qa-happy-2711";
   }, [title]);
 
-  // Past 48px the band folds up; it opens again at 2px or less. Between the two it keeps whichever state it has.
+  // Past 48px the band folds up, if the page still scrolls once it has (see canAutoFold); it opens again at 2px or less.
+  // Between the two it keeps whichever state it has. The band is measured only to decide a fold that has not happened yet.
   const onMainScroll = (e: UIEvent<HTMLElement>) => {
-    const top = e.currentTarget.scrollTop;
-    setScrolled((was) => (top > SCROLLED_PAST_PX ? true : top <= AT_TOP_PX ? false : was));
+    const main = e.currentTarget;
+    const top = main.scrollTop;
+    const fold =
+      top > SCROLLED_PAST_PX &&
+      !scrolled &&
+      canAutoFold({ scrollTop: top, scrollHeight: main.scrollHeight, clientHeight: main.clientHeight, ...measureBand(bandRef.current) });
+    setScrolled((was) => (top <= AT_TOP_PX ? false : was || fold));
   };
 
   const deskClass = ["desk", signedOut ? "desk-auth wp-dusk" : drawer && user ? "drawerOpen" : "drawerClosed"].join(" ");
@@ -194,7 +218,7 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
               )}
             </>
           )}
-          {user && !prefs.focus && <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} />}
+          {user && !prefs.focus && <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} bandRef={bandRef} />}
           {signedOut ? (
             <div className="main">
               <main id="main" tabIndex={-1} className="card auth-card focus:outline-none">
