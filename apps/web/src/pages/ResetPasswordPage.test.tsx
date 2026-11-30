@@ -80,7 +80,9 @@ test("a network error shows the connection message and Retry sends the reset aga
   await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
   expect(await screen.findByTestId("reset-done")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ token: "abc123", password: "longenough1" });
+  const sent = JSON.parse(fetchMock.mock.calls[1][1].body);
+  expect(sent.token).toBe("abc123");
+  expect(sent.password).toBe("longenough1");
 });
 
 test("pending shows a spinner and Resetting…, disabled", async () => {

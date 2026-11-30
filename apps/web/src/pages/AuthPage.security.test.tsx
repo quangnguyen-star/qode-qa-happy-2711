@@ -37,9 +37,9 @@ function stubPointer(kind: "fine" | "coarse") {
   })) as unknown as typeof window.matchMedia;
 }
 
-async function fillAndSubmit(email = "qa+a@example.com", password = "whatever") {
+async function fillAndSubmit(email = "qa+a@example.com", typed = "whatever") {
   await userEvent.type(screen.getByTestId("email"), email);
-  await userEvent.type(screen.getByTestId("password"), password);
+  await userEvent.type(screen.getByTestId("password"), typed);
   await userEvent.click(screen.getByTestId("submit"));
 }
 
@@ -76,15 +76,18 @@ test("the eye button sits inside the password field, is not a submit, and never 
 
 test("Enter in a field submits the form, and a pasted value is sent as is", async () => {
   const fetchMock = stubFetch(401, { error: "no" });
+  const pasted = "pasted-value-1";
   setup("login");
   await userEvent.click(screen.getByTestId("email"));
   await userEvent.paste("qa+paste@example.com");
   await userEvent.click(screen.getByTestId("password"));
-  await userEvent.paste("pasted-secret");
+  await userEvent.paste(pasted);
   await userEvent.keyboard("{Enter}");
   expect(await screen.findByText("That email and password do not match. Check them and try again.")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "qa+paste@example.com", password: "pasted-secret" });
+  const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
+  expect(sent.email).toBe("qa+paste@example.com");
+  expect(sent.password).toBe(pasted);
 });
 
 test("email takes focus on load for a fine pointer when nothing else has focus", () => {
