@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ReactNode, type Ref } from "react";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,10 +13,13 @@ import { PREFS_KEY } from "./shell/Drawer";
 import { useShellList } from "./shell/ShellContext";
 import { LAST_TODO_VIEW_KEY } from "./shell/ViewSwitcher";
 
-// The band is its own component: the shell's part is where it sits and the props it hands over.
+// The band is its own component: the shell's part is where it sits and the props it hands over. The mock is padded
+// like the real one (10 + 14px, and 10px under its head row) because the shell works its folded height out from that.
 vi.mock("@/components/shell/TodayDashboard", () => ({
-  TodayDashboard: ({ group, scrolled }: { group: string; scrolled: boolean }) => (
-    <section aria-label="Today" data-group={group} data-scrolled={String(scrolled)} />
+  TodayDashboard: ({ group, scrolled, bandRef }: { group: string; scrolled: boolean; bandRef?: Ref<HTMLElement> }) => (
+    <section ref={bandRef} aria-label="Today" data-group={group} data-scrolled={String(scrolled)} style={{ paddingTop: 10, paddingBottom: 14 }}>
+      <div className="band-head" style={{ paddingBottom: 10 }} />
+    </section>
   ),
 }));
 
@@ -40,6 +43,20 @@ function mountShell(path: string, onSignOut = vi.fn(), todos: unknown[] = [], pr
 function renderShell(path: string, onSignOut = vi.fn(), todos: unknown[] = [], props: Partial<AppShellProps> = {}) {
   mountShell(path, onSignOut, todos, props);
   return onSignOut;
+}
+
+const BAND_PADDING = 24;
+const HEAD_PADDING = 10;
+
+// jsdom has no layout, so the sizes the shell reads when the page scrolls are set by hand: how far the page overflows,
+// and how tall the band is now and when folded to its head row.
+function layOutPage({ overflow, open, folded }: { overflow: number; open: number; folded: number }) {
+  const main = screen.getByRole("main");
+  Object.defineProperty(main, "clientHeight", { configurable: true, value: 500 });
+  Object.defineProperty(main, "scrollHeight", { configurable: true, value: 500 + overflow });
+  const height = (px: number) => () => ({ height: px }) as DOMRect;
+  band().getBoundingClientRect = height(open);
+  (band().querySelector(".band-head") as HTMLElement).getBoundingClientRect = height(folded - BAND_PADDING + HEAD_PADDING);
 }
 
 const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -253,6 +270,7 @@ describe("AppShell", () => {
 
   it("tells the band it has scrolled past 48px and not that it is back until 2px or less", () => {
     renderShell("/");
+    layOutPage({ overflow: 800, open: 300, folded: 43 });
     const main = screen.getByRole("main");
     const scrollTo = (top: number) => fireEvent.scroll(main, { target: { scrollTop: top } });
     expect(band()).toHaveAttribute("data-scrolled", "false");
@@ -270,8 +288,42 @@ describe("AppShell", () => {
     expect(band()).toHaveAttribute("data-scrolled", "false");
   });
 
+  it("leaves the band open on a page that could not keep scrolling once it was folded", () => {
+    renderShell("/");
+    // Overflow 230 against the 257px folding gives back: the page would be clamped to the top and the band would reopen.
+    layOutPage({ overflow: 230, open: 300, folded: 43 });
+    const main = screen.getByRole("main");
+    for (const top of [49, 120, 230]) {
+      fireEvent.scroll(main, { target: { scrollTop: top } });
+      expect(band()).toHaveAttribute("data-scrolled", "false");
+    }
+  });
+
+  it("folds the band once on the way down a tall page and opens it once at the top, without flickering in between", () => {
+    renderShell("/");
+    layOutPage({ overflow: 800, open: 300, folded: 43 });
+    const main = screen.getByRole("main");
+    fireEvent.scroll(main, { target: { scrollTop: 60 } });
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+    // Folded, the page has 257px less to scroll and the band is as tall as its head row; the scrolls that follow keep it so.
+    layOutPage({ overflow: 800 - 257, open: 43, folded: 43 });
+    fireEvent.scroll(main, { target: { scrollTop: 60 } });
+    fireEvent.scroll(main, { target: { scrollTop: 543 } });
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+    fireEvent.scroll(main, { target: { scrollTop: 0 } });
+    expect(band()).toHaveAttribute("data-scrolled", "false");
+  });
+
+  it("counts a band that is already folded as giving nothing back, so 48px of overflow is enough", () => {
+    renderShell("/");
+    layOutPage({ overflow: 100, open: 43, folded: 43 });
+    fireEvent.scroll(screen.getByRole("main"), { target: { scrollTop: 60 } });
+    expect(band()).toHaveAttribute("data-scrolled", "true");
+  });
+
   it("scrolls the page back to the top and re-opens the band on every navigation", async () => {
     renderShell("/");
+    layOutPage({ overflow: 800, open: 300, folded: 43 });
     const main = screen.getByRole("main");
     fireEvent.scroll(main, { target: { scrollTop: 120 } });
     expect(band()).toHaveAttribute("data-scrolled", "true");
