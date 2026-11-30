@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("signed-out /profile lands on the login page", async ({ page }) => {
+test("signed-out /profile lands on the login page, which returns to it after sign-in", async ({ page }) => {
   await page.goto("/profile");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
 });
 
 test("set a display name, see it in the header, keep it across reload, clear on sign out", async ({

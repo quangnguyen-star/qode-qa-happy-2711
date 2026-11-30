@@ -15,9 +15,8 @@ import { PALETTE_EVENT, openCommandPalette, useShortcuts, useShortcutsEnabled } 
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
 
 export interface AppShellProps {
-  user: ProfileUser | null;
-  /** True while /api/me loads: `user` is null then, and a signed-in reload must not flash the signed-out card. */
-  authLoading?: boolean;
+  /** The signed-in user: signed-out, pending and failed session checks are AuthShell's, not the shell's. */
+  user: ProfileUser;
   onSignOut: () => void;
   signingOut?: boolean;
   children: ReactNode;
@@ -114,7 +113,7 @@ function LazyCommandPalette() {
   return mounted ? <CommandPalette /> : null;
 }
 
-export function AppShell({ user, authLoading = false, onSignOut, signingOut = false, children, appearanceSlot }: AppShellProps) {
+export function AppShell({ user, onSignOut, signingOut = false, children, appearanceSlot }: AppShellProps) {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
@@ -125,7 +124,7 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
   const title = pageTitle(location);
   const overdueCount = useOverdueCount();
   const tick = useDayTick();
-  const todosQuery = useQuery({ queryKey: OVERDUE_COUNT_KEY, queryFn: () => api.listTodos({}), enabled: !!user });
+  const todosQuery = useQuery({ queryKey: OVERDUE_COUNT_KEY, queryFn: () => api.listTodos({}) });
   const todos = todosQuery.data ?? [];
   void tick;
   const { notifications, unread, markRead, clear } = useNotifications(todos);
@@ -134,10 +133,9 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
   useNewTodoNavigation();
   const [shortcuts] = useShortcutsEnabled();
   // n, / and ? work on every page, not only where the tour mounts; a request off the list page navigates to it.
-  useShortcuts(shortcuts && !!user);
+  useShortcuts(shortcuts);
   const closeDrawer = useCallback(() => setDrawer(null), []);
   const toggleDrawer = (tab: DrawerTab) => setDrawer((open) => (open === tab ? null : tab));
-  const signedOut = !user && !authLoading;
   const inTodos = isTodoView(location);
 
   const navItems: RailItem[] = NAV_ITEMS.map((item) => (item.href === "/" ? { ...item, href: todosHref, overdue: overdueCount } : item));
@@ -157,6 +155,13 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  // Arriving here, by signing in or by a reload with a valid session, puts focus on the main landmark the skip link
+  // targets, as following that link would, unless something in the page has already taken it.
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) mainRef.current?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     document.title = title ? `${title} - qa-happy-2711` : "qa-happy-2711";
   }, [title]);
@@ -173,7 +178,7 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
     setScrolled((was) => (top <= AT_TOP_PX ? false : was || fold));
   };
 
-  const deskClass = ["desk", signedOut ? "desk-auth wp-dusk" : drawer && user ? "drawerOpen" : "drawerClosed"].join(" ");
+  const deskClass = ["desk", "desk-enter", drawer ? "drawerOpen" : "drawerClosed"].join(" ");
 
   return (
     <ShellListProvider prefs={prefs} onTogglePref={toggle}>
@@ -188,7 +193,6 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
           items={navItems}
           location={location}
           isActive={isNavActive}
-          signedIn={!!user}
           user={user}
           unread={unread}
           drawerTab={drawer}
@@ -201,53 +205,39 @@ export function AppShell({ user, authLoading = false, onSignOut, signingOut = fa
           signingOut={signingOut}
         />
         <div className="screen">
-          {user && title && (
+          {title && (
             <p data-testid="breadcrumb" className="sr-only">
               Home / <span aria-current="location">{title}</span>
             </p>
           )}
-          {user && (
-            <>
-              <span data-testid="user-name" className="sr-only">
-                {user.displayName ?? user.email}
-              </span>
-              {user.displayName && (
-                <span data-testid="user-email" className="sr-only">
-                  {user.email}
-                </span>
-              )}
-            </>
+          <span data-testid="user-name" className="sr-only">
+            {user.displayName ?? user.email}
+          </span>
+          {user.displayName && (
+            <span data-testid="user-email" className="sr-only">
+              {user.email}
+            </span>
           )}
-          {user && !prefs.focus && <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} bandRef={bandRef} />}
-          {signedOut ? (
-            <div className="main">
-              <main id="main" tabIndex={-1} className="card auth-card focus:outline-none">
-                {children}
-              </main>
-            </div>
-          ) : (
-            <main ref={mainRef} id="main" tabIndex={-1} className="main focus:outline-none" onScroll={onMainScroll}>
-              {user && inTodos && <ViewSwitcher location={location} />}
-              {children}
-            </main>
-          )}
+          {!prefs.focus && <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} bandRef={bandRef} />}
+          <main ref={mainRef} id="main" tabIndex={-1} className="main focus:outline-none" onScroll={onMainScroll}>
+            {inTodos && <ViewSwitcher location={location} />}
+            {children}
+          </main>
         </div>
-        {user && (
-          <Drawer
-            open={drawer !== null}
-            tab={drawer ?? "notes"}
-            onClose={closeDrawer}
-            notifications={notifications}
-            onRead={markRead}
-            onClear={clear}
-            prefs={prefs}
-            onTogglePref={toggle}
-          >
-            {appearanceSlot}
-          </Drawer>
-        )}
+        <Drawer
+          open={drawer !== null}
+          tab={drawer ?? "notes"}
+          onClose={closeDrawer}
+          notifications={notifications}
+          onRead={markRead}
+          onClear={clear}
+          prefs={prefs}
+          onTogglePref={toggle}
+        >
+          {appearanceSlot}
+        </Drawer>
       </div>
-      {user && <LazyCommandPalette />}
+      <LazyCommandPalette />
     </ShellListProvider>
   );
 }
