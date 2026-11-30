@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginUrlForExpiry, safeNext } from "./safe-next";
+import { loginUrlFor, loginUrlForExpiry, safeNext } from "./safe-next";
 
 describe("safeNext", () => {
   it("accepts same-origin relative paths", () => {
@@ -22,5 +22,20 @@ describe("loginUrlForExpiry", () => {
   });
   it("omits next when the path is not safe", () => {
     expect(loginUrlForExpiry("/login")).toBe("/login?expired=1");
+  });
+});
+
+describe("loginUrlFor", () => {
+  it("encodes the current path as next", () => {
+    expect(loginUrlFor("/board?a=b")).toBe("/login?next=%2Fboard%3Fa%3Db");
+  });
+  it("carries no expired flag", () => {
+    expect(loginUrlFor("/timeline")).not.toContain("expired");
+  });
+  it("filters next exactly as loginUrlForExpiry does", () => {
+    for (const path of ["/login", "/signup?x=1", "//evil.example", "https://evil.example/", "/\\evil.example", ""]) {
+      expect(loginUrlFor(path), path).toBe("/login");
+      expect(loginUrlForExpiry(path), path).toBe("/login?expired=1");
+    }
   });
 });

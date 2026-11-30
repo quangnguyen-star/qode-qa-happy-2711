@@ -9,3 +9,9 @@ export function loginUrlForExpiry(currentPath: string): string {
   const next = safeNext(currentPath);
   return next ? `/login?expired=1&next=${encodeURIComponent(next)}` : "/login?expired=1";
 }
+
+/** The sign-in page for a signed-out visit to `currentPath`, which it asks to return to once signed in. */
+export function loginUrlFor(currentPath: string): string {
+  const next = safeNext(currentPath);
+  return next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+}
