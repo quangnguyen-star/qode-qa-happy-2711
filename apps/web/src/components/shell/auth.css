@@ -1,0 +1,146 @@
+/* The signed-out views (AuthShell): sign-in, sign-up, the session check and the connection notice. They paint on the look
+   theme-boot.js has already put on <html> and add no palette of their own: the wallpaper variable and the frame, card,
+   text and border tokens are the workspace's, so light mode gets the light surface and every style its usual shape.
+   Reference: docs/design/auth/qa-happy-2711-login-startup-design-spec.md (sections 3, 4, 7 and 8).
+   The window scrolls, as it does on the desk under 900px: the shell is a minimum height, never a fixed one, so the form
+   stays reachable with a software keyboard open. The width media queries of the shell sheets all break at 899px, which
+   nothing here needs; the layout is fluid down to 320px. */
+
+.auth-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--text);
+  background-color: var(--frame);
+}
+
+/* The wallpaper stays put while the form scrolls. Its colour underneath is the frame, so a wallpaper that is missing or
+   slow paints the theme colour, never white; the preset wallpapers carry their own gradient fallback after the image. */
+.auth-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: var(--frame);
+  background-image: var(--wallpaper);
+  background-size: cover;
+  background-position: center;
+}
+/* A cached custom wallpaper is the account's own image behind /api/appearance/wallpaper. Signed out it is not asked for:
+   the backdrop is the theme colour with a gradient of the accent instead, and the workspace paints the image once
+   /api/me has confirmed the session. */
+:root.wp-custom .auth-backdrop {
+  background-image: linear-gradient(135deg, var(--frame) 0%, color-mix(in srgb, var(--accent) 45%, var(--frame)) 100%);
+}
+/* The scrim is the frame colour, so it darkens a dark look and lightens a light one. At this strength the text on it
+   keeps 4.5:1 over the worst wallpaper (a white image in dark mode, a black one in light mode). */
+.auth-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--frame) 66%, transparent);
+}
+
+/* The content sits slightly below the middle: the top padding is twice the shift. */
+.auth-stage {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  width: 100%;
+  padding-top: 10dvh;
+}
+
+.auth-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--text);
+}
+.auth-time {
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.auth-date {
+  font-size: 16px;
+}
+
+/* One reading surface, 360 to 400px wide and never wider than the window less its padding. The .card of blocks.css gives
+   the padding and rhythm and the Glass treatment of appearance.css; the border and shadow set it off the wallpaper. */
+.auth-surface {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: min(360px, 100%);
+  max-width: 400px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-notice h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.auth-notice p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.auth-notice .btn {
+  align-self: flex-start;
+}
+.auth-notice .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auth-opening {
+  margin: 0;
+}
+/* Quick checks end before the text is seen: it fades in only if the session check is still pending after a moment. It
+   is in the page, and announced, from the start. */
+.auth-status {
+  margin: 0;
+  font-size: 16px;
+  text-align: center;
+  color: var(--text);
+  animation: auth-fade 180ms ease-out 150ms both;
+}
+@keyframes auth-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Short windows: the clock goes first, so the form is what is left. */
+@media (max-height: 680px) {
+  .auth-clock {
+    display: none;
+  }
+  .auth-stage {
+    padding-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-status {
+    animation: none;
+  }
+}

@@ -12,9 +12,10 @@ const sheets: Record<string, string> = Object.fromEntries(paths.map((path) => [p
 const files = Object.entries(sheets);
 
 describe("shell stylesheets", () => {
-  it("covers the shell, rail, band, column, launcher and appearance files", () => {
+  it("covers the shell, auth, rail, band, column, launcher and appearance files", () => {
     expect(files.map(([name]) => name.split("/").pop()).sort()).toEqual([
       "appearance.css",
+      "auth.css",
       "band.css",
       "column.css",
       "launcher.css",
