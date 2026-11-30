@@ -1,14 +1,12 @@
-/* Profile and the signed-out forms of the whole-app design, ported from docs/design/whole-app/Main.dc.html (the .pf-*
-   rules at 172-187, .h1 and .small, and the auth markup at 828-850). The page surface (.plain, .card), the buttons,
-   inputs and fields are ui/blocks.css; the signed-out card itself is AppShell's, so the auth forms below render only
-   its content. .h1 and .small are scoped to the two roots because the design defines them globally and no other
-   stylesheet here does.
+/* Profile of the whole-app design, ported from docs/design/whole-app/Main.dc.html (the .pf-* rules at 172-187, .h1 and
+   .small). The page surface (.plain, .card), the buttons, inputs and fields are ui/blocks.css; the signed-out forms
+   are auth-form.css. .h1 and .small are scoped to the Profile root because the design defines them globally and no
+   other stylesheet here does.
    The layer order is restated so the file cannot lower itself below base if it is ever imported first. */
 @layer theme, base, components, utilities;
 
 @layer components {
-  .pf .h1,
-  .auth-form .h1 {
+  .pf .h1 {
     margin: 0;
     font-size: 24px;
     font-weight: 600;
@@ -150,39 +148,5 @@
   .pf-delc {
     flex: 1 1 240px;
     min-width: 0;
-  }
-
-  /* Auth: the form content of the signed-out card. The wrapper keeps its 400px cap on its own, so it holds whatever
-     the card around it is. */
-  .auth-form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 400px;
-    margin: 0 auto;
-  }
-  .auth-form form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .auth-form p {
-    margin: 0;
-  }
-  .auth-form > .link {
-    align-self: flex-start;
-    font-size: 14px;
-  }
-  .auth-form .muted {
-    color: var(--muted-foreground);
-  }
-  .pw-row {
-    display: flex;
-    gap: 6px;
-  }
-  .pw-row .inp {
-    flex: 1;
   }
 }
