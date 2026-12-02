@@ -1,0 +1,333 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qhc-46-timeline-end-handle",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-46-timeline-end-handle",
+    "email": "qa+qhc-46-timeline-end-handle@gomu.ai",
+    "tag": "QA RUN qhc-46-timeline-end-handle"
+  },
+  "scenarios": [
+    {
+      "name": "Moving the end handle saves the due date once and leaves the start date alone",
+      "tags": ["happy-path", "timeline", "handle", "due-date"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": { "by": "role", "role": "button", "name": "New todo", "exact": true }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": { "by": "testid", "name": "todo-input" },
+          "value": "QA RUN {{run_id}} end handle todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": { "by": "testid", "name": "new-todo-start-date" },
+          "value": "2026-11-20"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the due date",
+          "target": { "by": "testid", "name": "new-todo-due-date" },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": { "kind": "text_present", "text": "QA RUN {{run_id}} end handle todo" }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar for our todo is on the chart",
+          "expected": { "kind": "text_present", "text": "QA RUN {{run_id}} end handle todo" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the end handle of our todo is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "End date of \"QA RUN {{run_id}} end handle todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "focus the end handle of our todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "End date of \"QA RUN {{run_id}} end handle todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "move the due date one day later",
+          "key": "ArrowRight"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the end handle is still on the chart after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "End date of \"QA RUN {{run_id}} end handle todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the start date and expected end are shown",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} end handle todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date moved exactly one day and was kept by the server",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Expected end for \"QA RUN {{run_id}} end handle todo\" in details",
+              "exact": true
+            },
+            "value": "2026-12-11"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start date is unchanged",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} end handle todo\" in details",
+              "exact": true
+            },
+            "value": "2026-11-20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Moving the end handle earlier shortens the bar and keeps the earlier due date",
+      "tags": ["happy-path", "timeline", "handle", "due-date"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": { "by": "role", "role": "button", "name": "New todo", "exact": true }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": { "by": "testid", "name": "todo-input" },
+          "value": "QA RUN {{run_id}} shorter todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": { "by": "testid", "name": "new-todo-start-date" },
+          "value": "2026-11-20"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the due date",
+          "target": { "by": "testid", "name": "new-todo-due-date" },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": { "kind": "text_present", "text": "QA RUN {{run_id}} shorter todo" }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the end handle of our todo is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "End date of \"QA RUN {{run_id}} shorter todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "focus the end handle of our todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "End date of \"QA RUN {{run_id}} shorter todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "move the due date one day earlier",
+          "key": "ArrowLeft"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the end handle is still on the chart after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "End date of \"QA RUN {{run_id}} shorter todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the start date and expected end are shown",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} shorter todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date moved exactly one day earlier and was kept by the server",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Expected end for \"QA RUN {{run_id}} shorter todo\" in details",
+              "exact": true
+            },
+            "value": "2026-12-09"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start date is unchanged",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} shorter todo\" in details",
+              "exact": true
+            },
+            "value": "2026-11-20"
+          }
+        }
+      ]
+    }
+  ]
+}

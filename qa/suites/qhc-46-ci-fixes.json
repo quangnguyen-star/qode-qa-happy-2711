@@ -1,0 +1,576 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qhc-46-ci-fixes",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-46-ci-fixes",
+    "email": "qa+qhc-46-ci-fixes@gomu.ai",
+    "tag": "QA RUN qhc-46-ci-fixes"
+  },
+  "scenarios": [
+    {
+      "name": "Moving the Timeline end handle with the keyboard saves the new due date",
+      "tags": [
+        "happy-path",
+        "timeline",
+        "handle"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} timeline todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-start-date"
+          },
+          "value": "2026-11-20"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the due date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} timeline todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo's end handle is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "End date of \"QA RUN {{run_id}} timeline todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "focus the end handle",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "End date of \"QA RUN {{run_id}} timeline todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "move the due date one day later",
+          "key": "ArrowRight"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is still drawn once the move is committed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is still drawn after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the details panel, where the start date and expected end are shown",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Open details for \"QA RUN {{run_id}} timeline todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start date is unchanged in the details",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Start date for \"QA RUN {{run_id}} timeline todo\" in details",
+              "exact": true
+            },
+            "value": "2026-11-20"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date moved a day and was saved",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "label",
+              "name": "Expected end for \"QA RUN {{run_id}} timeline todo\" in details",
+              "exact": true
+            },
+            "value": "2026-12-11"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A ticked todo leaves the list under Hide done and comes back with Show done",
+      "tags": [
+        "happy-path",
+        "home",
+        "hide-done"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} open todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} open todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} ticked todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} ticked todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the second todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} ticked todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Undo action of the Marked done toast is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Undo",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list, which hides done todos by default",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo left open is listed, so the list has loaded",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} open todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the ticked todo is no longer listed",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} ticked todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn Show done on",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the ticked todo is listed again, so the tick was saved",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} ticked todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo left open is still listed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} open todo\" as done",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "A completed todo appears on the Progress page under the chart and its 7-day average legend",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} progress todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Undo action of the Marked done toast is offered",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Undo",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "on the progress page",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/progress"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the completed todo is listed under Recently completed",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the completed todo can be opened from Recently completed",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Open details for \"QA RUN {{run_id}} progress todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the completed-per-day chart is drawn",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the legend names the 7-day average line",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "7-day average",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
