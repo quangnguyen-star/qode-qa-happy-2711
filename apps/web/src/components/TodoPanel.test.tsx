@@ -144,6 +144,7 @@ test("a title edit auto-saves after 800ms idle, showing Saving then Saved", asyn
   });
   renderApp();
   const input = await screen.findByLabelText("Title in details");
+  expect(screen.getByTestId("todo-panel-save-status").textContent).toBe("Changes save automatically");
   fireEvent.change(input, { target: { value: "Idle saved" } });
   expect(fetchFn.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   await waitFor(() => expect(screen.getByTestId("todo-panel-save-status").textContent).toBe("Saving…"), { timeout: 2000 });

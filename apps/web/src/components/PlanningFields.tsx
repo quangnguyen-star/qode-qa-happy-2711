@@ -96,7 +96,6 @@ function EffortInput({
       max={999}
       step={0.1}
       data-testid={testId}
-      placeholder="Planned effort (h)"
       aria-label={`Planned effort (h) for "${todo.title}"${sfx}`}
       className="w-24 pointer-coarse:h-11"
       value={draft}
@@ -195,7 +194,7 @@ export function PlanningFields({
           onChange={(e) => setDate("dueDate", e.target.value)}
         />
       </Field>
-      <Field id={`planning-effort-field-${todo.id}${tid}`} label="Planned effort (h)" hint="0 to 999">
+      <Field id={`planning-effort-field-${todo.id}${tid}`} label="Planned effort (h)">
         <EffortInput todo={todo} setError={setError} run={run} testId={`planning-effort${tid}`} sfx={sfx} />
       </Field>
       <ErrorLine error={error} />

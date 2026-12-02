@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirmDelete } from "@/components/ui/confirm-dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
@@ -195,22 +194,17 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
 
   return (
     <div data-testid={`subtasks-${todoId}`} className="flex flex-col gap-2 text-sm">
-      <p data-testid={`subtasks-progress-${todoId}`} className="m-0 text-xs text-[var(--color-muted-foreground)]">
-        {doneCount} of {visible.length} done
-      </p>
+      {visible.length > 0 && (
+        <p data-testid={`subtasks-progress-${todoId}`} className="m-0 text-xs text-[var(--color-muted-foreground)]">
+          {doneCount} of {visible.length} done
+        </p>
+      )}
       {query.isLoading && <ListSkeleton rows={2} label="Loading subtasks" />}
       {query.isError && (
         <ErrorNotice
           title="Could not load the subtasks"
           message="Check your connection, then try again."
           retry={() => void query.refetch()}
-        />
-      )}
-      {!query.isLoading && !query.isError && visible.length === 0 && (
-        <EmptyState
-          title="No subtasks yet"
-          body="Break this todo into smaller steps."
-          action={{ label: "Add a subtask", onClick: () => newInput.current?.focus() }}
         />
       )}
       <p role="status" aria-live="polite" data-testid="subtask-live" className="sr-only">
@@ -353,7 +347,7 @@ export function Subtasks({ todoId, todoTitle }: { todoId: string; todoTitle: str
               ref={newInput}
               sm
               aria-label={`New subtask for "${todoTitle}"`}
-              placeholder="Subtask title"
+              placeholder={visible.length === 0 ? "Break it into a first step" : "Next step"}
               value={newTitle}
               onChange={(e) => {
                 setNewTitle(e.target.value);

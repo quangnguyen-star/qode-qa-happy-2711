@@ -147,7 +147,8 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-const STATUS_TEXT: Record<SaveStatus, string> = { idle: "", saving: "Saving…", saved: "Saved", error: "" };
+// Idle, the line says how saving works, so nobody hunts for a Save button that is not there.
+const STATUS_TEXT: Record<SaveStatus, string> = { idle: "Changes save automatically", saving: "Saving…", saved: "Saved", error: "" };
 
 function PanelBody({
   todo,
@@ -195,8 +196,8 @@ function PanelBody({
       <header className="tp-head">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 id="todo-panel-heading" className="h tp-title">Todo details</h2>
-          <span role="status" aria-live="polite" data-testid="todo-panel-save-status" className="tp-small">
-            {STATUS_TEXT[status]}
+          <span role="status" aria-live="polite" data-testid="todo-panel-save-status" data-state={status} className="tp-small tp-save">
+            {readOnly && status === "idle" ? "" : STATUS_TEXT[status]}
           </span>
         </div>
         <Button type="button" variant="ghost" size="icon" data-testid="todo-panel-close" aria-label="Close details" title="Close" onClick={onClose}>

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Flag } from "@/components/ui/flag";
+import { Icon } from "@/components/ui/icon";
 import { MenuItem, Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
 import { api, type DueTodo, type Priority } from "@/lib/api";
@@ -57,28 +58,36 @@ export function PriorityIcon({
     },
   });
 
+  const triggerProps = {
+    ref: trigger,
+    "data-testid": `priority-icon-${todoId}${tid}`,
+    "aria-label": `Priority of "${title}"${sfx}: ${PRIORITY_LABEL[level]}`,
+    "aria-haspopup": "menu" as const,
+    "aria-expanded": open,
+    onClick: () => setOpen((o) => !o),
+  };
+
   return (
     <span className="relative inline-flex shrink-0 items-center gap-1.5">
-      <Flag
-        ref={trigger}
-        priority={level}
-        data-testid={`priority-icon-${todoId}${tid}`}
-        aria-label={`Priority of "${title}"${sfx}: ${PRIORITY_LABEL[level]}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="pointer-coarse:h-11 pointer-coarse:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
-        onClick={() => setOpen((o) => !o)}
-      />
-      {showLabel && (
-        <span aria-hidden="true" className="text-sm text-[var(--color-foreground)]">
-          {PRIORITY_LABEL[level]}
-        </span>
+      {showLabel ? (
+        // With its label the whole chip is the control, so the word is as clickable as the flag.
+        <button type="button" data-priority={level} className="btn sm out prio-pick pointer-coarse:min-h-11" {...triggerProps}>
+          <Icon name="flag" size={16} filled={level !== "none"} className={`p-${level}`} />
+          <span>{PRIORITY_LABEL[level]}</span>
+          <Icon name="keyboard_arrow_down" size={16} className="prio-caret" />
+        </button>
+      ) : (
+        <Flag
+          priority={level}
+          className="pointer-coarse:h-11 pointer-coarse:w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
+          {...triggerProps}
+        />
       )}
       {open && (
         <Popover
           role="menu"
           aria-label={`Set priority of "${title}"${sfx}`}
-          style={{ top: 30, left: 0, width: MENU_WIDTH }}
+          style={{ top: showLabel ? 36 : 30, left: 0, width: MENU_WIDTH }}
           onClose={() => {
             setOpen(false);
             trigger.current?.focus();

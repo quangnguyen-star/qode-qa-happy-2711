@@ -74,8 +74,24 @@
   color: var(--muted-foreground);
 }
 
+/* The description grows with its text (NoteEditor sets the height), so no manual resize handle. */
 .todo-panel textarea.inp {
-  resize: vertical;
+  resize: none;
+  line-height: 1.45;
+}
+
+/* Priority with its label: one outlined chip, so the word is as clickable as the flag. */
+.prio-pick {
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.prio-pick .prio-caret {
+  color: var(--muted-foreground);
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.prio-pick[aria-expanded="true"] .prio-caret {
+  transform: rotate(180deg);
 }
 .todo-panel .empty {
   padding: 16px;

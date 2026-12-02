@@ -295,6 +295,17 @@ describe("MCP server", () => {
     expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("first\n\nsecond");
   });
 
+  it("replaces or clears the description through update_todo", async () => {
+    const { a, call } = setup();
+    const todo = JSON.parse((await call(a, "create_todo", { title: "t", note: "a long finding" })).text) as StagedTodo;
+    await call(a, "update_todo", { id: todo.id, note: "short" });
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("short");
+    expect((await call(a, "update_todo", { id: todo.id, note: "x".repeat(2001) })).isError).toBe(true);
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBe("short");
+    await call(a, "update_todo", { id: todo.id, note: "  " });
+    expect(JSON.parse((await call(a, "get_todo", { id: todo.id })).text).note).toBeNull();
+  });
+
   it("adds comments as claude and returns comments and activity from get_todo", async () => {
     const { a, b, call, events } = setup();
     const todo = JSON.parse((await call(a, "create_todo", { title: "t" })).text) as StagedTodo;
