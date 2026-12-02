@@ -1,0 +1,353 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qhc-45-progress-legend",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-45-progress-legend",
+    "email": "qa+qhc-45-progress-legend@gomu.ai",
+    "tag": "QA RUN qhc-45-progress-legend"
+  },
+  "scenarios": [
+    {
+      "name": "Progress legend and tiles appear once todos load, and a ticked todo is listed as recently completed",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress legend done todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress legend done todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} progress legend done todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page heading is Progress",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "Progress",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the legend names the average line once the todos have loaded",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "7-day average",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the chart is drawn with its legend",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the completed tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-kpi-completed"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the throughput tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-kpi-throughput"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the on-time tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-kpi-on-time"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the effort tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-kpi-effort"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the recently completed list is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-recent"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our ticked todo is in the recently completed list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress legend done todo"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our ticked todo opens from the recently completed list",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Open details for \"QA RUN {{run_id}} progress legend done todo\"",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "An open todo shows the legend but is not listed as recently completed",
+      "tags": [
+        "happy-path",
+        "progress"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress legend open todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress legend open todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page heading is Progress",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "Progress",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the legend names the average line once the todos have loaded for an open todo",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "7-day average",
+              "exact": true,
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the chart is drawn with its legend",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our open todo is not in the recently completed list",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Open details for \"QA RUN {{run_id}} progress legend open todo\"",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
