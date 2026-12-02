@@ -1,0 +1,695 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qhc-44-ci-test-fixes",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-44-ci-test-fixes",
+    "email": "qa+qhc-44-ci-test-fixes@gomu.ai",
+    "tag": "QA RUN qhc-44-ci-test-fixes"
+  },
+  "scenarios": [
+    {
+      "name": "A todo ticked under Hide done is saved as done, leaves the list, and returns under Show done",
+      "tags": [
+        "regression",
+        "home",
+        "hide-done"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-h1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page: the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} settle todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} settle todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todos before the tick",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-h1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "h1_before_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the done todos before the tick",
+          "from_capture": "h1_before_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done)] | length",
+          "capture": {
+            "h1_before": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fresh user starts with no done todo",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "h1_before",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} settle todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "once it has settled, Hide done takes the ticked todo out of the list",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} settle todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todos after the tick",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-h1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "h1_after_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the done todos after the tick",
+          "from_capture": "h1_after_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | [.[] | select(.done)] | length",
+          "capture": {
+            "h1_after": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server saved the tick: one todo is done",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "h1_after",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "turn Show done on so the done todo is listed",
+          "target": {
+            "by": "testid",
+            "name": "show-done-toggle"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the done todo is listed again under Show done",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} settle todo\" as done",
+              "exact": true
+            }
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Progress names the chart series in its legend once a completed todo has loaded",
+      "tags": [
+        "regression",
+        "progress"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-p1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page: the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} progress todo"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} progress todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick the todo done",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} progress todo\" as done",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "once it has settled, Hide done takes the ticked todo out of the list",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "role",
+              "role": "checkbox",
+              "name": "Mark \"QA RUN {{run_id}} progress todo\" as done",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the stats after the tick",
+          "script": "progress_probe.sh",
+          "args": [
+            "stats",
+            "qa+{{run_id}}-p1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "p1_done": "$.counts.byCategory.done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server counts the todo as done",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "p1_done",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the Progress page",
+          "url": "/progress"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Progress heading is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "Progress",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the legend names the 7-day average line",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "7-day average",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the completed-per-day chart is drawn",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-chart"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Completed tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-kpi-completed"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Throughput tile is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "progress-kpi-throughput"
+            }
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Moving the end handle one day saves the due date once and leaves the start date alone",
+      "tags": [
+        "regression",
+        "timeline",
+        "handle"
+      ],
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /signup for a fresh user",
+          "url": "/signup"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the email",
+          "target": {
+            "by": "testid",
+            "name": "email"
+          },
+          "value": "qa+{{run_id}}-t1@gomu.ai"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the password",
+          "target": {
+            "by": "testid",
+            "name": "password"
+          },
+          "value": "Qa-{{run_id}}-pw1"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "submit sign up",
+          "target": {
+            "by": "testid",
+            "name": "submit"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "signed in on the todo page: the New todo button is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "New todo",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "New todo",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title",
+          "target": {
+            "by": "testid",
+            "name": "todo-input"
+          },
+          "value": "QA RUN {{run_id}} timeline todo"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the start date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-start-date"
+          },
+          "value": "2026-11-20"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the due date",
+          "target": {
+            "by": "testid",
+            "name": "new-todo-due-date"
+          },
+          "value": "2026-12-10"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "add the todo",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo appears on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} timeline todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo bar is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the end handle is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-handle-end",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "focus the end handle (a press with no movement saves nothing)",
+          "target": {
+            "by": "testid",
+            "name": "timeline-handle-end",
+            "nth": 0
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "move the due date one day later",
+          "key": "ArrowRight"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is still shown after the move",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bar is still shown after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "timeline-bar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the todo's dates from the server",
+          "script": "progress_probe.sh",
+          "args": [
+            "todos",
+            "qa+{{run_id}}-t1@gomu.ai",
+            "Qa-{{run_id}}-pw1"
+          ],
+          "capture": {
+            "t1_raw": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the due date",
+          "from_capture": "t1_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | .[0].dueDate",
+          "capture": {
+            "t1_due": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the start date",
+          "from_capture": "t1_raw",
+          "expr": "(if type==\"array\" then . else .todos end) | .[0].startDate",
+          "capture": {
+            "t1_start": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date moved by exactly one day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "t1_due",
+            "value": "2026-12-11"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start date is unchanged",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "t1_start",
+            "value": "2026-11-20"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}
