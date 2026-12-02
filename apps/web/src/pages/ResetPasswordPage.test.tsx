@@ -30,7 +30,7 @@ test("submits the token from the URL with the new password", async () => {
   const sent = JSON.parse(init.body);
   expect(sent.token).toBe("abc123");
   expect(sent.password).toBe("longenough1");
-  expect(screen.getByRole("link", { name: "Back to sign in" }).getAttribute("href")).toBe("/login");
+  expect(screen.getByRole("link", { name: "Back to log in" }).getAttribute("href")).toBe("/login");
 });
 
 test("the form has a visible label, new-password autocomplete, the hint and the eye button", async () => {
@@ -45,7 +45,7 @@ test("the form has a visible label, new-password autocomplete, the hint and the 
   await userEvent.click(screen.getByRole("button", { name: "Show password" }));
   expect(input.getAttribute("type")).toBe("text");
   expect((input as HTMLInputElement).value).toBe("longenough1");
-  expect(screen.getByRole("link", { name: "Back to sign in" }).getAttribute("href")).toBe("/login");
+  expect(screen.getByRole("link", { name: "Back to log in" }).getAttribute("href")).toBe("/login");
 });
 
 test("a short password is flagged under the field and takes focus without calling the API", async () => {

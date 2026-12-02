@@ -27,25 +27,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// toHaveTextContent folds every run of whitespace to one space, which includes the narrow no-break space some locales
-// put before AM/PM, so the expected text is folded the same way.
-const fold = (text: string) => text.replace(/\s+/g, " ");
-const timeText = (at: Date) => fold(at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
-const dateText = (at: Date) => fold(at.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }));
+const pad = (n: number) => String(n).padStart(2, "0");
 
 describe("AuthShell form", () => {
-  it("is the default state and puts the children in one form region under the clock", () => {
+  it("is the default state and puts the children in the card, after the brand row", () => {
     render(
       <AuthShell>
-        <form aria-label="Sign in" />
+        <form aria-label="Log in" />
       </AuthShell>,
     );
-    const region = screen.getByTestId("auth-form-region");
-    expect(region.tagName).toBe("MAIN");
-    expect(region).toContainElement(screen.getByRole("form", { name: "Sign in" }));
+    const card = screen.getByTestId("auth-form-region");
+    expect(card).toHaveClass("auth-card");
+    expect(card).toContainElement(screen.getByRole("form", { name: "Log in" }));
+    expect(card.firstElementChild).toHaveClass("auth-brand");
+    expect(card.firstElementChild).toHaveTextContent("qa-happy-2711");
+    expect(screen.getByRole("main")).toHaveClass("main");
     expect(screen.getByTestId("auth-shell")).toHaveAttribute("data-state", "form");
-    expect(screen.getByTestId("auth-clock").compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -58,26 +55,30 @@ describe("AuthShell form", () => {
     expect(screen.getByTestId("auth-form-region")).toHaveTextContent("Fields");
   });
 
-  it("renders the wallpaper backdrop, hidden from assistive tech", () => {
+  it("keeps the frame: a rail with only the logo and the clock, and the wallpaper screen", () => {
     render(
       <AuthShell>
         <p>Fields</p>
       </AuthShell>,
     );
-    expect(screen.getByTestId("auth-backdrop")).toHaveAttribute("aria-hidden", "true");
+    const rail = screen.getByTestId("auth-rail");
+    expect(rail).toHaveClass("rail");
+    expect(rail.querySelectorAll("a, button")).toHaveLength(0);
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByTestId("auth-backdrop")).toHaveClass("screen");
+    expect(screen.getByTestId("auth-shell")).toHaveClass("desk");
   });
 
-  it("shows the time and date in the browser locale, outside every live region", () => {
+  it("shows the hours and minutes in the rail, outside every live region", () => {
     vi.useFakeTimers({ now: new Date(2026, 10, 30, 9, 41, 30) });
     render(
       <AuthShell>
         <p>Fields</p>
       </AuthShell>,
     );
-    const at = new Date(2026, 10, 30, 9, 41);
     const clock = screen.getByTestId("auth-clock");
-    expect(clock).toHaveTextContent(timeText(at));
-    expect(clock).toHaveTextContent(dateText(at));
+    expect(clock).toHaveAttribute("aria-label", "09:41");
+    expect(clock).toHaveTextContent("0941");
     expect(clock.closest(LIVE)).toBeNull();
     expect(clock.querySelector(LIVE)).toBeNull();
   });
@@ -94,15 +95,11 @@ describe("AuthShell form", () => {
     act(() => {
       vi.advanceTimersByTime(29_999);
     });
-    expect(screen.getByTestId("auth-clock")).toHaveTextContent(timeText(new Date(2026, 10, 30, 9, 41)));
+    expect(screen.getByTestId("auth-clock")).toHaveAttribute("aria-label", `${pad(9)}:41`);
     act(() => {
       vi.advanceTimersByTime(1);
     });
-    expect(screen.getByTestId("auth-clock")).toHaveTextContent(timeText(new Date(2026, 10, 30, 9, 42)));
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(screen.getByTestId("auth-clock")).toHaveTextContent(timeText(new Date(2026, 10, 30, 9, 43)));
+    expect(screen.getByTestId("auth-clock")).toHaveAttribute("aria-label", "09:42");
     unmount();
     expect(vi.getTimerCount()).toBeLessThan(armed);
   });
@@ -117,10 +114,10 @@ describe("AuthShell opening", () => {
     expect(screen.getByTestId("auth-shell")).toHaveAttribute("data-state", "opening");
   });
 
-  it("shows no form region, clock, retry or other sign-in content while the check is pending", () => {
+  it("shows no form region, playground, retry or other sign-in content while the check is pending", () => {
     render(<AuthShell state="opening" />);
     expect(screen.queryByTestId("auth-form-region")).toBeNull();
-    expect(screen.queryByTestId("auth-clock")).toBeNull();
+    expect(screen.queryByTestId("auth-playground")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -153,10 +150,10 @@ describe("AuthShell connection", () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it("shows no clock and no form region", () => {
+  it("shows no form region and no playground", () => {
     render(<AuthShell state="connection" onRetry={() => {}} />);
-    expect(screen.queryByTestId("auth-clock")).toBeNull();
     expect(screen.queryByTestId("auth-form-region")).toBeNull();
+    expect(screen.queryByTestId("auth-playground")).toBeNull();
   });
 });
 
@@ -186,41 +183,35 @@ describe("auth.css", () => {
   it("never reads the custom wallpaper address and swaps the image for a theme gradient under wp-custom", () => {
     expect(css).not.toContain("--wallpaper-url");
     expect(css).not.toContain("/api/");
-    expect(css).toMatch(/:root\.wp-custom \.auth-backdrop\s*{[^}]*background-image: linear-gradient\([^}]*var\(--frame\)[^}]*var\(--accent\)/);
+    expect(css).toMatch(/:root\.wp-custom \.auth-screen\s*{[^}]*background-image: linear-gradient\([^}]*var\(--frame\)[^}]*var\(--accent\)/);
   });
 
-  it("paints the cached look: the wallpaper variable over the frame colour, and no forced wallpaper class", () => {
-    expect(css).toMatch(/\.auth-backdrop\s*{[^}]*background-color: var\(--frame\);[^}]*background-image: var\(--wallpaper\);/);
+  it("paints no wallpaper class of its own: the tour layers carry theirs in the markup", () => {
     expect(css).not.toMatch(/\.wp-(dusk|larch|blush|mist|nebula|dunes|neon|alpine)\b/);
-    expect(css).toMatch(/\.auth-shell\s*{[^}]*background-color: var\(--frame\);/);
   });
 
-  it("scrims with the frame colour, so the scrim follows the theme and its mode", () => {
-    expect(css).toMatch(/\.auth-backdrop::after\s*{[^}]*background: color-mix\(in srgb, var\(--frame\) \d+%, transparent\);/);
+  it("gives the card the design's solid surface: 400px, 28px padding, 22px gap, no border, the drop shadow", () => {
+    const card = css.match(/\.auth-card\s*{([^}]*)}/)?.[1] ?? "";
+    expect(card).toContain("width: min(400px, 100%);");
+    expect(card).toContain("padding: 28px;");
+    expect(card).toContain("gap: 22px;");
+    expect(card).toContain("background: var(--background);");
+    expect(card).not.toContain("border:");
+    expect(card).toMatch(/box-shadow: 0 18px 40px -16px/);
   });
 
-  it("adds no palette of its own: tokens and mixes of tokens only", () => {
-    expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|\b(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch)\(/i);
+  it("lays the card and the playground side by side, the playground below under 900px", () => {
+    expect(css).toMatch(/\.auth-wrap\s*{[^}]*flex-wrap: wrap;[^}]*align-items: stretch;[^}]*gap: 20px;[^}]*padding: 32px 0;/);
+    expect(css).toMatch(/\.pg-play\s*{[^}]*width: min\(360px, 100%\);[^}]*color-mix\(in srgb, var\(--background\) 82%, transparent\);[^}]*blur\(18px\)/);
+    expect(css).toMatch(/@media \(max-width: 899px\)\s*{\s*\.pg-play\s*{\s*order: 2;/);
   });
 
-  it("holds the form to 400px, 360px where there is room", () => {
-    expect(css).toMatch(/\.auth-surface\s*{[^}]*min-width: min\(360px, 100%\);[^}]*max-width: 400px;/);
+  it("crossfades the tour layers over 1.4s and eases the colour tokens while the tour runs", () => {
+    expect(css).toMatch(/\.sc-wp\s*{[^}]*transition: opacity 1\.4s ease;/);
+    expect(css).toMatch(/:root\.auth-showcase\s*{[^}]*--background 1\.4s ease/);
   });
 
-  it("is at least the dynamic viewport tall, honours the safe areas and keeps 20px at the sides", () => {
-    expect(css).toMatch(/\.auth-shell\s*{[^}]*min-height: 100vh;\s*min-height: 100dvh;/);
-    for (const edge of ["top", "right", "bottom", "left"]) expect(css).toContain(`env(safe-area-inset-${edge})`);
-    expect(css).toContain("max(20px, env(safe-area-inset-right))");
-    expect(css).toContain("max(20px, env(safe-area-inset-left))");
-  });
-
-  it("never locks the page to a fixed height, so the form stays reachable with a keyboard open", () => {
-    expect(css).not.toMatch(/(?<![-\w])height:\s*100(d|s|l)?vh/);
-    expect(css).not.toMatch(/overflow(-y)?:\s*hidden/);
-  });
-
-  it("hides the clock on short windows and respects reduced motion", () => {
-    expect(css).toMatch(/@media \(max-height: \d+px\)\s*{\s*\.auth-clock\s*{\s*display: none;/);
+  it("respects reduced motion", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{\s*\.auth-status\s*{\s*animation: none;/);
   });
 });
@@ -306,8 +297,9 @@ describe("theme-boot.js default look", () => {
     expect(root.style.getPropertyValue("--wallpaper-url")).toBe('url("/api/appearance/wallpaper?v=3")');
   });
 
-  it("comes after the cache is read and leaves the Terminal forcing as it was", () => {
+  it("comes after the cache is read and lets Terminal follow the saved mode", () => {
     expect(src.indexOf('getItem("appearance:v2")')).toBeLessThan(src.indexOf('root.setAttribute("data-style", "solid")'));
-    expect(src).toContain('if (c.style === "terminal" || c.mode === "dark") dark = true;');
+    expect(src).toContain('if (c.mode === "dark") dark = true;');
+    expect(src).not.toContain('c.style === "terminal"');
   });
 });

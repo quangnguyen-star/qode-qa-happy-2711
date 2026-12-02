@@ -67,7 +67,7 @@ test("switching modes swaps the copy and resets errors", async () => {
       <AuthPage mode="signup" />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Create account" })).toBeTruthy();
   expect(screen.queryByText("Email is required")).toBeNull();
   expect(screen.getByText("At least 8 characters")).toBeTruthy();
@@ -80,8 +80,9 @@ test("the form is the content of the shell's card, capped at 400px, with no card
   expect(card.classList.contains("card")).toBe(false);
   expect(card.closest(".card")).toBeNull();
   expect(card.classList.contains("auth-form")).toBe(true);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in to your workspace");
-  expect(screen.getByTestId("submit").textContent).toBe("Sign in");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome back");
+  expect(screen.getByText("Log in to pick up where you left off.")).toBeTruthy();
+  expect(screen.getByTestId("submit").textContent).toBe("Log in");
 });
 
 test("both fields carry a persistent visible label and the right autocomplete", () => {
@@ -98,14 +99,16 @@ test("sign up keeps the new-password autocomplete", () => {
   expect(screen.getByTestId("password").getAttribute("autocomplete")).toBe("new-password");
 });
 
-test("login offers a real Forgot password link and a quiet footer link to Create account", () => {
+test("login offers Forgot password on the password label row and a footer link to Sign up", () => {
   setup("login");
-  expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/login?forgot=1");
-  const link = screen.getByRole("link", { name: "Create account" });
+  const forgot = screen.getByRole("link", { name: "Forgot password?" });
+  expect(forgot.getAttribute("href")).toBe("/login?forgot=1");
+  expect(forgot.closest(".auth-lbl")?.querySelector("label")?.textContent).toBe("Password");
+  const link = screen.getByRole("link", { name: "Sign up" });
   expect(link.getAttribute("href")).toBe("/signup");
-  expect(link.closest("p")?.textContent).toBe("New here? Create account");
-  expect(screen.queryAllByRole("button", { name: /Create account/ })).toHaveLength(0);
-  expect(screen.getByTestId("submit").textContent).toBe("Sign in");
+  expect(link.closest("p")?.textContent).toBe("No account yet? Sign up");
+  expect(screen.getByTestId("submit").textContent).toBe("Log in");
+  expect(screen.queryByTestId("confirm-password")).toBeNull();
 });
 
 test("the Forgot password link carries the internal destination through", () => {
@@ -114,26 +117,59 @@ test("the Forgot password link carries the internal destination through", () => 
   expect(screen.getByRole("link", { name: "Forgot password?" }).getAttribute("href")).toBe("/login?forgot=1&next=%2Fboard");
 });
 
-test("sign up has no Forgot password and its footer links to Sign in", () => {
+test("sign up has no Forgot password and its footer links to Log in", () => {
   setup("signup");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Create your account");
+  expect(screen.getByText("Your todos, lists and theme, in one place.")).toBeTruthy();
   expect(screen.getByTestId("submit").textContent).toBe("Create account");
   expect(screen.queryByRole("link", { name: "Forgot password?" })).toBeNull();
-  const link = screen.getByRole("link", { name: "Sign in" });
+  const link = screen.getByRole("link", { name: "Log in" });
   expect(link.getAttribute("href")).toBe("/login");
-  expect(link.closest("p")?.textContent).toBe("Already have an account? Sign in");
+  expect(link.closest("p")?.textContent).toBe("Already have an account? Log in");
 });
 
-test("Forgot password swaps in the reset form and Back to sign in returns to the login form", async () => {
+test("sign up asks to confirm the password, with the new-password autocomplete and the shared eye", async () => {
+  setup("signup");
+  const confirm = screen.getByLabelText("Confirm password");
+  expect(confirm).toBe(screen.getByTestId("confirm-password"));
+  expect(confirm.getAttribute("autocomplete")).toBe("new-password");
+  expect(confirm.getAttribute("type")).toBe("password");
+  await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(confirm.getAttribute("type")).toBe("text");
+});
+
+test("sign up flags a missing confirmation, then a mismatch, and focuses the field", async () => {
+  setup("signup");
+  await userEvent.type(screen.getByTestId("email"), "qa+a@example.com");
+  await userEvent.type(screen.getByTestId("password"), "longenough1");
+  await userEvent.click(screen.getByTestId("submit"));
+  expect(screen.getByText("Confirm your password")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByTestId("confirm-password"));
+  await userEvent.type(screen.getByTestId("confirm-password"), "different1");
+  await userEvent.click(screen.getByTestId("submit"));
+  expect(screen.getByText("Passwords do not match")).toBeTruthy();
+  expect(screen.getByTestId("confirm-password").getAttribute("aria-invalid")).toBe("true");
+});
+
+test("a short password is reported first; the confirmation is not checked until it is valid", async () => {
+  setup("signup");
+  await userEvent.type(screen.getByTestId("email"), "qa+a@example.com");
+  await userEvent.type(screen.getByTestId("password"), "short");
+  await userEvent.click(screen.getByTestId("submit"));
+  expect(screen.queryByText("Confirm your password")).toBeNull();
+});
+
+test("Forgot password swaps in the reset form and Back to log in returns to the login form", async () => {
   setup("login");
   await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Reset your password");
+  expect(screen.getByText("Enter your email and we'll send you a link to set a new one.")).toBeTruthy();
   expect(document.title).toBe("Reset your password - qa-happy-2711");
   await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
   expect(screen.getByText("Email is required")).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByTestId("email"));
-  await userEvent.click(screen.getByRole("link", { name: "Back to sign in" }));
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in to your workspace");
+  await userEvent.click(screen.getByRole("link", { name: "Back to log in" }));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome back");
   expect(screen.getByTestId("password")).toBeTruthy();
 });
 

@@ -1,123 +1,87 @@
-/* The signed-out views (AuthShell): sign-in, sign-up, the session check and the connection notice. They paint on the look
-   theme-boot.js has already put on <html> and add no palette of their own: the wallpaper variable and the frame, card,
-   text and border tokens are the workspace's, so light mode gets the light surface and every style its usual shape.
-   Reference: docs/design/auth/qa-happy-2711-login-startup-design-spec.md (sections 3, 4, 7 and 8).
-   The window scrolls, as it does on the desk under 900px: the shell is a minimum height, never a fixed one, so the form
-   stays reachable with a software keyboard open. The width media queries of the shell sheets all break at 899px, which
-   nothing here needs; the layout is fluid down to 320px. */
+/* The signed-out views (AuthShell) inside the workspace frame: .desk, .screen, .main and .rail come from shell.css and
+   rail.css; this file adds the signed-out pieces. Reference: Main.dc.html .auth-* and .pg-* (CSS 282-317, markup
+   403-431 and 929-966). Every colour is a theme token, so each view follows the look on <html>. */
 
-.auth-shell {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
-    max(20px, env(safe-area-inset-left));
-  font-family: var(--font);
-  font-size: 14px;
-  color: var(--text);
-  background-color: var(--frame);
-}
-
-/* The wallpaper stays put while the form scrolls. Its colour underneath is the frame, so a wallpaper that is missing or
-   slow paints the theme colour, never white; the preset wallpapers carry their own gradient fallback after the image. */
-.auth-backdrop {
-  position: fixed;
-  inset: 0;
-  background-color: var(--frame);
-  background-image: var(--wallpaper);
-  background-size: cover;
-  background-position: center;
-}
-/* A cached custom wallpaper is the account's own image behind /api/appearance/wallpaper. Signed out it is not asked for:
-   the backdrop is the theme colour with a gradient of the accent instead, and the workspace paints the image once
+/* A cached custom wallpaper is the account's own image behind the wallpaper endpoint. Signed out it is not asked for:
+   the screen shows the theme colour with a gradient of the accent instead, and the workspace paints the image once
    /api/me has confirmed the session. */
-:root.wp-custom .auth-backdrop {
+:root.wp-custom .auth-screen {
   background-image: linear-gradient(135deg, var(--frame) 0%, color-mix(in srgb, var(--accent) 45%, var(--frame)) 100%);
 }
-/* The scrim is the frame colour, so it darkens a dark look and lightens a light one. At this strength the text on it
-   keeps 4.5:1 over the worst wallpaper (a white image in dark mode, a black one in light mode). */
-.auth-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--frame) 66%, transparent);
+
+.auth-rail .auth-logo {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--primary-foreground) 18%, transparent);
 }
 
-/* The content sits slightly below the middle: the top padding is twice the shift. */
-.auth-stage {
+.auth-main {
   position: relative;
-  flex: 1 0 auto;
+  z-index: 1;
+}
+
+.auth-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 20px;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 32px 0;
+}
+
+.auth-card {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  box-sizing: border-box;
+  width: min(400px, 100%);
+  padding: 28px;
+  border-radius: var(--R);
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 18px 40px -16px color-mix(in srgb, black 55%, transparent);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.auth-mark {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 28px;
-  width: 100%;
-  padding-top: 10dvh;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--primary-foreground) 18%, transparent);
 }
 
-.auth-clock {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-  color: var(--text);
-}
-.auth-time {
-  font-size: 56px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.auth-date {
-  font-size: 16px;
-}
-
-/* One reading surface, 360 to 400px wide and never wider than the window less its padding. The .card of blocks.css gives
-   the padding and rhythm and the Glass treatment of appearance.css; the border and shadow set it off the wallpaper. */
-.auth-surface {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: min(360px, 100%);
-  max-width: 400px;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-}
-
-.auth-notice h1 {
+.auth-notice-text h1 {
   margin: 0 0 6px;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--foreground);
 }
-.auth-notice p {
+.auth-notice-text p {
   margin: 0;
   color: var(--muted-foreground);
 }
 .auth-notice .btn {
   align-self: flex-start;
 }
-.auth-notice .btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
 
-.auth-opening {
-  margin: 0;
-}
 /* Quick checks end before the text is seen: it fades in only if the session check is still pending after a moment. It
    is in the page, and announced, from the start. */
 .auth-status {
+  align-self: center;
   margin: 0;
   font-size: 16px;
   text-align: center;
-  color: var(--text);
+  color: var(--foreground);
   animation: auth-fade 180ms ease-out 150ms both;
 }
 @keyframes auth-fade {
@@ -129,14 +93,185 @@
   }
 }
 
-/* Short windows: the clock goes first, so the form is what is left. */
-@media (max-height: 680px) {
-  .auth-clock {
-    display: none;
+/* "Make it yours": a frosted panel beside the card, below it on narrow screens. */
+.pg-play {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  padding: 22px;
+  border-radius: var(--R);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 18px 40px -16px color-mix(in srgb, black 50%, transparent);
+}
+.pg-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pg-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pg-walls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pg-wall {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+}
+.pg-wall.on {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px var(--primary);
+}
+/* Scoped to .pg-play: Progress uses .pg-seg for its 10px pipeline bar, and its sheet loads after this one. */
+.pg-play .pg-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  height: auto;
+  overflow: visible;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.pg-play .pg-seg .radio {
+  background: transparent;
+}
+.pg-play .pg-seg .radio.on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.pg-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-demo .item {
+  padding: 8px 12px;
+}
+.pg-demo .rowx {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pg-demo .flag {
+  cursor: default;
+}
+.pg-demo .tt {
+  flex: 1;
+  min-width: 0;
+}
+.pg-demo .tt.done {
+  text-decoration: line-through;
+  color: var(--muted-foreground);
+}
+.pg-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-size: 12.5px;
+  text-decoration: none;
+  color: var(--muted-foreground);
+}
+.pg-resume:hover {
+  color: var(--foreground);
+}
+@media (max-width: 899px) {
+  .pg-play {
+    order: 2;
   }
-  .auth-stage {
-    padding-top: 0;
-  }
+}
+
+/* The theme tour: two wallpaper layers crossfade over the screen, and the colour tokens ease to the next theme. The
+   tokens are registered as colours so they can transition at all. */
+@property --background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+@property --card {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+@property --foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: white;
+}
+@property --muted-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: gray;
+}
+@property --primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: gray;
+}
+@property --primary-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+@property --border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: gray;
+}
+:root.auth-showcase {
+  transition:
+    --background 1.4s ease,
+    --card 1.4s ease,
+    --muted 1.4s ease,
+    --foreground 1.4s ease,
+    --muted-foreground 1.4s ease,
+    --primary 1.4s ease,
+    --primary-foreground 1.4s ease,
+    --border 1.4s ease;
+}
+.sc-wp {
+  position: absolute;
+  inset: 0;
+  background-image: var(--wallpaper);
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  pointer-events: none;
+}
+.sc-wp.on {
+  opacity: 1;
+}
+.sc-name {
+  margin: -8px 0 0;
+  font-size: 11.5px;
+  text-align: center;
+  color: var(--muted-foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
