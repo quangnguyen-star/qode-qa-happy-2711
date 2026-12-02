@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AT_TOP_PX, SCROLLED_PAST_PX, canAutoFold, type BandFoldInput } from "./band-fold";
+import { AT_TOP_PX, SCROLLED_PAST_PX, UNDER_PX, canAutoFold, type BandFoldInput } from "./band-fold";
 
 // The band is 300px open and 43px folded, so folding gives 257px back to the page.
 const OPEN = 300;
@@ -14,6 +14,10 @@ describe("band-fold thresholds", () => {
   it("folds past 48px and opens again at 2px", () => {
     expect(SCROLLED_PAST_PX).toBe(48);
     expect(AT_TOP_PX).toBe(2);
+  });
+
+  it("runs the page under the band past 4px", () => {
+    expect(UNDER_PX).toBe(4);
   });
 });
 

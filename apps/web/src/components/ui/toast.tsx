@@ -31,6 +31,8 @@ export interface ToastOptions {
 
 interface ToastItem extends ToastOptions {
   id: number;
+  /** Dismissed and playing its leave animation; it is removed TOAST_LEAVE_MS later. */
+  leaving?: boolean;
 }
 
 interface ToastApi {
@@ -51,6 +53,20 @@ export const TOAST_DEFAULT_MS = 5000;
 export const TOAST_ACTION_MS = 8000;
 export const TOAST_MAX = 3;
 export const TOAST_NAME_MAX_CH = 40;
+/** How long a dismissed toast plays its leave animation (overlays.css `.toast.leaving`) before it is removed. */
+export const TOAST_LEAVE_MS = 180;
+
+/**
+ * Whether a dismissed toast goes at once instead of animating out: under reduced motion, and where the browser cannot
+ * say (no matchMedia, as in jsdom), so nothing waits on an animation that may not run.
+ */
+function leavesAtOnce(): boolean {
+  try {
+    return typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return true;
+  }
+}
 
 const toneIcon: Record<ToastTone, LucideIcon> = {
   success: CircleCheck,
@@ -81,7 +97,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
   const Icon = toneIcon[toast.tone ?? "info"];
 
   useEffect(() => {
-    if (paused || remaining.current === null) return;
+    if (toast.leaving || paused || remaining.current === null) return;
     const startedAt = Date.now();
     const timer = setTimeout(() => onDismiss(toast.id), remaining.current);
     return () => {
@@ -90,7 +106,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
         remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt));
       }
     };
-  }, [paused, toast.id, onDismiss]);
+  }, [toast.leaving, paused, toast.id, onDismiss]);
 
   return (
     <div
@@ -103,7 +119,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
       }}
-      className={cn("toast", isError && "error")}
+      className={cn("toast", isError && "error", toast.leaving && "leaving")}
     >
       <Icon className="toast-ic" aria-hidden="true" />
       <span
@@ -119,6 +135,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
           type="button"
           className="toast-act"
           onClick={() => {
+            if (toast.leaving) return;
             toast.action?.onClick();
             onDismiss(toast.id);
           }}
@@ -149,8 +166,36 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const queue = useRef<Array<() => Promise<void>>>([]);
   const flushing = useRef(false);
 
-  const dismiss = useCallback((id: number) => {
+  const leaveTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+
+  const remove = useCallback((id: number) => {
+    leaveTimers.current.delete(id);
     setToasts((all) => all.filter((t) => t.id !== id));
+  }, []);
+
+  // A dismissed toast plays its leave animation, then goes; under reduced motion it goes at once.
+  const dismiss = useCallback(
+    (id: number) => {
+      if (leaveTimers.current.has(id)) return;
+      if (leavesAtOnce()) {
+        remove(id);
+        return;
+      }
+      setToasts((all) => all.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+      leaveTimers.current.set(
+        id,
+        setTimeout(() => remove(id), TOAST_LEAVE_MS),
+      );
+    },
+    [remove],
+  );
+
+  useEffect(() => {
+    const timers = leaveTimers.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
   }, []);
 
   const show = useCallback((options: ToastOptions) => {
@@ -209,7 +254,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "z" || e.shiftKey || e.altKey || !(e.ctrlKey || e.metaKey)) return;
       if (isEditable(e.target)) return;
-      const latest = toastsRef.current.find((t) => t.action?.label === TOAST_UNDO);
+      const latest = toastsRef.current.find((t) => !t.leaving && t.action?.label === TOAST_UNDO);
       if (!latest?.action) return;
       e.preventDefault();
       latest.action.onClick();

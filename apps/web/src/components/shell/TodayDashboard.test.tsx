@@ -363,6 +363,25 @@ describe("TodayDashboard", () => {
     });
   });
 
+  describe("page under the band", () => {
+    it("adds the under class only while the page runs under the band", () => {
+      const view = renderBand();
+      expect(screen.getByTestId("today-dashboard")).not.toHaveClass("under");
+      view.rerender(<TodayDashboard todos={TODOS} under />);
+      expect(screen.getByTestId("today-dashboard")).toHaveClass("band", "under");
+    });
+
+    it("turns translucent and blurred under the page, and stays solid in Terminal", () => {
+      expect(bandCss).toMatch(/\.band\.under\s*{[^}]*color-mix\(in srgb, var\(--background\) 40%, transparent\) 34px\)/);
+      expect(bandCss).toMatch(/\.band\.under\s*{[^}]*backdrop-filter: blur\(18px\) saturate\(150%\);/);
+      expect(bandCss).toMatch(/\.band\.under\s*{[^}]*filter: drop-shadow\(0 6px 14px rgb\(0 0 0 \/ 0\.26\)\) drop-shadow\(0 1px 2px rgb\(0 0 0 \/ 0\.16\)\);/);
+      expect(bandCss).toMatch(/\.band\.under::before,\s*\.band\.under::after\s*{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/);
+      expect(bandCss).toMatch(
+        /:root\[data-style="terminal"\] \.band\.under,[^{]*{[^}]*backdrop-filter: none;[^}]*background: var\(--background\);[^}]*filter: none;/,
+      );
+    });
+  });
+
   describe("focus mode", () => {
     it("hides the band through the root data-focus attribute", () => {
       expect(bandCss).toMatch(/:root\[data-focus\] \.band\s*{\s*display: none;/);

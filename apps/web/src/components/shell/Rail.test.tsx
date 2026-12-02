@@ -68,6 +68,17 @@ describe("Rail", () => {
     expect(within(rail).getByRole("link", { name: "qa-happy-2711 home" })).toBeInTheDocument();
   });
 
+  it("draws the logo as the design's inline mark, not an icon-font glyph", () => {
+    renderRail();
+    const home = screen.getByRole("link", { name: "qa-happy-2711 home" });
+    const mark = within(home).getByTestId("rail-mark");
+    expect(mark.tagName.toLowerCase()).toBe("svg");
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(mark.querySelectorAll("path")).toHaveLength(2);
+    expect(mark.querySelectorAll("circle")).toHaveLength(1);
+    expect(home.textContent).toBe("");
+  });
+
   it("links the logo home and keeps the Primary landmark anchor for the tour", () => {
     renderRail();
     expect(screen.getByRole("link", { name: "qa-happy-2711 home" })).toHaveAttribute("href", "/");
@@ -256,6 +267,12 @@ describe("rail.css", () => {
     expect(railCss).toMatch(/\.rail \.rail-pill-btn\s*{\s*width: 34px;\s*height: 34px;/);
     expect(railCss).toMatch(/\.rail \.rail-ctl\s*{\s*width: 44px;\s*height: 44px;/);
     expect(railCss).toMatch(/\.rail \.rail-home\s*{[^}]*width: 36px;[^}]*height: 36px;[^}]*border-radius: 12px;/);
+    expect(railCss).toMatch(/\.rail \.rail-home\s*{[^}]*box-shadow: inset 0 -2px 0 color-mix\(in srgb, var\(--primary-foreground\) 18%, transparent\);/);
+  });
+
+  it("scrolls the rail only on a desktop window shorter than 560px", () => {
+    expect(railCss).toMatch(/@media \(min-width: 900px\) and \(max-height: 560px\)\s*{\s*aside\.rail\s*{\s*overflow-x: hidden;\s*overflow-y: auto;/);
+    expect(railCss.slice(0, railCss.indexOf("@media")).match(/overflow-y: auto/)).toBeNull();
   });
 
   it("drops the short-window label and clock at the design's heights, on desktop only", () => {

@@ -42,12 +42,14 @@ describe("shell stylesheets", () => {
     expect(sheets["./rail.css"]).not.toMatch(/\.rail-(home|pill-btn|ctl|avatar)\b[^{}]*{[^}]*min-(width|height): 0\b/);
   });
 
-  it("lay the frame out as a column of band and scrolling page, with no attached panels", () => {
+  it("lay the frame out as a scrolling page with the sticky band inside it, no edge fade and no attached panels", () => {
     const shell = sheets["./shell.css"];
     expect(shell).not.toMatch(/\.att\b|\.att-|--band-h|data-panel/);
     expect(shell).not.toMatch(/\.screen::before|\.desk-auth|\.auth-card/);
     expect(shell).toMatch(/\.screen\s*{[^}]*display: flex;[^}]*flex-direction: column;[^}]*margin: 10px 10px 10px 0;/);
-    expect(shell).toMatch(/\.main\s*{[^}]*overflow-y: auto;[^}]*padding: 20px max\(20px, calc\(\(100% - 1024px\) \/ 2\)\) 32px;/);
+    expect(shell).toMatch(/\.main\s*{[^}]*overflow-y: auto;[^}]*overscroll-behavior: none;[^}]*padding: 0 max\(20px, calc\(\(100% - 1024px\) \/ 2\)\) 32px;/);
+    expect(shell).not.toMatch(/mask-image/);
+    expect(sheets["./band.css"]).toMatch(/\.band\s*{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 4;[^}]*width: min\(880px, 100%\);[^}]*margin: 0 auto 16px;/);
   });
 
   it("fit the desk to the window on desktop and let the page scroll with the window under 900px", () => {
@@ -55,7 +57,7 @@ describe("shell stylesheets", () => {
     const media = shell.slice(shell.indexOf("@media (max-width: 899px)"));
     expect(shell.slice(0, shell.indexOf("@media (max-width: 899px)"))).toMatch(/\.desk\s*{[^}]*height: 100dvh;[^}]*overflow: hidden;/);
     expect(media).toMatch(/\.desk\s*{\s*flex-direction: column;\s*height: auto;/);
-    expect(media).toMatch(/\.desk > \.screen\s*{[^}]*margin: 0 8px 8px;/);
+    expect(media).toMatch(/\.desk > \.screen\s*{[^}]*margin: 0 8px 8px;[^}]*overflow: clip;/);
     expect(media).toMatch(/\.main\s*{[^}]*overflow: visible;[^}]*padding: 12px 12px 32px;/);
   });
 

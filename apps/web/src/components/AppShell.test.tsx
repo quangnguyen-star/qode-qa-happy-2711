@@ -16,8 +16,15 @@ import { LAST_TODO_VIEW_KEY } from "./shell/ViewSwitcher";
 // The band is its own component: the shell's part is where it sits and the props it hands over. The mock is padded
 // like the real one (10 + 14px, and 10px under its head row) because the shell works its folded height out from that.
 vi.mock("@/components/shell/TodayDashboard", () => ({
-  TodayDashboard: ({ group, scrolled, bandRef }: { group: string; scrolled: boolean; bandRef?: Ref<HTMLElement> }) => (
-    <section ref={bandRef} aria-label="Today" data-group={group} data-scrolled={String(scrolled)} style={{ paddingTop: 10, paddingBottom: 14 }}>
+  TodayDashboard: ({ group, scrolled, under, bandRef }: { group: string; scrolled: boolean; under: boolean; bandRef?: Ref<HTMLElement> }) => (
+    <section
+      ref={bandRef}
+      aria-label="Today"
+      data-group={group}
+      data-scrolled={String(scrolled)}
+      data-under={String(under)}
+      style={{ paddingTop: 10, paddingBottom: 14 }}
+    >
       <div className="band-head" style={{ paddingBottom: 10 }} />
     </section>
   ),
@@ -238,15 +245,16 @@ describe("AppShell", () => {
     expect(screen.getByTestId("user-email")).toHaveClass("sr-only");
   });
 
-  it("puts the band in the screen's flow above the page, which is the part that scrolls", () => {
+  it("puts the band first inside the page that scrolls, ahead of the view switcher and the page content", () => {
     renderShell("/board");
     const screenEl = document.querySelector(".screen");
-    expect(band().parentElement).toBe(screenEl);
     const main = screen.getByRole("main");
     expect(main).toHaveClass("main");
     expect(main).toHaveAttribute("tabindex", "-1");
     expect(main.parentElement).toBe(screenEl);
-    expect(follows(band(), main)).toBe(true);
+    expect(main.firstElementChild).toBe(band());
+    expect(follows(band(), screen.getByRole("tablist"))).toBe(true);
+    expect(follows(band(), screen.getByRole("heading", { name: "Content" }))).toBe(true);
     expect(screen.getByRole("heading", { name: "Content" })).toBeInTheDocument();
     expect(document.querySelector(".att, .att-top, .att-bot, [data-panel]")).toBeNull();
   });
@@ -266,6 +274,22 @@ describe("AppShell", () => {
       expect(band()).toHaveAttribute("data-group", group);
       unmount();
     }
+  });
+
+  it("tells the band the page runs under it past 4px and not at 4px or less", () => {
+    renderShell("/");
+    layOutPage({ overflow: 800, open: 300, folded: 43 });
+    const main = screen.getByRole("main");
+    const scrollTo = (top: number) => fireEvent.scroll(main, { target: { scrollTop: top } });
+    expect(band()).toHaveAttribute("data-under", "false");
+    scrollTo(4);
+    expect(band()).toHaveAttribute("data-under", "false");
+    scrollTo(5);
+    expect(band()).toHaveAttribute("data-under", "true");
+    scrollTo(60);
+    expect(band()).toHaveAttribute("data-under", "true");
+    scrollTo(4);
+    expect(band()).toHaveAttribute("data-under", "false");
   });
 
   it("tells the band it has scrolled past 48px and not that it is back until 2px or less", () => {
@@ -330,6 +354,7 @@ describe("AppShell", () => {
     await userEvent.click(screen.getByRole("link", { name: "Progress" }));
     expect(main.scrollTop).toBe(0);
     expect(band()).toHaveAttribute("data-scrolled", "false");
+    expect(band()).toHaveAttribute("data-under", "false");
   });
 
   it("shows the view switcher above the page on the three todo views and nowhere else", () => {
@@ -385,7 +410,8 @@ describe("AppShell", () => {
     const main = screen.getByRole("main");
     const column = screen.getByTestId("drawer");
     expect(follows(rail, band())).toBe(true);
-    expect(follows(band(), main)).toBe(true);
+    expect(main).toContainElement(band());
+    expect(follows(band(), screen.getByRole("heading", { name: "Content" }))).toBe(true);
     expect(follows(main, column)).toBe(true);
   });
 
