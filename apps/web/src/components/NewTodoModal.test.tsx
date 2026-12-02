@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(options: { fail?: boolean } = {}) {
+function setup(options: { fail?: boolean; listId?: string | null } = {}) {
   const onClose = vi.fn();
   const fetchMock = vi.fn().mockImplementation(async (_path: string, init?: RequestInit) => {
     if (init?.method !== "POST") return new Response("[]", { status: 200 });
@@ -23,7 +23,7 @@ function setup(options: { fail?: boolean } = {}) {
   const { unmount } = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ToastProvider>
-        <NewTodoModal onClose={onClose} />
+        <NewTodoModal onClose={onClose} listId={options.listId} />
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -135,6 +135,13 @@ test("Enter in the title adds the todo with the title alone", async () => {
   await userEvent.type(title(), "Quick one{Enter}");
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(posts()[0]![1].body).toBe(JSON.stringify({ title: "Quick one" }));
+});
+
+test("with a list selected the todo is created in that list", async () => {
+  const { onClose, posts } = setup({ listId: "l1" });
+  await userEvent.type(title(), "Groceries{Enter}");
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(posts()[0]![1].body).toBe(JSON.stringify({ title: "Groceries", listId: "l1" }));
 });
 
 test("what is typed is kept as a draft and comes back when the modal is opened again", async () => {

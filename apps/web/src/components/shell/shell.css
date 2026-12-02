@@ -1,6 +1,6 @@
 /* Shell layout only: the desk, the screen and the page that scrolls inside it. Colours come from theme tokens;
    appearance lives in appearance.css. The rail, band and column style themselves in their own files.
-   Reference: docs/design/whole-app/Main.dc.html (CSS lines 39-80, 190-191, 305-309). */
+   Reference: docs/design/whole-app/Main.dc.html (CSS lines 39-80, 394, 397). */
 
 /* The desk is the window: rail | screen | column in the frame colour. At desktop widths it is exactly as tall as the
    window and only the page inside the screen scrolls. */
@@ -38,8 +38,8 @@
   }
 }
 
-/* The screen is the rounded window onto the wallpaper. The Today band is its first child, in flow, and the page is
-   the scrolling .main below it. */
+/* The screen is the rounded window onto the wallpaper. The page is the scrolling .main inside it, and the Today band
+   is the first child of .main, sticky at its top (band.css). */
 .screen {
   position: relative;
   flex: 1;
@@ -65,18 +65,11 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   box-sizing: border-box;
-  padding: 20px max(20px, calc((100% - 1024px) / 2)) 32px;
+  padding: 0 max(20px, calc((100% - 1024px) / 2)) 32px;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--foreground) 28%, transparent) transparent;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 20px), transparent 100%);
-}
-/* Glass blurs the boxes over the wallpaper, so the page edge stays sharp. */
-:root[data-style="glass"]:not([data-noblur]) .main {
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 /* The view switcher: List, Board and Timeline as tabs above the page. The tabs are links, so the .vseg button rules
@@ -124,7 +117,8 @@
   font-size: 13px;
 }
 
-/* Under 900px the desk stacks: the rail is a row on top, then the screen, and the page scrolls with the window. */
+/* Under 900px the desk stacks: the rail is a row on top, then the screen, and the page scrolls with the window. The
+   screen clips rather than hides its overflow, so it is not a scroll container and the sticky band pins to the window. */
 @media (max-width: 899px) {
   .desk {
     flex-direction: column;
@@ -137,6 +131,7 @@
   .desk > .screen {
     flex: 1 0 auto;
     margin: 0 8px 8px;
+    overflow: clip;
   }
   .main {
     flex: 1 0 auto;

@@ -1,12 +1,304 @@
-/* Workflow: the "can move to" checkboxes are the design's round-square .ck.sq (blocks.css). On a coarse pointer or a
-   narrow screen index.css lifts every checkbox to 44px, so the tick is drawn larger to stay in proportion. */
+/* Workflow page: the design's straight flow (docs/design/whole-app/Main.dc.html .wf-* at D:231-281, markup D:862-898).
+   The page surface (.plain), buttons, inputs, fields and the tag are ui/blocks.css; the dialog card is overlays.css.
+   .h1 and .small are scoped to the page root because the design defines them globally. On a coarse pointer or a narrow
+   screen every control is lifted to 44px. The layer order is restated so this file cannot lower itself below base if
+   it is ever imported first. */
 @layer theme, base, components, utilities;
 
 @layer components {
+  .wf .h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .wf .small,
+  .wf-dialog .small {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  /* The track: stages as pills, arrows that share the free width, a round + at the end. */
+  .wf-track {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 18px 16px;
+    border-radius: calc(var(--R) - 4px);
+    background: var(--muted);
+    overflow-x: auto;
+  }
+  .wf-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    height: 38px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--foreground);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .wf-stage i {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    flex: none;
+  }
+  .wf-stage:hover {
+    background: color-mix(in srgb, var(--card) 85%, var(--foreground));
+  }
+  .wf-stage.on {
+    box-shadow: 0 0 0 2px var(--primary);
+  }
+  .wf-arrow {
+    position: relative;
+    flex: 1 1 48px;
+    min-width: 48px;
+    height: 38px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    color: var(--muted-foreground);
+  }
+  .wf-arrow::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 12px;
+    top: 50%;
+    border-top: 2px solid color-mix(in srgb, var(--foreground) 35%, transparent);
+  }
+  .wf-arrow::after {
+    content: "";
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid color-mix(in srgb, var(--foreground) 35%, transparent);
+    border-right: 2px solid color-mix(in srgb, var(--foreground) 35%, transparent);
+    transform: translateY(-50%) rotate(45deg);
+  }
+  .wf-plus {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.6);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    opacity: 0;
+    transition:
+      opacity 0.15s,
+      transform 0.15s;
+  }
+  .wf-arrow:hover .wf-plus,
+  .wf-arrow:focus-visible .wf-plus {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .wf-end {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    margin-left: 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 25%, transparent);
+  }
+  .wf-end:hover {
+    color: var(--foreground);
+  }
+
+  /* The edit section of the selected stage. */
+  .wf-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--muted);
+    border-radius: calc(var(--R) - 4px);
+    padding: 10px 12px;
+    animation: m-up 0.18s ease-out;
+  }
+  .wf-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .wf-name {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .wf-name:hover {
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+  .wf-name:focus {
+    outline: none;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .wf-name::placeholder {
+    color: var(--muted-foreground);
+    font-weight: 400;
+  }
+  .wf-acts {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .wf label.swatch {
+    position: relative;
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    margin: 0 0 0 4px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 15%, transparent);
+  }
+  .wf label.swatch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+  }
+  .wf label.swatch:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .swatch-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    flex: none;
+    margin-left: 4px;
+  }
+
+  /* Allowed moves: closed by default, checkbox chips. */
+  .wf-more summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+    padding: 4px 0 4px 36px;
+    list-style-position: inside;
+  }
+  .wf-next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0 0 36px;
+  }
+  .wf-next > .small {
+    margin: 0 2px 0 0;
+  }
+  .wf-chip {
+    position: relative;
+    display: inline-flex;
+  }
+  .wf-chip input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .wf-chip span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .wf-chip input:checked + span {
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+  .wf-chip input:focus-visible + span {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* The insert dialog. */
+  .wf-dialog {
+    width: min(440px, 92%);
+    box-sizing: border-box;
+  }
+  .wf-dialog-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .wf-dialog .wf-name {
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  }
+  .wf-dialog-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
   @media (pointer: coarse), (max-width: 767px) {
-    .wf-next .ck::after {
-      width: 16px;
-      height: 8px;
+    .wf-stage,
+    .wf-arrow,
+    .wf-name {
+      height: 44px;
+    }
+    .wf-end {
+      width: 44px;
+      height: 44px;
+    }
+    .wf label.swatch {
+      width: 44px;
+      height: 44px;
+    }
+    .wf-more summary,
+    .wf-chip span {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+    .wf-chip span {
+      display: inline-flex;
     }
   }
 }

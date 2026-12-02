@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { Field } from "@/components/ui/field";
 import { ApiError, api } from "@/lib/api";
 import { PASSWORD_MIN, PASSWORD_REQUIRED } from "@/lib/messages";
-import { AuthCard, CONNECTION_FAILURE, FormNotice, PasswordInput, SubmitButton, useDocumentTitle, type Failure } from "./AuthPage";
+import { AuthCard, BackToLogin, CONNECTION_FAILURE, FormNotice, PasswordInput, SubmitButton, useDocumentTitle, type Failure } from "./AuthPage";
 
 const LINK_INVALID: Failure = {
   title: "Could not reset password",
@@ -12,7 +12,6 @@ const LINK_INVALID: Failure = {
   retryable: false,
 };
 
-// Route: /reset-password?token=... (registered in App.tsx by the route owner).
 export default function ResetPasswordPage() {
   const token = new URLSearchParams(useSearch()).get("token") ?? "";
   const [password, setPassword] = useState("");
@@ -65,9 +64,7 @@ export default function ResetPasswordPage() {
           <SubmitButton pending={reset.isPending} label="Reset password" pendingLabel="Resetting…" />
         </form>
       )}
-      <Link href="/login" className="link af-back">
-        Back to sign in
-      </Link>
+      <BackToLogin href="/login" />
     </AuthCard>
   );
 }

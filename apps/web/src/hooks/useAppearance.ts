@@ -178,7 +178,7 @@ function loadFromServer(run: number) {
 function observeScheme(): () => void {
   const observer = new MutationObserver(() => {
     const root = document.documentElement;
-    const want = state.style === "terminal" ? true : root.classList.contains("dark");
+    const want = root.classList.contains("dark");
     const have = root.style.getPropertyValue("--scheme") === "dark";
     if (want !== have) writeCache(state, applyAppearance({ ...state, mode: want ? "dark" : "light" }));
   });

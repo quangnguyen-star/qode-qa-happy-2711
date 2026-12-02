@@ -135,7 +135,7 @@ test("a title edit auto-saves after 800ms idle, showing Saving then Saved", asyn
   window.history.replaceState(null, "", "/?todo=t1");
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
-  const fetchFn = stubFetch(async (p, init) => {
+  const fetchFn = stubFetch(async (_p, init) => {
     if (init?.method === "PATCH") {
       await gate;
       return ok(detail({ title: "Idle saved" }));
@@ -153,7 +153,7 @@ test("a title edit auto-saves after 800ms idle, showing Saving then Saved", asyn
 
 test("Escape flushes a pending title edit before the panel closes", async () => {
   window.history.replaceState(null, "", "/?todo=t1");
-  const fetchFn = stubFetch((p, init) => ok(detail(init?.method === "PATCH" ? { title: "Flushed" } : {})));
+  const fetchFn = stubFetch((_p, init) => ok(detail(init?.method === "PATCH" ? { title: "Flushed" } : {})));
   renderApp();
   const input = await screen.findByLabelText("Title in details");
   fireEvent.change(input, { target: { value: "Flushed" } });
@@ -166,7 +166,7 @@ test("Escape flushes a pending title edit before the panel closes", async () => 
 test("a failed save keeps the panel open on Escape, offers Retry and keeps the edit", async () => {
   window.history.replaceState(null, "", "/?todo=t1");
   let fail = true;
-  const fetchFn = stubFetch((p, init) => {
+  const fetchFn = stubFetch((_p, init) => {
     if (init?.method === "PATCH") {
       return fail ? new Response(JSON.stringify({ error: "Server down" }), { status: 500 }) : ok(detail({ title: "Kept" }));
     }
@@ -189,7 +189,7 @@ test("beforeunload warns only while a save is in flight", async () => {
   window.history.replaceState(null, "", "/?todo=t1");
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
-  stubFetch(async (p, init) => {
+  stubFetch(async (_p, init) => {
     if (init?.method === "PATCH") await gate;
     return ok(detail());
   });

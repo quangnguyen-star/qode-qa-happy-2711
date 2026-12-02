@@ -7,6 +7,8 @@ import {
   CACHE_KEY,
   contrastRatio,
   derive,
+  DESIGN_OVER_ALPHA,
+  DESIGN_WORST,
   effectiveMode,
   extractSeed,
   GLASS_CARD_ALPHA,
@@ -65,16 +67,15 @@ function parseColor(value: string): { hex: string; alpha: number } {
 }
 
 /**
- * What text can sit on: the opaque frame, the card over it, the opaque surface, and for Glass the card at
- * GLASS_CARD_ALPHA over the worst wallpaper (the blend appearance.css paints).
+ * What text can sit on, as the design's derive() checks it: the frame, the card and the second surface, each also at
+ * DESIGN_OVER_ALPHA over the design's worst backdrop; and for Glass the card at GLASS_CARD_ALPHA over the app's worst
+ * wallpaper (the blend appearance.css paints).
  */
 function backdrops(v: Vars, mode: Mode, style: Style): string[] {
-  const worst = WORST_BACKDROPS[mode];
-  const frame = parseColor(v["--frame"]);
-  const card = parseColor(v["--card"]);
-  const frames = [parseColor(v["--background"]).hex, over(frame.hex, frame.alpha, worst)];
-  const glass = style === "glass" ? [over(card.hex, GLASS_CARD_ALPHA, worst)] : [];
-  return [...frames, ...frames.map((f) => over(card.hex, card.alpha, f)), ...glass, v["--secondary"]];
+  const surfaces = [v["--frame"], v["--card"], v["--secondary"]].map((c) => parseColor(c).hex);
+  const composited = surfaces.map((c) => over(c, DESIGN_OVER_ALPHA, DESIGN_WORST[mode]));
+  const glass = style === "glass" ? [over(surfaces[1], GLASS_CARD_ALPHA, WORST_BACKDROPS[mode])] : [];
+  return [...surfaces, ...composited, ...glass];
 }
 
 const worstContrast = (fg: string, backs: string[]) => Math.min(...backs.map((bg) => contrastRatio(fg, bg)));
@@ -120,7 +121,9 @@ describe("derive contrast floors", () => {
         }
       }
     }
-    expect([...unreachable]).toEqual(["glass/dark text"]);
+    // The design's own contrast set: Material's lighter dark surface composited over the worst backdrop caps text
+    // below 7:1 for the brightest seeds, as Glass's card over a white wallpaper does.
+    expect([...unreachable].sort()).toEqual(["glass/dark text", "material/dark text"]);
   });
 
   it("falls back to pure white text only where Glass dark cannot reach 7:1", () => {
@@ -141,6 +144,8 @@ describe("derive contrast floors", () => {
   it("uses the new scrims and glass card opacity for the worst-case backdrops", () => {
     expect([SCRIM_DARK, SCRIM_LIGHT, GLASS_CARD_ALPHA]).toEqual([0.12, 0.08, 0.72]);
     expect(WORST_BACKDROPS).toEqual({ dark: "#e0e0e0", light: "#141414" });
+    expect(DESIGN_WORST).toEqual({ dark: "#b4b4b6", light: "#383838" });
+    expect(DESIGN_OVER_ALPHA).toBe(0.78);
   });
 });
 
@@ -160,11 +165,12 @@ describe("registry", () => {
     });
   }
 
-  it("resolves terminal + light to dark and auto from the system", () => {
-    expect(effectiveMode("terminal", "light")).toBe("dark");
+  it("resolves auto from the system for every style, Terminal included", () => {
+    expect(effectiveMode("terminal", "light")).toBe("light");
+    expect(effectiveMode("terminal", "auto", false)).toBe("light");
     expect(effectiveMode("solid", "auto", true)).toBe("dark");
     expect(effectiveMode("glass", "auto", false)).toBe("light");
-    expect(derive("#c37b53", "terminal", "light")["--scheme"]).toBe("dark");
+    expect(derive("#c37b53", "terminal", "light")["--scheme"]).toBe("light");
   });
 
   it("maps legacy forest to mist in readCache", () => {
@@ -184,12 +190,12 @@ function pick(v: Vars, names: string[]): Vars {
 }
 
 describe("derive design tokens", () => {
-  it("equals the spec formula for Dusk, Solid, Dark", () => {
+  it("equals the design's derive() for Dusk, Solid, Dark", () => {
     expect(pick(derive(PRESET_SEEDS.dusk, "solid", "dark"), SHELL_TOKENS)).toEqual({
-      "--accent": "hsl(21 51% 76%)",
-      "--ink": "hsl(21 45% 11%)",
-      "--text": "hsl(21 18% 93%)",
-      "--muted-foreground": "hsl(21 12% 70%)",
+      "--accent": "#dfb9a4",
+      "--ink": "#1b130e",
+      "--text": "#f3efed",
+      "--muted-foreground": "#c9bdb6",
       "--line": "hsl(21 30% 90% / 0.09)",
       "--background": "#1d1816",
       "--frame": "#1d1816",
@@ -198,42 +204,42 @@ describe("derive design tokens", () => {
     });
   });
 
-  it("equals the spec formula for Blush, Material, Light, whose near-white card leaves the design accent and muted as they are", () => {
+  it("equals the design's derive() for Blush, Material, Light", () => {
     const v = derive(PRESET_SEEDS.blush, "material", "light");
     expect(pick(v, ["--ink", "--text", "--line", "--background", "--frame", "--card", "--border"])).toEqual({
       "--ink": "#ffffff",
-      "--text": "hsl(13 25% 13%)",
+      "--text": "#1f1714",
       "--line": "hsl(13 30% 20% / 0.1)",
       "--background": "#f3eeec",
       "--frame": "#f3eeec",
       "--card": "#fcfbfa",
       "--border": "#dccbc6",
     });
-    expect(v["--accent"]).toBe("hsl(13 69% 38%)");
-    expect(v["--muted-foreground"]).toBe("hsl(13 12% 38%)");
+    expect(v["--accent"]).toBe("#853019");
+    expect(v["--muted-foreground"]).toBe("#5b4843");
   });
 
-  it("keeps the design text, muted, accent and ink where they already pass", () => {
+  it("gives each theme the design's text, muted, accent and ink", () => {
     const kept = (key: string) => {
       const t = THEMES.find((x) => x.key === key)!;
       return pick(derive(PRESET_SEEDS[t.wall], t.style, t.mode), ["--text", "--muted-foreground", "--accent", "--ink"]);
     };
     expect(kept("mist-material")).toEqual({
-      "--text": "hsl(202 18% 93%)",
-      "--muted-foreground": "hsl(202 12% 70%)",
-      "--accent": "hsl(202 14% 76%)",
-      "--ink": "hsl(202 45% 11%)",
+      "--text": "#fafafa",
+      "--muted-foreground": "#cdcfd0",
+      "--accent": "#cccfd0",
+      "--ink": "#0e161b",
     });
     expect(kept("nebula-terminal")).toEqual({
-      "--text": "hsl(200 18% 93%)",
-      "--muted-foreground": "hsl(200 12% 70%)",
-      "--accent": "hsl(200 81% 76%)",
-      "--ink": "hsl(200 45% 11%)",
+      "--text": "#edf1f3",
+      "--muted-foreground": "#adbbc2",
+      "--accent": "#54b8e8",
+      "--ink": "#0e161b",
     });
     expect(kept("dunes-light")).toEqual({
-      "--text": "hsl(22 25% 13%)",
-      "--muted-foreground": "hsl(22 12% 38%)",
-      "--accent": "hsl(22 45% 38%)",
+      "--text": "#1f1814",
+      "--muted-foreground": "#5e4e45",
+      "--accent": "#6b4733",
       "--ink": "#ffffff",
     });
   });
@@ -253,30 +259,40 @@ describe("derive design tokens", () => {
     });
   });
 
-  it("takes the grey branch under 12% saturation", () => {
+  it("keeps a grey seed nearly neutral", () => {
     const mist = derive(PRESET_SEEDS.mist, "solid", "dark");
-    expect(mist["--accent"]).toBe("hsl(202 14% 76%)");
+    expect(mist["--accent"]).toBe("#bfc2c4");
     expect(mist["--background"]).toBe("#191a1a");
     expect(mist["--card"]).toBe("#232424");
     const grey = derive("#808080", "solid", "light");
-    expect(grey["--accent"]).toBe("hsl(0 15% 38%)");
+    expect(grey["--accent"]).toBe("#4f4f4f");
     expect(grey["--background"]).toBe("#f5f5f5");
     expect(grey["--card"]).toBe("#fefefe");
     expect(derive("#808080", "material", "dark")["--card"]).toBe("#2b2b2b");
   });
 
-  it("clamps a dull but not grey seed up to 35% saturation", () => {
+  it("keeps a dull seed's own saturation for the accent", () => {
     const v = derive("#b09090", "solid", "dark");
-    expect(v["--accent"]).toBe("hsl(0 45% 76%)");
+    expect(v["--accent"]).toBe("#cebaba");
   });
 
-  it("forces Terminal dark and draws its opaque border from the seed", () => {
+  it("derives Terminal dark and light from the seed, each with its opaque border", () => {
     const dark = derive(PRESET_SEEDS.nebula, "terminal", "dark");
-    expect(derive(PRESET_SEEDS.nebula, "terminal", "light")).toEqual(dark);
     expect(dark["--scheme"]).toBe("dark");
     expect(dark["--border"]).toBe("#243f4c");
     expect(dark["--frame"]).toBe("#080e11");
     expect(dark["--card"]).toBe("#0d171c");
+    const light = derive(PRESET_SEEDS.nebula, "terminal", "light");
+    expect(pick(light, ["--scheme", "--frame", "--card", "--muted", "--border", "--text", "--accent", "--ink"])).toEqual({
+      "--scheme": "light",
+      "--frame": "#f5f8fa",
+      "--card": "#ffffff",
+      "--muted": "#e7eff3",
+      "--border": "#98bccd",
+      "--text": "#141b1f",
+      "--accent": "#105577",
+      "--ink": "#ffffff",
+    });
   });
 
   it("maps the design tokens onto the names the pages already read", () => {
@@ -351,11 +367,11 @@ describe("derive border and status tokens", () => {
   it("derives the status colours from the look instead of static greys", () => {
     const dusk = derive(PRESET_SEEDS.dusk, "solid", "dark");
     expect(pick(dusk, ["--destructive", "--warning", "--info", "--success", "--due-soon"])).toEqual({
-      "--destructive": "#f07575",
+      "--destructive": "#f6acac",
       "--warning": "#f7c56e",
-      "--info": "hsl(21 51% 76%)",
-      "--success": "hsl(21 51% 76%)",
-      "--due-soon": "hsl(21 51% 76%)",
+      "--info": "#dfb9a4",
+      "--success": "#dfb9a4",
+      "--due-soon": "#dfb9a4",
     });
     expect(derive(PRESET_SEEDS.dusk, "solid", "light")["--destructive"]).not.toBe(dusk["--destructive"]);
     expect(derive(PRESET_SEEDS.nebula, "solid", "dark")["--info"]).not.toBe(dusk["--info"]);

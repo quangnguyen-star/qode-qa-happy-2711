@@ -126,7 +126,7 @@ it("a session-expired event goes to /login with the current path as next", async
     window.dispatchEvent(new CustomEvent("session-expired"));
   });
   await waitFor(() => expect(where()).toBe("/login?expired=1&next=%2Fboard%3Fview%3Dx"));
-  expect(await screen.findByTestId("session-expired")).toHaveTextContent("Session expired. Sign in again.");
+  expect(await screen.findByTestId("session-expired")).toHaveTextContent("Session expired. Log in again.");
   expect(screen.queryByTestId("rail")).toBeNull();
 });
 
@@ -142,11 +142,12 @@ it("an expired session ends back on the page it was on once signed in again", as
   expect(screen.queryByTestId("auth-card")).toBeNull();
 });
 
-it("signed out, the login page is one surface under the clock on the auth backdrop, with no rail, band or skip link", async () => {
+it("signed out, the login card sits in the frame beside Make it yours, under a rail with only the logo and clock", async () => {
   boot("/login", { me: null });
   expect(await screen.findByLabelText("Email")).toBeInTheDocument();
-  expect(screen.getByRole("main")).toHaveClass("card", "auth-surface");
-  expect(screen.getByRole("main")).toContainElement(screen.getByTestId("auth-card"));
+  expect(screen.getByRole("main")).toHaveClass("main");
+  expect(screen.getByTestId("auth-form-region")).toContainElement(screen.getByTestId("auth-card"));
+  expect(screen.getByRole("main")).toContainElement(screen.getByTestId("auth-playground"));
   expect(screen.getByTestId("auth-shell")).toHaveAttribute("data-state", "form");
   expect(screen.getByTestId("auth-clock")).toBeInTheDocument();
   expect(document.querySelectorAll("#main")).toHaveLength(1);
@@ -154,7 +155,6 @@ it("signed out, the login page is one surface under the clock on the auth backdr
   expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Skip to main content" })).toBeNull();
-  expect(document.querySelector(".desk")).toBeNull();
 });
 
 it("signed in, the page scrolls under the band and the view switcher heads the todo views", async () => {
@@ -298,7 +298,7 @@ it("signed out, /signup and /reset-password stay where they are on the auth back
   boot("/reset-password?token=abc", { me: null });
   expect(await screen.findByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
   expect(where()).toBe("/reset-password?token=abc");
-  expect(screen.getByRole("main")).toHaveClass("card", "auth-surface");
+  expect(screen.getByTestId("auth-form-region")).toContainElement(screen.getByTestId("auth-card"));
   expect(screen.queryByTestId("rail")).toBeNull();
 });
 

@@ -6,6 +6,7 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, api, type ProfileUser } from "@/lib/api";
 import { ME_KEY } from "@/lib/auth";
 import {
@@ -159,12 +160,14 @@ function ChangePasswordForm() {
   const [errors, setErrors] = useState<PasswordErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const toast = useToast();
 
   const change = useMutation({
     mutationFn: () => api.changePassword(values.current, values.next),
     onSuccess: () => {
       setValues({ current: "", next: "", confirm: "" });
       setDone(true);
+      toast.show({ message: "Password changed", tone: "success" });
     },
     onError: (err: Error) => {
       if (err instanceof ApiError && err.status === 401) return;

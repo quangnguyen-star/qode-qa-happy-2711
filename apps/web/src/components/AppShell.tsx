@@ -9,7 +9,7 @@ import { TodayDashboard } from "@/components/shell/TodayDashboard";
 import { ViewSwitcher, isTodoView, useLastTodoView } from "@/components/shell/ViewSwitcher";
 import "@/components/shell/shell.css";
 import { api, type ProfileUser } from "@/lib/api";
-import { AT_TOP_PX, SCROLLED_PAST_PX, canAutoFold, type BandHeights } from "@/lib/band-fold";
+import { AT_TOP_PX, SCROLLED_PAST_PX, UNDER_PX, canAutoFold, type BandHeights } from "@/lib/band-fold";
 import { useNewTodoNavigation } from "@/lib/newTodo";
 import { PALETTE_EVENT, openCommandPalette, useShortcuts, useShortcutsEnabled } from "@/lib/useShortcuts";
 import { OVERDUE_COUNT_KEY, useDayTick, useOverdueCount } from "@/lib/due";
@@ -118,6 +118,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children, appear
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [under, setUnder] = useState(false);
   const bellRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const bandRef = useRef<HTMLElement>(null);
@@ -144,6 +145,7 @@ export function AppShell({ user, onSignOut, signingOut = false, children, appear
     setMenuOpen(false);
     setDrawer(null);
     setScrolled(false);
+    setUnder(false);
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [location]);
 
@@ -166,11 +168,13 @@ export function AppShell({ user, onSignOut, signingOut = false, children, appear
     document.title = title ? `${title} - qa-happy-2711` : "qa-happy-2711";
   }, [title]);
 
-  // Past 48px the band folds up, if the page still scrolls once it has (see canAutoFold); it opens again at 2px or less.
-  // Between the two it keeps whichever state it has. The band is measured only to decide a fold that has not happened yet.
+  // The band is sticky at the top of the page: past 4px the page runs under it and it turns translucent. Past 48px it
+  // folds up, if the page still scrolls once it has (see canAutoFold); it opens again at 2px or less. Between the two
+  // it keeps whichever state it has. The band is measured only to decide a fold that has not happened yet.
   const onMainScroll = (e: UIEvent<HTMLElement>) => {
     const main = e.currentTarget;
     const top = main.scrollTop;
+    setUnder(top > UNDER_PX);
     const fold =
       top > SCROLLED_PAST_PX &&
       !scrolled &&
@@ -218,8 +222,10 @@ export function AppShell({ user, onSignOut, signingOut = false, children, appear
               {user.email}
             </span>
           )}
-          {!prefs.focus && <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} bandRef={bandRef} />}
           <main ref={mainRef} id="main" tabIndex={-1} className="main focus:outline-none" onScroll={onMainScroll}>
+            {!prefs.focus && (
+              <TodayDashboard todos={todos} group={inTodos ? "todos" : "other"} scrolled={scrolled} under={under} bandRef={bandRef} />
+            )}
             {inTodos && <ViewSwitcher location={location} />}
             {children}
           </main>

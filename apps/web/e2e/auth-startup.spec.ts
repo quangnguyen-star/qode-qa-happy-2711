@@ -5,13 +5,14 @@ async function signUp(page: Page): Promise<string> {
   await page.goto("/signup");
   await page.getByTestId("email").fill(email);
   await page.getByTestId("password").fill("correct-horse-battery");
+  await page.getByTestId("confirm-password").fill("correct-horse-battery");
   await page.getByTestId("submit").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("user-name")).toHaveText(email);
   return email;
 }
 
-// On the sign-in form already: the account exists, the session does not.
+// On the log-in form already: the account exists, the session does not.
 async function signIn(page: Page, email: string) {
   await page.getByTestId("email").fill(email);
   await page.getByTestId("password").fill("correct-horse-battery");
@@ -94,7 +95,7 @@ test("an expired session ends on the page it was on once signed in again", async
   await page.getByRole("link", { name: "Progress" }).click();
 
   await expect(page).toHaveURL(/\/login\?expired=1&next=%2Fprogress$/);
-  await expect(page.getByTestId("session-expired")).toHaveText("Session expired. Sign in again.");
+  await expect(page.getByTestId("session-expired")).toHaveText("Session expired. Log in again.");
   await expect(page.getByTestId("rail")).toHaveCount(0);
 
   await signIn(page, email);
@@ -131,6 +132,18 @@ test("signing out lands on the sign-in screen with Signed out and nothing of the
   await expect(page.locator("#main")).toHaveCount(1);
 });
 
+test("signed out, the card sits in the frame beside Make it yours, with the design's copy", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back");
+  await expect(page.getByText("Log in to pick up where you left off.")).toBeVisible();
+  await expect(page.getByTestId("submit")).toHaveText("Log in");
+  await expect(page.getByTestId("auth-rail")).toBeVisible();
+  await expect(page.getByTestId("auth-playground")).toBeVisible();
+  await page.getByRole("link", { name: "Sign up" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your account");
+  await expect(page.getByTestId("confirm-password")).toBeVisible();
+});
+
 test.describe("at 360px", () => {
   test.use({ viewport: { width: 360, height: 640 } });
 
@@ -160,8 +173,10 @@ test.describe("at 360px", () => {
         expect(size?.width).toBeGreaterThanOrEqual(43.5);
       }
 
-      // At 640px tall the clock gives way, so the form is what is on the screen.
+      // Under 900px the rail is a top row without the clock, and Make it yours goes below the card.
       await expect(page.getByTestId("auth-clock")).toBeHidden();
+      const playground = await page.getByTestId("auth-playground").boundingBox();
+      expect(playground?.y ?? 0).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
     });
   }
 });

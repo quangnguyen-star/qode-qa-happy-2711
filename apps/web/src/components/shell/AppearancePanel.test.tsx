@@ -165,19 +165,16 @@ test("the mode control calls setMode", async () => {
   expect(screen.getAllByRole("radio", { name: /^(Dark|Light|Auto)$/ })).toHaveLength(3);
 });
 
-test("Light is disabled under Terminal with a reason", () => {
-  controls.appearance = { ...DEFAULT_APPEARANCE, style: "terminal" };
+test("Terminal keeps every mode choice: Light and Auto are enabled with no reason line", async () => {
+  controls.appearance = { ...DEFAULT_APPEARANCE, style: "terminal", mode: "dark" };
   render(<AppearancePanel />);
-  const light = screen.getByTestId("appearance-mode-light") as HTMLButtonElement;
-  expect(light.disabled).toBe(true);
-  expect(light.title).toBe("Terminal is dark-only");
-});
-
-test("the design draws no extra note line under Mode when Terminal hides a kept Light choice", () => {
-  controls.appearance = { ...DEFAULT_APPEARANCE, style: "terminal", mode: "light" };
-  render(<AppearancePanel />);
-  expect(screen.queryByText(/Your Light choice comes back/)).toBeNull();
-  expect(screen.getByTestId("appearance-mode-light")).toBeDisabled();
+  for (const m of ["dark", "light", "auto"]) {
+    const radio = screen.getByTestId(`appearance-mode-${m}`) as HTMLButtonElement;
+    expect(radio.disabled).toBe(false);
+    expect(radio.title).toBe("");
+  }
+  await userEvent.click(screen.getByTestId("appearance-mode-light"));
+  expect(controls.setMode).toHaveBeenCalledWith("light");
 });
 
 test("there are 8 wallpaper thumbs from our own origin and no old toggle", () => {

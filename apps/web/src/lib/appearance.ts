@@ -64,8 +64,6 @@ export const SCRIM_DARK = 0.12;
 export const SCRIM_LIGHT = 0.08;
 /** Opacity of a Glass content box over the blurred wallpaper; appearance.css paints the same 72% with color-mix. */
 export const GLASS_CARD_ALPHA = 0.72;
-/** A seed under this saturation is read as grey: its hue says nothing, so every tone is nearly neutral. */
-export const GREY_SATURATION = 0.12;
 
 export interface Hsl {
   h: number;
@@ -155,6 +153,16 @@ export const WORST_BACKDROPS: Record<Mode, string> = {
 };
 export const WORST_BACKDROP = WORST_BACKDROPS.dark;
 
+/**
+ * The design's worst backdrops for its contrast set (Main.dc.html `WORST`): dark mode is 70% white over #06060a, light
+ * mode is #383838. Every surface is also checked composited at `DESIGN_OVER_ALPHA` over this colour.
+ */
+export const DESIGN_WORST: Record<Mode, string> = {
+  dark: rgbToHex(6 * 0.3 + 255 * 0.7, 6 * 0.3 + 255 * 0.7, 10 * 0.3 + 255 * 0.7),
+  light: rgbToHex(255 * 0.22, 255 * 0.22, 255 * 0.22),
+};
+export const DESIGN_OVER_ALPHA = 0.78;
+
 /** Moves lightness in `dir` until the colour reaches `min` contrast against every backdrop. */
 function ensure(h: number, s: number, l: number, bgs: string[], min: number, dir: 1 | -1): string {
   let light = l;
@@ -188,105 +196,38 @@ const DARK_PALETTES: Record<Style, Palette> = {
   material: { frame: 0.11, card: 0.17, surface2: 0.23, border: 0.3, satK: 0.3, satMax: 0.28 },
   terminal: { frame: 0.05, card: 0.08, surface2: 0.12, border: 0.22, satK: 0.5, satMax: 0.35 },
 };
-const LIGHT_PALETTES: Record<Exclude<Style, "terminal">, Palette> = {
+const LIGHT_PALETTES: Record<Style, Palette> = {
   solid: { frame: 0.96, card: 0.995, surface2: 0.93, border: 0.85, satK: 0.3, satMax: 0.28 },
   glass: { frame: 0.97, card: 0.99, surface2: 0.94, border: 0.8, satK: 0.3, satMax: 0.28 },
   material: { frame: 0.94, card: 0.985, surface2: 0.91, border: 0.82, satK: 0.35, satMax: 0.3 },
+  terminal: { frame: 0.97, card: 1, surface2: 0.93, border: 0.7, satK: 0.5, satMax: 0.35 },
 };
 
-/** Terminal is dark-only: whatever the preference, it resolves to dark. */
-export function effectiveMode(style: Style, mode: ModePref, systemIsDark: boolean = systemDark()): Mode {
-  if (style === "terminal") return "dark";
+/** The mode a preference resolves to: auto follows the system, for every style. */
+export function effectiveMode(_style: Style, mode: ModePref, systemIsDark: boolean = systemDark()): Mode {
   if (mode === "auto") return systemIsDark ? "dark" : "light";
   return mode;
 }
 
-/** A design colour as the reference writes it: whole degrees and whole percents, so what is checked is what renders. */
-interface Tone {
-  h: number;
-  s: number;
-  l: number;
-  a: number;
-}
-
-function tone(h: number, s: number, l: number, a = 1): Tone {
-  return { h: Math.round(h), s: Math.round(s * 100) / 100, l: Math.round(l * 100) / 100, a };
-}
-
-function toneCss(t: Tone): string {
-  const body = `${t.h} ${Math.round(t.s * 100)}% ${Math.round(t.l * 100)}%`;
-  return t.a === 1 ? `hsl(${body})` : `hsl(${body} / ${t.a})`;
-}
-
-function toneHex(t: Tone): string {
-  return hslToHex(t.h, t.s, t.l);
-}
-
-interface Fit {
-  css: string;
-  hex: string;
-}
-
 /**
- * Keeps the design tone when it already meets `min` against every backdrop; otherwise moves its lightness in `dir`
- * (as `ensure` does) until it does, which turns it into a hex.
- */
-function fit(t: Tone, bgs: string[], min: number, dir: 1 | -1): Fit {
-  const hex = toneHex(t);
-  if (bgs.every((bg) => contrastRatio(hex, bg) >= min)) return { css: toneCss(t), hex };
-  const moved = ensure(t.h, t.s, t.l, bgs, min, dir);
-  return { css: moved, hex: moved };
-}
-
-interface Tones {
-  accent: Tone;
-  ink: Tone | null;
-  text: Tone;
-  muted: Tone;
-  line: Tone;
-}
-
-/** The accent, ink, text, muted and hairline formulas for one seed hue and saturation `s` (spec section 3). */
-function designTones(h: number, s: number, grey: boolean, light: boolean): Tones {
-  if (light) {
-    return {
-      accent: tone(h, grey ? 0.15 : clamp(s, 0.45, 0.8), 0.38),
-      ink: null,
-      text: tone(h, 0.25, 0.13),
-      muted: tone(h, 0.12, 0.38),
-      line: tone(h, 0.3, 0.2, 0.1),
-    };
-  }
-  return {
-    accent: tone(h, grey ? 0.14 : clamp(s * 1.05, 0.45, 0.85), 0.76),
-    ink: tone(h, 0.45, 0.11),
-    text: tone(h, 0.18, 0.93),
-    muted: tone(h, 0.12, 0.7),
-    line: tone(h, 0.3, 0.9, 0.09),
-  };
-}
-
-/**
- * Derives the full token set from one seed colour. Terminal is dark-only; the other styles have light variants.
+ * Derives the full token set from one seed colour (Main.dc.html `derive`). Every style has a dark and a light variant.
  *
- * The shell tokens (`--accent --ink --text --line --frame --card`) follow the design formulas. `--frame` is the
- * design's `--background`, so both carry it. The frame and the card are opaque in every style, Glass included: Glass
- * translucency comes from appearance.css, which paints the content boxes at `GLASS_CARD_ALPHA` over a blur, so the
- * contrast floors are checked against that blend too.
- * `--border` is the design's opaque border colour; `--line` stays the translucent hairline.
- * The tokens the pages already read keep their names: `--primary` and `--ring` take the accent, `--foreground` the
- * text, `--muted-foreground` the design's muted text, and `--muted`, `--secondary` and `--chip` stay opaque surfaces.
- * The status colours follow the look: `--destructive` is `--due-over`, `--warning` is `--due-today`, and `--info`,
- * `--success` and `--due-soon` are the accent.
+ * Text, muted text, accent and ink follow the design formulas and its contrast set: the frame, the card and the second
+ * surface, plus each of them composited at `DESIGN_OVER_ALPHA` over the design's worst backdrop. Glass also checks the
+ * app's glass card: appearance.css paints the content boxes at `GLASS_CARD_ALPHA` over a blur of the wallpaper, so the
+ * card over the app's worst wallpaper (`WORST_BACKDROPS`) joins the set.
+ * `--frame` is the design's `--background`, so both carry it. `--border` is the design's opaque border colour; `--line`
+ * is the app's translucent hairline.
+ * The tokens the pages already read keep their names: `--primary`, `--ring` and `--accent` take the accent,
+ * `--foreground` and `--text` the text, `--muted-foreground` the muted text, `--primary-foreground` and `--ink` the ink,
+ * and `--muted`, `--secondary` and `--chip` stay opaque surfaces. The status colours follow the look: `--destructive`
+ * is `--due-over`, `--warning` is `--due-today`, and `--info`, `--success` and `--due-soon` are the accent.
  */
 export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   const base = hexToHsl(isHex(seed) ? seed : FALLBACK_SEED);
-  const light = style !== "terminal" && mode === "light";
-  const p = light ? LIGHT_PALETTES[style as Exclude<Style, "terminal">] : DARK_PALETTES[style];
-  const grey = base.s < GREY_SATURATION;
-  const s = grey ? 0.06 : clamp(base.s, 0.35, 0.85);
+  const light = mode === "light";
+  const p = light ? LIGHT_PALETTES[style] : DARK_PALETTES[style];
   const h = base.h;
-  const design = designTones(h, s, grey, light);
 
   const sat = Math.min(base.s * p.satK, p.satMax);
   const frame = hslToHex(h, sat, p.frame);
@@ -294,20 +235,20 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   const surface2 = hslToHex(h, sat, p.surface2);
   const border = hslToHex(h, sat, p.border);
 
-  const worst = WORST_BACKDROPS[light ? "light" : "dark"];
-  const glassBlend = style === "glass" ? [over(card, GLASS_CARD_ALPHA, worst)] : [];
-  const backs = [frame, card, ...glassBlend, surface2];
+  const worst = DESIGN_WORST[light ? "light" : "dark"];
+  const backs = [frame, card, surface2];
+  for (const x of [frame, card, surface2]) backs.push(over(x, DESIGN_OVER_ALPHA, worst));
+  if (style === "glass") backs.push(over(card, GLASS_CARD_ALPHA, WORST_BACKDROPS[light ? "light" : "dark"]));
   const dir = light ? -1 : 1;
 
-  const text = fit(design.text, backs, 7, dir);
-  const muted = fit(design.muted, backs, 4.6, dir);
-  const accent = fit(design.accent, backs, light ? 4.7 : 4.6, dir);
-  const designInk = design.ink ? { css: toneCss(design.ink), hex: toneHex(design.ink) } : { css: "#ffffff", hex: "#ffffff" };
+  const text = ensure(h, Math.min(base.s, 0.2), light ? 0.1 : 0.94, backs, 7, dir);
+  const muted = ensure(h, Math.min(base.s, 0.15), light ? 0.36 : 0.72, backs, 4.6, dir);
+  const accent = light
+    ? ensure(h, base.s, clamp(base.l, 0.28, 0.42), backs, 4.7, -1)
+    : ensure(h, base.s, clamp(base.l, 0.55, 0.75), backs, 4.6, 1);
   const darkInk = hslToHex(h, 0.3, 0.08);
-  let ink = designInk.css;
-  if (contrastRatio(designInk.hex, accent.hex) < 4.5) {
-    ink = contrastRatio(darkInk, accent.hex) >= contrastRatio("#ffffff", accent.hex) ? darkInk : "#ffffff";
-  }
+  const ink = contrastRatio(darkInk, accent) >= contrastRatio("#ffffff", accent) ? darkInk : "#ffffff";
+  const line = light ? `hsl(${Math.round(h)} 30% 20% / 0.1)` : `hsl(${Math.round(h)} 30% 90% / 0.09)`;
 
   const chip = light
     ? hslToHex(h, Math.min(base.s, 0.5), 0.9)
@@ -322,30 +263,30 @@ export function derive(seed: string, style: Style, mode: Mode = "dark"): Vars {
   return {
     "--background": frame,
     "--card": card,
-    "--card-foreground": text.css,
-    "--foreground": text.css,
-    "--muted-foreground": muted.css,
-    "--done-foreground": muted.css,
-    "--primary": accent.css,
+    "--card-foreground": text,
+    "--foreground": text,
+    "--muted-foreground": muted,
+    "--done-foreground": muted,
+    "--primary": accent,
     "--primary-foreground": ink,
     "--border": border,
     "--secondary": surface2,
-    "--secondary-foreground": text.css,
+    "--secondary-foreground": text,
     "--muted": surface2,
-    "--ring": accent.css,
+    "--ring": accent,
     "--chip": chip,
     "--chip-foreground": chipForeground,
     "--due-over": dueOver,
     "--due-today": dueToday,
-    "--due-soon": accent.css,
+    "--due-soon": accent,
     "--destructive": dueOver,
     "--warning": dueToday,
-    "--info": accent.css,
-    "--success": accent.css,
-    "--accent": accent.css,
+    "--info": accent,
+    "--success": accent,
+    "--accent": accent,
     "--ink": ink,
-    "--text": text.css,
-    "--line": toneCss(design.line),
+    "--text": text,
+    "--line": line,
     "--frame": frame,
     "--c-over": dueOver,
     "--c-today": dueToday,

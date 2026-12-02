@@ -214,17 +214,19 @@ export interface TodayDashboardProps {
   group?: BandGroup;
   /** The page is scrolled away from its top: an open band folds up until the page is back at the top. */
   scrolled?: boolean;
+  /** The page has scrolled under the sticky band (past 4px): the band turns translucent over it. */
+  under?: boolean;
   /** The band's element, for the shell to measure how much height folding gives back to the page. */
   bandRef?: Ref<HTMLElement>;
 }
 
-export function TodayDashboard({ todos, group = "todos", scrolled = false, bandRef }: TodayDashboardProps) {
+export function TodayDashboard({ todos, group = "todos", scrolled = false, under = false, bandRef }: TodayDashboardProps) {
   const now = useNow();
   const { open, toggle } = useBand(group, scrolled);
   const stats = todayStats(todos, now);
 
   return (
-    <section ref={bandRef} className="band" aria-label="Today" data-testid="today-dashboard">
+    <section ref={bandRef} className={under ? "band under" : "band"} aria-label="Today" data-testid="today-dashboard">
       <div className="band-head" data-open={open}>
         <div className="band-title">
           <h2 className="h band-h">Today</h2>

@@ -179,12 +179,24 @@
 .toast-act:hover {
   background: color-mix(in srgb, var(--primary) 14%, transparent);
 }
+/* Dismissed: the toast fades and drops a little for TOAST_LEAVE_MS (180ms), then toast.tsx removes it (D:307-308). */
+.toast.leaving {
+  animation: m-leave 0.18s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes m-leave {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .pop,
   .scrim,
   .scrim > *,
-  .toast {
+  .toast,
+  .toast.leaving {
     animation: none;
   }
 }

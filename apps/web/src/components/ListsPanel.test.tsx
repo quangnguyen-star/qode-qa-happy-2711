@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { ListsPanel } from "./ListsPanel";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -13,7 +14,9 @@ function setup(handler: (path: string, init?: RequestInit) => Response, onSelect
   vi.stubGlobal("fetch", fetchMock);
   const view = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ListsPanel selected={null} onSelect={onSelect} />
+      <ToastProvider>
+        <ListsPanel selected={null} onSelect={onSelect} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return Object.assign(fetchMock, { unmount: view.unmount });
@@ -23,8 +26,9 @@ const openNewList = () => userEvent.click(screen.getByRole("button", { name: "Ne
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
-test("creating a list POSTs its name and closes the form", async () => {
-  const fetchMock = setup((_p, i) => ok(i?.method === "POST" ? list : []));
+test("creating a list POSTs its name, closes the form, selects the new list and says so", async () => {
+  const onSelect = vi.fn();
+  const fetchMock = setup((_p, i) => ok(i?.method === "POST" ? list : []), onSelect);
   await openNewList();
   await userEvent.type(screen.getByTestId("new-list-name"), "Work");
   await userEvent.click(screen.getByTestId("new-list-submit"));
@@ -36,6 +40,19 @@ test("creating a list POSTs its name and closes the form", async () => {
   );
   await vi.waitFor(() => expect(screen.queryByTestId("new-list-name")).toBeNull());
   expect(screen.getByRole("button", { name: "New list" })).toBeInTheDocument();
+  expect(onSelect).toHaveBeenCalledWith("l1");
+  expect(await screen.findByText('List "Work" created')).toBeInTheDocument();
+});
+
+test("a name that is already a list is refused client-side, whatever its case", async () => {
+  const fetchMock = setup(() => ok([list]));
+  await screen.findByText("Work");
+  await openNewList();
+  await userEvent.type(screen.getByTestId("new-list-name"), " work ");
+  await userEvent.click(screen.getByTestId("new-list-submit"));
+  expect(await screen.findByText('A list named "work" already exists')).toBeInTheDocument();
+  expect(screen.getByTestId("new-list-name")).toHaveAttribute("aria-invalid", "true");
+  expect(fetchMock).not.toHaveBeenCalledWith("/api/lists", expect.objectContaining({ method: "POST" }));
 });
 
 test("New list is a button that reveals the name field, Create and Cancel", async () => {

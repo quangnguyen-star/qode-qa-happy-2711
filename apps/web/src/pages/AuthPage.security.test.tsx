@@ -40,6 +40,8 @@ function stubPointer(kind: "fine" | "coarse") {
 async function fillAndSubmit(email = "qa+a@example.com", typed = "whatever") {
   await userEvent.type(screen.getByTestId("email"), email);
   await userEvent.type(screen.getByTestId("password"), typed);
+  const confirm = screen.queryByTestId("confirm-password");
+  if (confirm) await userEvent.type(confirm, typed);
   await userEvent.click(screen.getByTestId("submit"));
 }
 
@@ -119,9 +121,10 @@ test("forgot password always shows the generic confirmation, even when the reque
   await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
   await userEvent.type(screen.getByTestId("email"), "qa+nobody@example.com");
   await userEvent.click(screen.getByTestId("submit"));
-  expect((await screen.findByTestId("forgot-sent")).textContent).toBe(
-    "If that email has an account, we sent a link",
-  );
+  const sent = await screen.findByTestId("forgot-sent");
+  expect(sent.textContent).toBe("If that email has an account, a reset link is on its way.");
+  expect(sent.classList.contains("auth-sent")).toBe(true);
+  expect(screen.queryByTestId("email")).toBeNull();
 });
 
 test("a 429 shows the retry time in minutes, without a Retry button", async () => {
@@ -163,7 +166,7 @@ test("a network error shows a distinct connection message, and Retry resubmits t
   await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(JSON.parse(fetchMock.mock.calls[0][1].body));
-  expect(await screen.findByRole("button", { name: "Signing in…" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Logging in…" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -182,13 +185,13 @@ test("pending submit shows a spinner and progress text, keeps one button, and ig
   const submit = screen.getByTestId("submit") as HTMLButtonElement;
   expect(submit.querySelector(".af-spin")).toBeNull();
   await fillAndSubmit();
-  const pending = await screen.findByRole("button", { name: "Signing in…" });
+  const pending = await screen.findByRole("button", { name: "Logging in…" });
   expect(pending).toBe(submit);
   expect((pending as HTMLButtonElement).disabled).toBe(true);
   expect(pending.querySelector(".af-spin")?.getAttribute("aria-hidden")).toBe("true");
   expect(pending.classList.contains("af-submit")).toBe(true);
   const form = pending.closest("form") as HTMLFormElement;
-  expect(within(form).getByRole("status").textContent).toBe("Signing in…");
+  expect(within(form).getByRole("status").textContent).toBe("Logging in…");
   fireEvent.submit(form);
   await userEvent.click(pending);
   expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -209,7 +212,7 @@ test("?signedout=1 shows the Signed out toast", () => {
 
 test("?expired=1 shows the inline notice in the form, not a toast", () => {
   setup("login", "/login?expired=1");
-  const notice = within(screen.getByTestId("auth-card")).getByText("Session expired. Sign in again.");
+  const notice = within(screen.getByTestId("auth-card")).getByText("Session expired. Log in again.");
   expect(notice.getAttribute("role")).toBe("status");
   expect(notice.closest("form")).toBeNull();
   expect(screen.getByTestId("auth-card").contains(notice)).toBe(true);
@@ -218,25 +221,25 @@ test("?expired=1 shows the inline notice in the form, not a toast", () => {
 
 test("no expiry notice on a plain login, on sign up, or once a failure replaces it", async () => {
   const view = setup("login", "/login");
-  expect(screen.queryByText("Session expired. Sign in again.")).toBeNull();
+  expect(screen.queryByText("Session expired. Log in again.")).toBeNull();
   view.unmount();
 
   setup("signup", "/signup?expired=1");
-  expect(screen.queryByText("Session expired. Sign in again.")).toBeNull();
+  expect(screen.queryByText("Session expired. Log in again.")).toBeNull();
 });
 
-test("the expiry notice gives way to the failure message after a rejected sign in", async () => {
+test("the expiry notice gives way to the failure message after a rejected log in", async () => {
   stubFetch(401, { error: "no" });
   setup("login", "/login?expired=1&next=%2Fboard");
-  expect(screen.getByText("Session expired. Sign in again.")).toBeTruthy();
+  expect(screen.getByText("Session expired. Log in again.")).toBeTruthy();
   await fillAndSubmit();
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.queryByText("Session expired. Sign in again.")).toBeNull();
+  expect(screen.queryByText("Session expired. Log in again.")).toBeNull();
 });
 
 test("the tab title follows the form shown", async () => {
   const view = setup("login");
-  expect(document.title).toBe("Sign in - qa-happy-2711");
+  expect(document.title).toBe("Log in - qa-happy-2711");
   view.unmount();
   setup("signup", "/signup");
   expect(document.title).toBe("Create account - qa-happy-2711");

@@ -1,11 +1,20 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TOAST_ACTION_MS, TOAST_DEFAULT_MS, ToastProvider, toastDuration, useToast, type ToastOptions } from "./toast";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { TOAST_ACTION_MS, TOAST_DEFAULT_MS, TOAST_LEAVE_MS, ToastProvider, toastDuration, useToast, type ToastOptions } from "./toast";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
+
+/** jsdom has no matchMedia; stubbing it says whether the user asked for reduced motion. */
+function stubReducedMotion(reduce: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduce && query.includes("reduce"), media: query }));
+}
 
 let api: ReturnType<typeof useToast>;
 function Grab() {
@@ -225,5 +234,51 @@ describe("offline banner", () => {
     });
     expect(run).toHaveBeenCalledOnce();
     expect(screen.queryByTestId("offline-banner")).toBeNull();
+  });
+});
+
+describe("toast leave animation", () => {
+  it("plays the leave animation for 180ms after a dismiss, then removes the toast", () => {
+    vi.useFakeTimers();
+    stubReducedMotion(false);
+    setup();
+    const id = show({ message: "leaving", tone: "error" });
+    act(() => api.dismiss(id));
+    expect(screen.getByTestId("toast")).toHaveClass("toast", "leaving");
+    tick(TOAST_LEAVE_MS - 1);
+    expect(screen.getByText("leaving")).toBeInTheDocument();
+    tick(1);
+    expect(screen.queryByText("leaving")).toBeNull();
+  });
+
+  it("does not run an Undo again from a toast that is already leaving", () => {
+    vi.useFakeTimers();
+    stubReducedMotion(false);
+    setup();
+    const onClick = vi.fn();
+    show({ message: "undo me", action: { label: "Undo", onClick } });
+    const undo = screen.getByRole("button", { name: "Undo" });
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    tick(TOAST_LEAVE_MS);
+    expect(screen.queryByText("undo me")).toBeNull();
+  });
+
+  it("removes the toast at once under reduced motion", () => {
+    vi.useFakeTimers();
+    stubReducedMotion(true);
+    setup();
+    const id = show({ message: "calm", tone: "error" });
+    act(() => api.dismiss(id));
+    expect(screen.queryByText("calm")).toBeNull();
+  });
+
+  it("styles the leave as the design's m-leave keyframes, off under reduced motion", () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "overlays.css"), "utf8");
+    expect(css).toMatch(/\.toast\.leaving\s*{\s*animation: m-leave 0\.18s ease-in forwards;/);
+    expect(css).toMatch(/@keyframes m-leave\s*{\s*to\s*{\s*opacity: 0;\s*transform: translateY\(6px\) scale\(0\.97\);/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{[^}]*\.toast\.leaving\s*{\s*animation: none;/);
   });
 });

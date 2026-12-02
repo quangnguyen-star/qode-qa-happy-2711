@@ -308,11 +308,13 @@ export const api = {
   addTodo: (title: string, dueDate?: string, note?: string, tags?: string[], stageId?: string,
     startDate?: string,
     effortHours?: number,
+    listId?: string,
   ) =>
     request<DueTodo>(
       "/api/todos",
       json("POST", {
         title,
+        ...(listId ? { listId } : {}),
         ...(stageId ? { stageId } : {}),
         ...(startDate ? { startDate } : {}),
         ...(effortHours !== undefined ? { effortHours } : {}),

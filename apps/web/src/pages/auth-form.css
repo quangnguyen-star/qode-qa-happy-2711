@@ -1,7 +1,6 @@
-/* The signed-out forms (sign in, create account, reset request, new password): one compact column. The card around it
-   is AuthShell's; this is only its content, and it holds in any container up to 400px wide. The fields, buttons and
-   notices are the shared blocks (components/ui/blocks.css); this file lays them out and adds the eye button inside
-   the password field, the pending spinner and the quiet links.
+/* The signed-out forms (log in, sign up, reset request, new password): one compact column inside AuthShell's card.
+   Reference: Main.dc.html .auth-form, .auth-lbl, .auth-forgot, .auth-pw, .auth-eye, .auth-swap, .auth-sent, .auth-back
+   (CSS 285-293). The fields, buttons and notices are the shared blocks (components/ui/blocks.css).
    The layer order is restated so the file cannot lower itself below base if it is ever imported first. */
 @layer theme, base, components, utilities;
 
@@ -9,7 +8,7 @@
   .auth-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -27,7 +26,12 @@
   .auth-form form {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+  }
+  .auth-form .af-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted-foreground);
   }
   .auth-form p {
     margin: 0;
@@ -39,67 +43,89 @@
     display: flex;
   }
   .af-pw .inp {
-    padding-right: 40px;
+    flex: 1;
+    padding-right: 44px;
   }
   .af-eye {
     position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
+    top: 50%;
+    right: 4px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
-    border-radius: calc(var(--radius) + 2px);
+    border-radius: 999px;
     background: transparent;
     color: var(--muted-foreground);
+    transform: translateY(-50%);
     cursor: pointer;
   }
   .af-eye:hover {
     color: var(--foreground);
-  }
-  .af-eye:focus-visible {
-    outline-offset: -2px;
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
   }
 
-  /* Forgot password sits under the field it belongs to, on the right. */
-  .af-aux {
+  /* The password label row: Forgot password? sits on it, at the right. */
+  .auth-lbl {
     display: flex;
-    justify-content: flex-end;
-    margin-top: -4px;
-    font-size: 14px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
   }
-  .af-aux .link,
-  .af-back {
-    display: inline-flex;
-    align-items: center;
+  .auth-forgot {
+    font-size: 12.5px;
+    font-weight: 400;
     color: var(--muted-foreground);
-    font-size: 14px;
+    text-decoration: none;
   }
-  .af-aux .link:hover,
-  .af-back:hover,
-  .af-foot .link:hover {
+  .auth-forgot:hover {
     color: var(--foreground);
-  }
-  .af-back {
-    align-self: flex-start;
+    text-decoration: underline;
   }
 
-  /* The footer's Create account / Sign in is a quiet link, not a second primary button. */
-  .af-foot {
+  .auth-swap {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    color: var(--muted-foreground);
-    font-size: 14px;
     text-align: center;
+    font-size: 13.5px;
+    color: var(--muted-foreground);
   }
-  .af-foot .link {
-    color: var(--foreground);
+  .auth-swap .link {
+    display: inline-flex;
+    align-items: center;
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .auth-sent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .auth-sent svg {
+    flex: none;
+    color: var(--primary);
+  }
+
+  .auth-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    font-size: 13.5px;
+    text-decoration: none;
   }
 
   /* Notices: the session-expired line is informational, the failure notice is the shared destructive one. */
@@ -155,13 +181,13 @@
       padding-right: 48px;
     }
     .af-eye {
+      right: 0;
       width: 44px;
       min-width: 44px;
       min-height: 44px;
     }
-    .af-aux .link,
-    .af-back,
-    .af-foot .link {
+    .auth-back,
+    .auth-swap .link {
       min-height: 44px;
     }
   }

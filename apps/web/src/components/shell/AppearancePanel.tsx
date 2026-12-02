@@ -71,14 +71,11 @@ export function AppearancePanel() {
       <section className="side-sec">
         <h3 className="h">Mode</h3>
         <RadioGroup label="Mode" columns={3}>
-          {MODES.map((m) => {
-            const blocked = m === "light" && appearance.style === "terminal";
-            return (
-              <Radio key={m} on={appearance.mode === m} disabled={blocked} title={blocked ? "Terminal is dark-only" : undefined} data-testid={`appearance-mode-${m}`} onClick={() => setMode(m)}>
-                {MODE_LABELS[m]}
-              </Radio>
-            );
-          })}
+          {MODES.map((m) => (
+            <Radio key={m} on={appearance.mode === m} data-testid={`appearance-mode-${m}`} onClick={() => setMode(m)}>
+              {MODE_LABELS[m]}
+            </Radio>
+          ))}
         </RadioGroup>
       </section>
 

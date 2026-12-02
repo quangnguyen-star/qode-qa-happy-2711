@@ -92,7 +92,7 @@ test("a new key is copied from the created-key box with a copy glyph on the butt
   expect((await screen.findByTestId("api-key-copied")).textContent).toBe("Copied");
 });
 
-test("revoke confirms inline, then deletes at once with no Undo", async () => {
+test("revoke asks in the destructive confirm dialog, then deletes at once with no Undo", async () => {
   const list = vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
   const del = vi.spyOn(api, "deleteApiKey").mockImplementation(async () => {
     list.mockResolvedValue([]);
@@ -100,18 +100,23 @@ test("revoke confirms inline, then deletes at once with no Undo", async () => {
   setup();
   await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
   expect(del).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Revoke" }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Revoke key "laptop"?' });
+  expect(dialog).toHaveAccessibleDescription("Anything using this key will stop working. This cannot be undone.");
+  expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   await waitFor(() => expect(del).toHaveBeenCalledWith("k1"));
   await waitFor(() => expect(screen.queryByTestId("api-key-row-k1")).toBeNull());
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
-test("cancelling the inline confirmation keeps the key", async () => {
+test("cancelling the revoke dialog keeps the key", async () => {
   vi.spyOn(api, "listApiKeys").mockResolvedValue([row]);
   const del = vi.spyOn(api, "deleteApiKey").mockResolvedValue(undefined);
   setup();
   await userEvent.click(await screen.findByTestId("api-key-revoke-k1"));
-  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(screen.getByTestId("api-key-row-k1")).toBeTruthy();
   expect(del).not.toHaveBeenCalled();
 });
