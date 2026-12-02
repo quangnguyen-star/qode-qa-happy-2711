@@ -631,19 +631,18 @@ test("ticking a todo done toasts Marked done with Undo; unticking toasts Reopene
 
 test("a ticked todo stays in a Hide done list while it settles, then leaves it", async () => {
   const stage = (id: string, name: string, category: string) => ({ id, name, color: "#000000", category });
-  const fetchMock = setup([], [], [], HIDE_DONE);
+  // setup() renders and the page fetches before this test can swap the mock, so the open todo must be in the first answer.
+  const fetchMock = setup([subtaskTodo()], [], [], HIDE_DONE);
+  const base = fetchMock.getMockImplementation()!;
+  const shipped = todo({ id: "a", title: "Open", done: true, stageId: "s-fin", stage: stage("s-fin", "Shipped", "done") });
   let ticked = false;
   fetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
-    if (path === "/api/lists" || path === "/api/tags" || path === "/api/saved-filters") return new Response("[]", { status: 200 });
-    if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
-    const row = ticked
-      ? todo({ id: "a", title: "Open", done: true, stageId: "s-fin", stage: stage("s-fin", "Shipped", "done") })
-      : todo({ id: "a", title: "Open", stageId: "s-new", stage: stage("s-new", "Queued", "not_started") });
     if (init?.method === "PATCH") {
       ticked = true;
-      return new Response(JSON.stringify(row), { status: 200 });
+      return new Response(JSON.stringify(shipped), { status: 200 });
     }
-    return new Response(JSON.stringify([row]), { status: 200 });
+    if (ticked && path.startsWith("/api/todos")) return new Response(JSON.stringify([shipped]), { status: 200 });
+    return base(path, init);
   });
   await userEvent.click(await screen.findByLabelText('Mark "Open" as done'));
   await waitFor(() => expect(ticked).toBe(true));
