@@ -74,8 +74,103 @@
   color: var(--muted-foreground);
 }
 
-/* The description grows with its text (NoteEditor sets the height), so no manual resize handle. */
-.todo-panel textarea.inp {
+/* Description (NoteEditor). Read mode: the formatted text on a faint fill that deepens on hover, the pencil at the
+   top right. Edit mode: toolbar and textarea share one field, so the focus border wraps both. The textarea grows
+   with its text (NoteEditor sets the height), so no manual resize handle. */
+.note-view {
+  position: relative;
+}
+.note-view-body {
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 8px 40px 8px 10px;
+  border-radius: calc(var(--radius) + 2px);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  font-weight: 400;
+  line-height: 1.45;
+  cursor: text;
+  transition: background-color 0.16s ease-out;
+}
+.note-view:hover .note-view-body {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+.note-view-body a {
+  color: var(--primary);
+  text-underline-offset: 2px;
+}
+.note-edit {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--muted-foreground);
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+}
+.note-view:hover .note-edit,
+.note-edit:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .note-edit {
+    opacity: 1;
+  }
+}
+
+.note-box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) + 2px);
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  transition: border-color 0.16s ease-out;
+}
+.note-box:focus-within {
+  border-color: var(--primary);
+}
+.note-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 0;
+}
+.note-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.note-tool:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.note-tool:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .note-tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+.note-md {
+  margin-left: auto;
+  padding-right: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.note-box textarea.inp {
+  border: 0;
+  border-radius: 0 0 calc(var(--radius) + 2px) calc(var(--radius) + 2px);
+  background: transparent;
   resize: none;
   line-height: 1.45;
 }

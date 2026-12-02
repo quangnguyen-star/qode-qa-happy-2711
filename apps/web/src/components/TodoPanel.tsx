@@ -222,7 +222,6 @@ function PanelBody({
         <NoteEditor
           key={`${todo.id}:${todo.note ?? ""}`}
           todo={todo}
-          inline
           scope={SCOPE}
           onSave={(note) => saving("note", () => api.setTodoNote(todo.id, note))()}
         />
