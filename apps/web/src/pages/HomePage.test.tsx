@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -8,9 +8,11 @@ import { ShellListProvider, useShellList } from "@/components/shell/ShellContext
 import { ToastProvider } from "@/components/ui/toast";
 import { clearDrafts, getDraft } from "@/lib/drafts";
 import { openNewTodo, resetNewTodoForTests } from "@/lib/newTodo";
+import { resetTodoFilters } from "@/lib/useTodoFilters";
 import HomePage from "./HomePage";
 
 afterEach(() => {
+  resetTodoFilters();
   clearDrafts();
   resetNewTodoForTests();
   vi.unstubAllGlobals();
@@ -683,4 +685,60 @@ test("the selected list is told to the shell and forgotten when the page unmount
   await waitFor(() => expect(screen.getByTestId("shell-list").textContent).toBe("Work"));
   await userEvent.click(screen.getByRole("button", { name: "Leave" }));
   expect(screen.getByTestId("shell-list").textContent).toBe("none");
+});
+
+test("Overdue (n) counts every live todo, not only the ones the search leaves", async () => {
+  const fetchMock = setup([
+    todo({ id: "a", title: "Late", dueDate: "2000-01-01" }),
+    todo({ id: "b", title: "Later", dueDate: "2999-01-01" }),
+  ]);
+  const all = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (path: string, init?: RequestInit) =>
+    path.includes("q=") ? new Response("[]", { status: 200 }) : all(path, init),
+  );
+  await screen.findAllByTestId("todo-item");
+  await userEvent.type(screen.getByTestId("todo-search"), "zzz");
+  await waitFor(() => expect(screen.queryAllByTestId("todo-item")).toHaveLength(0));
+  expect(screen.getByTestId("quick-overdue").textContent).toBe("Overdue (1)");
+});
+
+test("Expected end today leaves out todos that are already done", async () => {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  setup(
+    [
+      todo({ id: "a", title: "Open today", dueDate: today }),
+      todo({ id: "b", title: "Done today", dueDate: today, done: true }),
+      todo({ id: "c", title: "Tomorrow", dueDate: "2999-01-01" }),
+    ],
+    [],
+    [],
+    SHOW_DONE,
+  );
+  await screen.findAllByTestId("todo-item");
+  await userEvent.click(screen.getByTestId("filters-popover-toggle"));
+  await userEvent.click(await screen.findByTestId("due-filter-today"));
+  await waitFor(() => expect(screen.getAllByTestId("todo-item")).toHaveLength(1));
+  expect(screen.getByText("Open today")).toBeTruthy();
+});
+
+test("New todo adds to the selected list", async () => {
+  const fetchMock = setup([], [{ id: "l1", name: "Work", createdAt: "2026-01-01T00:00:00Z", shareCount: 0 }]);
+  await userEvent.click(await screen.findByRole("button", { name: "Work" }));
+  const dialog = await openModal();
+  await userEvent.type(within(dialog).getByTestId("todo-input"), "Draft plan{Enter}");
+  await waitFor(() => {
+    const call = fetchMock.mock.calls.find(([path, init]) => path === "/api/todos" && init?.method === "POST");
+    expect(JSON.parse(String(call?.[1].body))).toEqual({ title: "Draft plan", listId: "l1" });
+  });
+});
+
+test("search and filters are still set after leaving the list and coming back", async () => {
+  setup([todo({})]);
+  await userEvent.type(await screen.findByTestId("todo-search"), "rent");
+  await userEvent.click(screen.getByTestId("quick-overdue"));
+  cleanup();
+  setup([todo({})]);
+  expect(await screen.findByTestId("todo-search")).toHaveValue("rent");
+  expect(screen.getByTestId("quick-overdue")).toHaveAttribute("aria-pressed", "true");
 });

@@ -1,21 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useConfirmDelete, type ConfirmDeleteOptions } from "@/components/ui/confirm-dialog";
+import { useConfirmDelete } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
-import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { api, ApiError, type Stage, type StageCategory, type StagePatch } from "@/lib/api";
+import { stageTone } from "@/lib/today";
 import "./workflow.css";
 
 const STAGES_KEY = ["stages"] as const;
 const NAME_MAX = 40;
 const NAME_ERROR = `Enter a stage name of 1–${NAME_MAX} characters`;
+/** One of the seeded stage colours: stageTone draws it in the category's theme tone, so it reads as "no own colour". */
+const THEME_COLOR = "#9ca3af";
+const PICKER_FALLBACK = "#808080";
+const COLOR_SAVE_DELAY_MS = 300;
 
 const CATEGORIES: { value: StageCategory; label: string }[] = [
   { value: "backlog", label: "Backlog" },
@@ -26,218 +32,365 @@ const CATEGORIES: { value: StageCategory; label: string }[] = [
 ];
 
 const categoryLabel = (c: StageCategory) => CATEGORIES.find((x) => x.value === c)?.label ?? c;
+const nameOk = (raw: string) => raw.trim().length >= 1 && raw.trim().length <= NAME_MAX;
+/** A colour the person picked themselves; anything else follows the theme. */
+const isCustom = (s: Stage) => stageTone(s) === s.color?.trim();
 
-type PendingDelete = { todoCount: number; moveTo: string };
+type PendingDelete = { stage: Stage; todoCount: number; moveTo: string };
+type DeleteRequest = { stage: Stage; moveTo?: string };
+/** Where the insert dialog puts the new stage: before this stage id, or at the end. */
+type InsertAt = { before: string | null };
 
-// The design's colour input: 36 by 44, the input border, the control radius.
-const COLOR_INPUT =
-  "h-9 w-11 cursor-pointer rounded-md border border-[var(--color-input)] bg-transparent p-1 pointer-coarse:h-11";
-
-function StageRow({
+function StageEditor({
   stage,
   stages,
-  index,
+  first,
+  last,
   busy,
-  onSave,
+  onRename,
+  onColor,
   onMove,
   onDelete,
   onAllowed,
 }: {
   stage: Stage;
   stages: Stage[];
-  index: number;
+  first: boolean;
+  last: boolean;
   busy: boolean;
-  onSave: (id: string, name: string, color: string) => void;
-  onMove: (index: number, delta: number) => void;
-  onDelete: (id: string) => void;
-  onAllowed: (stage: Stage, targetId: string, checked: boolean) => void;
+  onRename: (name: string) => void;
+  onColor: (color: string) => void;
+  onMove: (delta: number) => void;
+  onDelete: () => void;
+  onAllowed: (targetId: string, checked: boolean) => void;
 }) {
-  const nameRef = useRef<HTMLInputElement>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [name, setName] = useState(stage.name);
-  const [color, setColor] = useState(stage.color);
+  const [draft, setDraft] = useState(stage.name);
+  const custom = isCustom(stage);
+  const colorTitle = custom ? "Custom colour. Click to change" : "Follows the theme. Click to pick your own";
   const others = stages.filter((s) => s.id !== stage.id);
   const allowed = stage.allowedNext ?? others.map((s) => s.id);
-  const nameOk = (raw: string) => raw.trim().length >= 1 && raw.trim().length <= NAME_MAX;
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!nameOk(name)) {
-      setNameError(NAME_ERROR);
-      nameRef.current?.focus();
-      return;
-    }
-    setNameError(null);
-    onSave(stage.id, name, color);
-  }
+  const dirty = draft !== stage.name;
 
   return (
-    <li
-      data-testid={`stage-row-${stage.id}`}
-      className="flex flex-col gap-3 rounded-[calc(var(--R)-4px)] bg-[var(--muted)] p-3.5 text-sm"
-    >
-      <form onSubmit={submit} noValidate className="space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <span
-            data-testid={`stage-swatch-${stage.id}`}
-            aria-hidden="true"
-            className="mb-2.5 inline-block h-4 w-4 shrink-0 rounded-full"
-            style={{ backgroundColor: stage.color }}
+    <section className="wf-edit" aria-label="Edit stage" data-testid={`stage-edit-${stage.id}`}>
+      <form
+        className="wf-main"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (dirty) onRename(draft);
+        }}
+      >
+        <label className="swatch" title={colorTitle} style={{ background: stageTone(stage) }} data-testid={`stage-swatch-${stage.id}`}>
+          <input
+            type="color"
+            data-testid={`stage-color-${stage.id}`}
+            aria-label={colorTitle}
+            value={custom ? stage.color : PICKER_FALLBACK}
+            onChange={(e) => onColor(e.target.value)}
           />
-          <Field id={`stage-name-field-${stage.id}`} label="Name" error={nameError ?? undefined}>
-            <Input
-              ref={nameRef}
-              data-testid={`stage-name-${stage.id}`}
-              aria-label={`Name of stage "${stage.name}"`}
-              className="w-full min-w-0 sm:w-40"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (nameOk(e.target.value)) setNameError(null);
-              }}
-            />
-          </Field>
-          <Field id={`stage-color-field-${stage.id}`} label="Colour">
-            <input
-              type="color"
-              data-testid={`stage-color-${stage.id}`}
-              aria-label={`Colour of stage "${stage.name}"`}
-              className={COLOR_INPUT}
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-          </Field>
-          <span data-testid={`stage-category-${stage.id}`} className="mb-2.5 text-[var(--color-muted-foreground)]">
-            {categoryLabel(stage.category)}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            data-testid={`stage-save-${stage.id}`}
-            aria-label={`Save stage "${stage.name}"`}
+        </label>
+        <input
+          className="wf-name"
+          data-testid={`stage-name-${stage.id}`}
+          aria-label={`Name of stage "${stage.name}"`}
+          maxLength={NAME_MAX}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <span className="tag" data-testid={`stage-category-${stage.id}`}>
+          {categoryLabel(stage.category)}
+        </span>
+        {custom && (
+          <button
+            type="button"
+            className="btn sm ghost"
+            title="Go back to the theme colour"
+            data-testid={`stage-color-reset-${stage.id}`}
             disabled={busy}
+            onClick={() => onColor(THEME_COLOR)}
           >
+            <Icon name="palette" size={16} />
+            Theme colour
+          </button>
+        )}
+        {dirty && (
+          <button type="submit" className="btn sm" data-testid={`stage-save-${stage.id}`} disabled={busy}>
             Save
-          </Button>
-          <Button
+          </button>
+        )}
+        <span className="wf-acts">
+          <button
             type="button"
-            variant="secondary"
-            size="icon-sm"
-            title="Move up"
-            data-testid={`stage-up-${stage.id}`}
-            aria-label={`Move stage "${stage.name}" up`}
-            disabled={busy || index === 0}
-            onClick={() => onMove(index, -1)}
+            className="btn sm ghost ib"
+            aria-label="Move earlier"
+            title="Move earlier"
+            disabled={busy || first}
+            onClick={() => onMove(-1)}
           >
-            <Icon name="keyboard_arrow_up" size={16} />
-          </Button>
-          <Button
+            <ArrowLeft aria-hidden="true" focusable="false" size={18} className="shrink-0" />
+          </button>
+          <button
             type="button"
-            variant="secondary"
-            size="icon-sm"
-            title="Move down"
-            data-testid={`stage-down-${stage.id}`}
-            aria-label={`Move stage "${stage.name}" down`}
-            disabled={busy || index === stages.length - 1}
-            onClick={() => onMove(index, 1)}
+            className="btn sm ghost ib"
+            aria-label="Move later"
+            title="Move later"
+            disabled={busy || last}
+            onClick={() => onMove(1)}
           >
-            <Icon name="keyboard_arrow_down" size={16} />
-          </Button>
-          <Button
+            <ArrowRight aria-hidden="true" focusable="false" size={18} className="shrink-0" />
+          </button>
+          <button
             type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="del"
-            title="Delete"
+            className="btn sm ghost ib del"
+            aria-label="Delete stage"
+            title="Delete stage"
             data-testid={`stage-delete-${stage.id}`}
-            aria-label={`Delete stage "${stage.name}"`}
             disabled={busy}
-            onClick={() => onDelete(stage.id)}
+            onClick={onDelete}
           >
-            <Icon name="delete" size={16} />
-          </Button>
-        </div>
+            <Icon name="delete" size={18} />
+          </button>
+        </span>
       </form>
       {others.length > 0 && (
-        <fieldset className="wf-next space-y-1">
-          <legend className="text-xs text-[var(--color-muted-foreground)]">
-            {`Stage "${stage.name}" can move to`}
-          </legend>
-          <div className="flex flex-wrap gap-3">
+        <details className="wf-more">
+          <summary>Allowed moves</summary>
+          <div className="wf-next" role="group" aria-label={`Stage "${stage.name}" can move to`}>
+            <span className="small">Can move to</span>
             {others.map((o) => (
-              <label
-                key={o.id}
-                className="inline-flex min-h-8 items-center gap-1.5 text-[13px] pointer-coarse:min-h-11"
-              >
-                <Checkbox
-                  square
+              <label key={o.id} className="wf-chip">
+                <input
+                  type="checkbox"
                   data-testid={`stage-allowed-${stage.id}-${o.id}`}
                   aria-label={`Stage "${stage.name}" can move to "${o.name}"`}
                   checked={allowed.includes(o.id)}
                   disabled={busy}
-                  onChange={(e) => onAllowed(stage, o.id, e.target.checked)}
+                  onChange={(e) => onAllowed(o.id, e.target.checked)}
                 />
                 <span aria-hidden="true">{o.name}</span>
               </label>
             ))}
           </div>
-        </fieldset>
+        </details>
       )}
-    </li>
+    </section>
   );
 }
 
-// Owns one stage's undoable delete. A stage that still has todos answers 409 when the delete
-// fires; the item then comes back and the move-to choice below is the one ask before the retry.
-function StageItem({
-  stage,
-  stages,
-  index,
+function InsertDialog({
+  title,
   busy,
-  onSave,
-  onMove,
-  onAllowed,
-  onError,
-  onClearError,
-  onDeleted,
-  confirmDelete,
+  onAdd,
+  onClose,
 }: {
-  stage: Stage;
-  stages: Stage[];
-  index: number;
+  title: string;
   busy: boolean;
-  onSave: (id: string, name: string, color: string) => void;
-  onMove: (index: number, delta: number) => void;
-  onAllowed: (stage: Stage, targetId: string, checked: boolean) => void;
-  onError: (message: string) => void;
-  onClearError: () => void;
-  onDeleted: () => Promise<unknown>;
-  confirmDelete: (options: ConfirmDeleteOptions) => Promise<boolean>;
+  onAdd: (name: string, category: StageCategory) => Promise<string | null>;
+  onClose: () => void;
 }) {
-  const [hidden, setHidden] = useState(false);
-  const [pending, setPending] = useState<PendingDelete | null>(null);
-  const moveTo = useRef<string | undefined>(undefined);
-  const moveTargets = stages.filter((s) => s.id !== stage.id);
+  const titleId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<StageCategory>("in_progress");
+  const [error, setError] = useState<string | null>(null);
 
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nameOk(name)) {
+      setError(NAME_ERROR);
+      nameRef.current?.focus();
+      return;
+    }
+    setError(await onAdd(name.trim(), category));
+  }
+
+  return (
+    <Modal labelledBy={titleId} variant="alert" className="wf-dialog" initialFocus={nameRef} onClose={onClose}>
+      <form noValidate onSubmit={(e) => void submit(e)} className="wf-dialog-form">
+        <h2 id={titleId} className="h h2">
+          {title}
+        </h2>
+        <div className="wf-main">
+          <span
+            className="swatch-dot"
+            aria-hidden="true"
+            style={{ background: stageTone({ color: "", category }) }}
+          />
+          <input
+            ref={nameRef}
+            className="wf-name"
+            data-testid="stage-new-name"
+            placeholder="Stage name, e.g. In review"
+            aria-label="Stage name"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "stage-new-name-error" : undefined}
+            maxLength={NAME_MAX}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+          />
+        </div>
+        <Field id="stage-new-category" label="Category" hint="Colour follows the theme. You can change it after adding.">
+          <select
+            data-testid="stage-new-category"
+            aria-label="Stage category"
+            className="inp"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as StageCategory)}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {error && (
+          <p id="stage-new-name-error" className="err">
+            {error}
+          </p>
+        )}
+        <div className="wf-dialog-foot">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" data-testid="stage-add" disabled={busy}>
+            Add stage
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export default function WorkflowPage() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [error, setError] = useState<string | null>(null);
+  const [selId, setSelId] = useState<string | null>(null);
+  const [insertAt, setInsertAt] = useState<InsertAt | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [pending, setPending] = useState<PendingDelete | null>(null);
+  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest | null>(null);
+  const { confirmDelete, dialog } = useConfirmDelete();
+  const colorTimer = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null);
+
+  const stagesQuery = useQuery({ queryKey: STAGES_KEY, queryFn: () => api.listStages() });
+  const stages = stagesQuery.data ?? [];
+  const visible = stages.filter((s) => !hidden.has(s.id));
+  const selIndex = visible.findIndex((s) => s.id === selId);
+  const sel = selIndex >= 0 ? visible[selIndex] : null;
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: STAGES_KEY });
+  const onError = (err: Error) => setError(err.message);
+
+  const update = useMutation({
+    mutationFn: (v: { id: string; patch: StagePatch }) => api.updateStage(v.id, v.patch),
+    onSuccess: refresh,
+    onError,
+  });
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => api.reorderStages(ids),
+    onSuccess: refresh,
+    onError,
+  });
+  const create = useMutation({
+    mutationFn: async (v: { name: string; category: StageCategory; before: string | null }) => {
+      const created = await api.createStage({ name: v.name, color: THEME_COLOR, category: v.category });
+      if (v.before !== null) {
+        const ids = stages.map((s) => s.id);
+        const at = ids.indexOf(v.before);
+        ids.splice(at < 0 ? ids.length : at, 0, created.id);
+        await api.reorderStages(ids);
+      }
+      return created;
+    },
+    onSettled: refresh,
+  });
+
+  const busy = create.isPending || update.isPending || reorder.isPending;
+
+  // Colour picks arrive on every drag step: draw them at once, save the last one.
+  const flushColor = () => {
+    const queued = colorTimer.current;
+    colorTimer.current = null;
+    if (!queued) return;
+    clearTimeout(queued.timer);
+    queued.run();
+  };
+  useEffect(() => () => flushColor(), []);
+
+  function onColor(stage: Stage, color: string) {
+    setError(null);
+    queryClient.setQueryData<Stage[]>(STAGES_KEY, (old) => old?.map((s) => (s.id === stage.id ? { ...s, color } : s)));
+    if (colorTimer.current) clearTimeout(colorTimer.current.timer);
+    const run = () => update.mutate({ id: stage.id, patch: { color } });
+    colorTimer.current = { run, timer: setTimeout(flushColor, COLOR_SAVE_DELAY_MS) };
+  }
+
+  function onRename(stage: Stage, name: string) {
+    setError(null);
+    if (!nameOk(name)) {
+      setError(NAME_ERROR);
+      return;
+    }
+    update.mutate({ id: stage.id, patch: { name: name.trim() } });
+  }
+
+  function onMove(stage: Stage, delta: number) {
+    setError(null);
+    const neighbour = visible[visible.findIndex((s) => s.id === stage.id) + delta];
+    if (!neighbour) return;
+    const ids = stages.map((s) => s.id);
+    const a = ids.indexOf(stage.id);
+    const b = ids.indexOf(neighbour.id);
+    [ids[a], ids[b]] = [ids[b], ids[a]];
+    reorder.mutate(ids);
+  }
+
+  function onAllowed(stage: Stage, targetId: string, checked: boolean) {
+    setError(null);
+    const others = stages.filter((s) => s.id !== stage.id).map((s) => s.id);
+    const current = stage.allowedNext ?? others;
+    const next = checked ? [...new Set([...current, targetId])] : current.filter((id) => id !== targetId);
+    const all = others.every((id) => next.includes(id));
+    update.mutate({ id: stage.id, patch: { allowedNext: all ? null : next } });
+  }
+
+  const setStageHidden = (id: string, on: boolean) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  // The undoable delete reads its options when remove() runs, so the request is turned into a remove() after the
+  // render that built options for it. A stage that still has todos answers 409; the move-to choice is then the one
+  // ask before the retry.
+  const target = deleteRequest;
   const { remove } = useUndoableDelete({
-    label: `Stage "${stage.name}"`,
-    onHide: () => setHidden(true),
-    onRestore: () => setHidden(false),
+    label: target ? `Stage "${target.stage.name}"` : "Stage",
+    onHide: () => target && setStageHidden(target.stage.id, true),
+    onRestore: () => target && setStageHidden(target.stage.id, false),
     commit: async () => {
+      if (!target) return;
+      const { stage, moveTo } = target;
       try {
-        await api.deleteStage(stage.id, moveTo.current);
+        await api.deleteStage(stage.id, moveTo);
         setPending(null);
-        await onDeleted();
+        await refresh();
       } catch (err) {
-        setHidden(false);
-        if (err instanceof ApiError && err.status === 409 && err.todoCount !== undefined && !moveTo.current) {
-          setPending({ todoCount: err.todoCount, moveTo: moveTargets[0]?.id ?? "" });
+        setStageHidden(stage.id, false);
+        if (err instanceof ApiError && err.status === 409 && err.todoCount !== undefined && !moveTo) {
+          const firstOther = stages.find((s) => s.id !== stage.id)?.id ?? "";
+          setPending({ stage, todoCount: err.todoCount, moveTo: firstOther });
           return;
         }
-        onError(
+        setError(
           err instanceof Error
             ? `${err.message}. The stage was not deleted.`
             : "The stage was not deleted. Check your connection and try again.",
@@ -245,49 +398,124 @@ function StageItem({
       }
     },
   });
+  useEffect(() => {
+    if (!deleteRequest) return;
+    remove();
+    setDeleteRequest(null);
+  }, [deleteRequest, remove]);
 
   // The dialog asks first; the undoable delete (and its 409 move-to follow-up) runs only after a yes.
-  async function askToDelete() {
+  async function askToDelete(stage: Stage) {
     if (!(await confirmDelete({ label: `stage "${stage.name}"` }))) return;
-    onClearError();
+    setError(null);
     setPending(null);
-    moveTo.current = undefined;
-    remove();
+    setDeleteRequest({ stage });
   }
 
-  if (hidden) return null;
+  async function onInsert(name: string, category: StageCategory): Promise<string | null> {
+    if (!insertAt) return null;
+    try {
+      const created = await create.mutateAsync({ name, category, before: insertAt.before });
+      setInsertAt(null);
+      setSelId(created.id);
+      toast.show({ message: `Stage "${name}" added`, tone: "success" });
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : "The stage was not added. Check your connection and try again.";
+    }
+  }
+
+  const insertTitle = (() => {
+    if (!insertAt) return "";
+    if (insertAt.before === null) return `New stage after ${visible[visible.length - 1]?.name ?? "the last stage"}`;
+    const at = visible.findIndex((s) => s.id === insertAt.before);
+    return `New stage between ${visible[at - 1]?.name ?? ""} and ${visible[at]?.name ?? ""}`;
+  })();
 
   return (
-    <>
-      <StageRow
-        key={`${stage.name}-${stage.color}`}
-        stage={stage}
-        stages={stages}
-        index={index}
-        busy={busy}
-        onSave={onSave}
-        onMove={onMove}
-        onDelete={() => void askToDelete()}
-        onAllowed={onAllowed}
-      />
+    <section className="plain wf min-w-0">
+      <div>
+        <h1 className="h h1">Workflow</h1>
+        <p className="small">
+          How a todo moves from start to finish. Select a stage to edit it, or choose + on an arrow to add a stage there.
+        </p>
+      </div>
+      {stagesQuery.isLoading ? (
+        <ListSkeleton rows={3} label="Loading stages" />
+      ) : stagesQuery.isError ? (
+        <ErrorNotice
+          title="Could not load your stages"
+          message="Check your connection, then try again."
+          retry={() => void stagesQuery.refetch()}
+        />
+      ) : visible.length > 0 ? (
+        <>
+          <div className="wf-track" role="list" aria-label="Stages in order">
+            {visible.map((s, i) => (
+              <StageNode
+                key={s.id}
+                stage={s}
+                prev={visible[i - 1]}
+                selected={s.id === selId}
+                onSelect={() => setSelId(s.id === selId ? null : s.id)}
+                onInsert={() => setInsertAt({ before: s.id })}
+              />
+            ))}
+            <button
+              type="button"
+              className="wf-end"
+              aria-label="Add a stage at the end"
+              title="Add a stage at the end"
+              onClick={() => setInsertAt({ before: null })}
+            >
+              <Icon name="add" size={18} />
+            </button>
+          </div>
+          {sel && (
+            <StageEditor
+              key={`${sel.id}-${sel.name}`}
+              stage={sel}
+              stages={visible}
+              first={selIndex === 0}
+              last={selIndex === visible.length - 1}
+              busy={busy}
+              onRename={(name) => onRename(sel, name)}
+              onColor={(color) => onColor(sel, color)}
+              onMove={(delta) => onMove(sel, delta)}
+              onDelete={() => void askToDelete(sel)}
+              onAllowed={(targetId, checked) => onAllowed(sel, targetId, checked)}
+            />
+          )}
+        </>
+      ) : (
+        <div data-testid="stages-empty">
+          <EmptyState
+            title="No stages yet"
+            body="Add one to define your workflow."
+            action={{ label: "Add a stage", onClick: () => setInsertAt({ before: null }) }}
+          />
+        </div>
+      )}
       {pending && (
-        <li data-testid="stage-delete-panel" className="confirm text-sm">
+        <div data-testid="stage-delete-panel" className="confirm text-sm">
           <p className="basis-full">
-            {`Stage "${stage.name}" has ${pending.todoCount} ${pending.todoCount === 1 ? "todo" : "todos"}. Choose where to move them before deleting.`}
+            {`Stage "${pending.stage.name}" has ${pending.todoCount} ${pending.todoCount === 1 ? "todo" : "todos"}. Choose where to move them before deleting.`}
           </p>
           <div className="flex flex-wrap items-end gap-2">
-            <Field id={`stage-move-to-${stage.id}`} label="Move todos to">
+            <Field id={`stage-move-to-${pending.stage.id}`} label="Move todos to">
               <select
                 data-testid="stage-move-to"
                 className="inp"
                 value={pending.moveTo}
                 onChange={(e) => setPending({ ...pending, moveTo: e.target.value })}
               >
-                {moveTargets.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                {stages
+                  .filter((s) => s.id !== pending.stage.id)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Button
@@ -297,9 +525,8 @@ function StageItem({
               data-testid="stage-delete-confirm"
               disabled={busy || !pending.moveTo}
               onClick={() => {
-                onClearError();
-                moveTo.current = pending.moveTo;
-                remove();
+                setError(null);
+                setDeleteRequest({ stage: pending.stage, moveTo: pending.moveTo });
               }}
             >
               Confirm delete
@@ -314,175 +541,55 @@ function StageItem({
               Cancel
             </Button>
           </div>
-        </li>
+        </div>
       )}
-    </>
-  );
-}
-
-export default function WorkflowPage() {
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [nameError, setNameError] = useState<string | null>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
-  const [color, setColor] = useState("#3b82f6");
-  const [category, setCategory] = useState<StageCategory>("in_progress");
-  const { confirmDelete, dialog } = useConfirmDelete();
-
-  const stagesQuery = useQuery({ queryKey: STAGES_KEY, queryFn: () => api.listStages() });
-  const stages = stagesQuery.data ?? [];
-
-  const refresh = () => queryClient.invalidateQueries({ queryKey: STAGES_KEY });
-  const onError = (err: Error) => setError(err.message);
-
-  const create = useMutation({
-    mutationFn: () => api.createStage({ name: name.trim(), color, category }),
-    onSuccess: () => {
-      setName("");
-      refresh();
-    },
-    onError,
-  });
-  const update = useMutation({
-    mutationFn: (v: { id: string; patch: StagePatch }) => api.updateStage(v.id, v.patch),
-    onSuccess: refresh,
-    onError,
-  });
-  const reorder = useMutation({
-    mutationFn: (ids: string[]) => api.reorderStages(ids),
-    onSuccess: refresh,
-    onError,
-  });
-
-  const busy = create.isPending || update.isPending || reorder.isPending;
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const trimmed = name.trim();
-    if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
-      setNameError(NAME_ERROR);
-      nameRef.current?.focus();
-      return;
-    }
-    setNameError(null);
-    create.mutate();
-  }
-
-  function onSave(id: string, newName: string, newColor: string) {
-    setError(null);
-    const trimmed = newName.trim();
-    if (trimmed.length < 1 || trimmed.length > NAME_MAX) {
-      setError(NAME_ERROR);
-      return;
-    }
-    update.mutate({ id, patch: { name: trimmed, color: newColor } });
-  }
-
-  function onMove(index: number, delta: number) {
-    setError(null);
-    const ids = stages.map((s) => s.id);
-    const target = index + delta;
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    reorder.mutate(ids);
-  }
-
-  function onAllowed(stage: Stage, targetId: string, checked: boolean) {
-    setError(null);
-    const others = stages.filter((s) => s.id !== stage.id).map((s) => s.id);
-    const current = stage.allowedNext ?? others;
-    const next = checked ? [...new Set([...current, targetId])] : current.filter((id) => id !== targetId);
-    const all = others.every((id) => next.includes(id));
-    update.mutate({ id: stage.id, patch: { allowedNext: all ? null : next } });
-  }
-
-  return (
-    <div className="card min-w-0">
-      <h1 className="h text-2xl font-semibold tracking-[-0.01em]">Workflow</h1>
-      <form onSubmit={onSubmit} noValidate className="flex flex-wrap items-end gap-3">
-        <Field id="stage-new-name" label="Stage name" hint={`1 to ${NAME_MAX} characters`} error={nameError ?? undefined}>
-          <Input
-            ref={nameRef}
-            data-testid="stage-new-name"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              const len = e.target.value.trim().length;
-              if (len >= 1 && len <= NAME_MAX) setNameError(null);
-            }}
-          />
-        </Field>
-        <Field id="stage-new-color" label="Stage colour">
-          <input
-            type="color"
-            data-testid="stage-new-color"
-            className={COLOR_INPUT}
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-          />
-        </Field>
-        <Field id="stage-new-category" label="Stage category">
-          <select
-            data-testid="stage-new-category"
-            className="inp"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as StageCategory)}
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Button type="submit" variant="primary" data-testid="stage-add" disabled={busy}>
-          Add stage
-        </Button>
-      </form>
       {error && (
         <p role="alert" data-testid="workflow-error" className="err text-sm">
           {error}
         </p>
       )}
-      {stagesQuery.isLoading ? (
-        <ListSkeleton rows={3} label="Loading stages" />
-      ) : stagesQuery.isError ? (
-        <ErrorNotice
-          title="Could not load your stages"
-          message="Check your connection, then try again."
-          retry={() => void stagesQuery.refetch()}
-        />
-      ) : stages.length > 0 ? (
-        <ul className="space-y-2">
-          {stages.map((s, i) => (
-            <StageItem
-              key={s.id}
-              stage={s}
-              stages={stages}
-              index={i}
-              busy={busy}
-              onSave={onSave}
-              onMove={onMove}
-              onAllowed={onAllowed}
-              onError={setError}
-              onClearError={() => setError(null)}
-              onDeleted={refresh}
-              confirmDelete={confirmDelete}
-            />
-          ))}
-        </ul>
-      ) : (
-        <div data-testid="stages-empty">
-          <EmptyState
-            title="No stages yet"
-            body="Add one above to define your workflow."
-            action={{ label: "Add a stage", onClick: () => document.getElementById("stage-new-name")?.focus() }}
-          />
-        </div>
+      {insertAt && (
+        <InsertDialog title={insertTitle} busy={busy} onAdd={onInsert} onClose={() => setInsertAt(null)} />
       )}
       {dialog}
-    </div>
+    </section>
+  );
+}
+
+function StageNode({
+  stage,
+  prev,
+  selected,
+  onSelect,
+  onInsert,
+}: {
+  stage: Stage;
+  prev: Stage | undefined;
+  selected: boolean;
+  onSelect: () => void;
+  onInsert: () => void;
+}) {
+  const insertLabel = prev ? `Add a stage between ${prev.name} and ${stage.name}` : "";
+  return (
+    <>
+      {prev && (
+        <button type="button" className="wf-arrow" aria-label={insertLabel} title={insertLabel} onClick={onInsert}>
+          <span className="wf-plus">
+            <Icon name="add" size={16} />
+          </span>
+        </button>
+      )}
+      <button
+        type="button"
+        role="listitem"
+        data-testid={`stage-row-${stage.id}`}
+        className={selected ? "wf-stage on" : "wf-stage"}
+        aria-pressed={selected}
+        onClick={onSelect}
+      >
+        <i data-testid={`stage-dot-${stage.id}`} style={{ background: stageTone(stage) }} />
+        {stage.name}
+      </button>
+    </>
   );
 }

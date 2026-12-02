@@ -8,6 +8,7 @@ import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { MenuItem, Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { useUndoableDelete } from "@/components/ui/use-undoable-delete";
 import { useDismiss } from "@/components/FilterBar";
 import { SharePopover } from "@/components/SharePopover";
@@ -50,10 +51,13 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
   const saveFailed = useSaveFailed();
   const onError = (err: Error) => setError(err.message);
 
+  const toast = useToast();
   const create = useMutation({
     mutationFn: api.createList,
-    onSuccess: () => {
+    onSuccess: (created, listName) => {
       closeAdd();
+      if (created?.id) onSelect(created.id);
+      toast.show({ message: `List "${listName}" created`, tone: "success" });
       return refresh();
     },
     onError: (err, listName) => {
@@ -125,6 +129,11 @@ export function ListsPanel({ selected, onSelect, children }: Props) {
     const trimmed = name.trim();
     if (!trimmed) {
       setNameError("List name is required");
+      nameRef.current?.focus();
+      return;
+    }
+    if (items.some((l) => l.name.toLowerCase() === trimmed.toLowerCase())) {
+      setNameError(`A list named "${trimmed}" already exists`);
       nameRef.current?.focus();
       return;
     }

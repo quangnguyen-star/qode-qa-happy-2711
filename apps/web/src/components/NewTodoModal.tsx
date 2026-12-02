@@ -66,8 +66,9 @@ interface NewTodoValues {
 /**
  * The New todo dialog: title, dates, effort, description and tags. Mount it while it is open. What was typed lives in
  * session drafts, so closing without adding keeps it for the next time; a successful add clears it and closes.
+ * With a list selected the todo is added to that list.
  */
-export function NewTodoModal({ onClose }: { onClose: () => void }) {
+export function NewTodoModal({ onClose, listId }: { onClose: () => void; listId?: string | null }) {
   const queryClient = useQueryClient();
   const saveFailed = useSaveFailed();
   const [title, setTitle] = useDraft("add-todo:title");
@@ -86,7 +87,7 @@ export function NewTodoModal({ onClose }: { onClose: () => void }) {
 
   const add = useMutation({
     mutationFn: (v: NewTodoValues) =>
-      api.addTodo(v.title, v.dueDate, v.note, v.tags, undefined, v.startDate, v.effortHours),
+      api.addTodo(v.title, v.dueDate, v.note, v.tags, undefined, v.startDate, v.effortHours, listId ?? undefined),
     onSuccess: () => {
       setTitle("");
       setDueDate("");

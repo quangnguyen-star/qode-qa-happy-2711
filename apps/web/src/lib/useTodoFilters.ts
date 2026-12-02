@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Priority, SavedFilter, SortDir, SortKey, Stage, StageCategory, TodoFilters } from "@/lib/api";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -19,25 +19,74 @@ export function filtersDone(stageIds: string[], stageCategory: StageCategory[], 
   );
 }
 
-// Filter and sort state shared by the list and the board. A null sortBy means no sort was
+type FilterState = {
+  selectedTags: string[];
+  searchInput: string;
+  search: string;
+  priority: Priority[];
+  stageCategory: StageCategory[];
+  stageIds: string[];
+  due: DueFilter | null;
+  sortBy: SortKey | null;
+  sortDir: SortDir;
+};
+
+const EMPTY: FilterState = {
+  selectedTags: [],
+  searchInput: "",
+  search: "",
+  priority: [],
+  stageCategory: [],
+  stageIds: [],
+  due: null,
+  sortBy: null,
+  sortDir: "asc",
+};
+
+// One set for every todo view, kept for the whole session: List, Board and Timeline unmount when the view switches,
+// so the state lives here rather than in each page ("Search and filters carry over between views").
+let state: FilterState = EMPTY;
+const listeners = new Set<() => void>();
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+function set(patch: Partial<FilterState> | ((cur: FilterState) => Partial<FilterState>)) {
+  state = { ...state, ...(typeof patch === "function" ? patch(state) : patch) };
+  for (const l of listeners) l();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Back to no search, filters or sort. Tests call it between cases; the session keeps one set otherwise. */
+export function resetTodoFilters() {
+  clearTimeout(searchTimer);
+  state = EMPTY;
+  for (const l of listeners) l();
+}
+
+function setSearchInput(value: string) {
+  set({ searchInput: value });
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    if (state.search !== state.searchInput.trim()) set({ search: state.searchInput.trim() });
+  }, SEARCH_DEBOUNCE_MS);
+}
+
+// Filter and sort state shared by the list, the board and the timeline. A null sortBy means no sort was
 // chosen, so manual order stays.
 export function useTodoFilters() {
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [priority, setPriority] = useState<Priority[]>([]);
-  const [stageCategory, setStageCategory] = useState<StageCategory[]>([]);
-  const [stageIds, setStageIds] = useState<string[]>([]);
-  const [due, setDue] = useState<DueFilter | null>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("due") === "overdue" ? "overdue" : null,
-  );
-  const [sortBy, setSortBy] = useState<SortKey | null>(null);
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
-
-  useEffect(() => {
-    const id = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [searchInput]);
+  // A link to ?due=overdue (the band, a notification) opens on the overdue filter. Read once, before the first
+  // render reads the store, so the first request already carries it; no other view is subscribed at that moment.
+  useState(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("due") === "overdue") {
+      state = { ...state, due: "overdue" };
+    }
+    return null;
+  });
+  const cur = useSyncExternalStore(subscribe, () => state, () => state);
+  const { selectedTags, searchInput, search, priority, stageCategory, stageIds, due, sortBy, sortDir } = cur;
 
   const filters: TodoFilters = {
     tags: selectedTags,
@@ -50,25 +99,23 @@ export function useTodoFilters() {
   return {
     filters,
     selectedTags,
-    setSelectedTags,
-    toggleTag: (tag: string) => setSelectedTags((cur) => toggled(cur, tag)),
+    setSelectedTags: (next: string[] | ((cur: string[]) => string[])) =>
+      set((s) => ({ selectedTags: typeof next === "function" ? next(s.selectedTags) : next })),
+    toggleTag: (tag: string) => set((s) => ({ selectedTags: toggled(s.selectedTags, tag) })),
     searchInput,
     setSearchInput,
     search,
     priority,
-    togglePriority: (p: Priority) => setPriority((cur) => toggled(cur, p)),
+    togglePriority: (p: Priority) => set((s) => ({ priority: toggled(s.priority, p) })),
     stageCategory,
-    toggleStageCategory: (c: StageCategory) => setStageCategory((cur) => toggled(cur, c)),
+    toggleStageCategory: (c: StageCategory) => set((s) => ({ stageCategory: toggled(s.stageCategory, c) })),
     stageIds,
-    toggleStageId: (id: string) => setStageIds((cur) => toggled(cur, id)),
+    toggleStageId: (id: string) => set((s) => ({ stageIds: toggled(s.stageIds, id) })),
     due,
-    toggleDue: (d: DueFilter) => setDue((cur) => (cur === d ? null : d)),
+    toggleDue: (d: DueFilter) => set((s) => ({ due: s.due === d ? null : d })),
     sortBy,
     sortDir,
-    setSort: (key: SortKey | null, dir: SortDir) => {
-      setSortBy(key);
-      setSortDir(dir);
-    },
+    setSort: (key: SortKey | null, dir: SortDir) => set({ sortBy: key, sortDir: dir }),
     active:
       selectedTags.length > 0 ||
       search !== "" ||
@@ -77,24 +124,22 @@ export function useTodoFilters() {
       stageIds.length > 0 ||
       due !== null,
     clear: () => {
-      setStageIds([]);
-      setDue(null);
-      setSelectedTags([]);
-      setSearchInput("");
-      setSearch("");
-      setPriority([]);
-      setStageCategory([]);
+      clearTimeout(searchTimer);
+      set({ stageIds: [], due: null, selectedTags: [], searchInput: "", search: "", priority: [], stageCategory: [] });
     },
     apply: (f: SavedFilter) => {
-      setStageIds([]);
-      setDue(null);
-      setSelectedTags(f.tags);
-      setSearchInput(f.q);
-      setSearch(f.q.trim());
-      setPriority(f.priority);
-      setStageCategory(f.stageCategory);
-      setSortBy(f.sortBy);
-      setSortDir(f.sortDir);
+      clearTimeout(searchTimer);
+      set({
+        stageIds: [],
+        due: null,
+        selectedTags: f.tags,
+        searchInput: f.q,
+        search: f.q.trim(),
+        priority: f.priority,
+        stageCategory: f.stageCategory,
+        sortBy: f.sortBy,
+        sortDir: f.sortDir,
+      });
     },
   };
 }

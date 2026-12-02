@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo, Stage } from "@/lib/api";
+import { resetTodoFilters } from "@/lib/useTodoFilters";
 import BoardPage, { LANE_LIMIT, columnCards, laneCards, planMove } from "./BoardPage";
 
 const stages: Stage[] = [
@@ -66,6 +67,7 @@ test("cards show priority and subtask progress only when subtasks exist", async 
 const data = () => [todo("a", "s-todo", 0), todo("b", "s-todo", 1), todo("c", "s-prog", 0)];
 
 beforeEach(() => {
+  resetTodoFilters();
   vi.resetAllMocks();
   mocks.listTodos.mockResolvedValue(data());
   mocks.listStages.mockResolvedValue(stages);

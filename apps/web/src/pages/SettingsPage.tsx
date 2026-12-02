@@ -1,15 +1,16 @@
 import { formatDateTime } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { Link } from "wouter";
 import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
-import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNotice } from "@/components/ui/error-notice";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { api, type ApiKey, type CreatedApiKey, type McpTool } from "@/lib/api";
 
@@ -36,6 +37,46 @@ function toolParams(tool: McpTool): { name: string; type: string; required: bool
   }));
 }
 
+/** The app's destructive confirm (ui/confirm-dialog's markup and focus rules), worded for a revoke that cannot be undone. */
+function RevokeDialog({ name, onConfirm, onCancel }: { name: string; onConfirm: () => void; onCancel: () => void }) {
+  const titleId = useId();
+  const bodyId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  return (
+    <Modal
+      role="alertdialog"
+      variant="alert"
+      zIndex={50}
+      labelledBy={titleId}
+      describedBy={bodyId}
+      initialFocus={cancelRef}
+      onClose={onCancel}
+    >
+      <div className="dlg-head">
+        <span aria-hidden="true" className="dlg-ic">
+          <Trash2 size={18} />
+        </span>
+        <div className="dlg-text">
+          <h2 id={titleId} className="dlg-title">
+            {`Revoke key "${name}"?`}
+          </h2>
+          <p id={bodyId} className="dlg-body">
+            Anything using this key will stop working. This cannot be undone.
+          </p>
+        </div>
+      </div>
+      <div className="dlg-foot">
+        <button ref={cancelRef} type="button" className="btn sec" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="btn danger" onClick={onConfirm}>
+          Revoke
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 function KeyRow({ k, onRevoked }: { k: ApiKey; onRevoked: (id: string) => void }) {
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -55,29 +96,27 @@ function KeyRow({ k, onRevoked }: { k: ApiKey; onRevoked: (id: string) => void }
         <code data-testid={`api-key-prefix-${k.id}`}>{k.prefix}</code>{" "}
         <span data-testid={`api-key-last-used-${k.id}`}>Last used: {lastUsed(k.lastUsedAt)}</span>
       </span>
-      {confirming ? (
-        <ConfirmInline
-          message={`Revoke "${k.name}"? Anything using it will stop working.`}
-          confirmLabel="Revoke"
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={revoke.isPending}
+        data-testid={`api-key-revoke-${k.id}`}
+        aria-label={`Revoke key "${k.name}"`}
+        onClick={() => setConfirming(true)}
+      >
+        Revoke
+      </Button>
+      {confirming && (
+        <RevokeDialog
+          name={k.name}
+          onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
             setFailed(false);
             revoke.mutate();
           }}
-          onCancel={() => setConfirming(false)}
         />
-      ) : (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={revoke.isPending}
-          data-testid={`api-key-revoke-${k.id}`}
-          aria-label={`Revoke key "${k.name}"`}
-          onClick={() => setConfirming(true)}
-        >
-          Revoke
-        </Button>
       )}
       {failed && (
         <div className="w-full">

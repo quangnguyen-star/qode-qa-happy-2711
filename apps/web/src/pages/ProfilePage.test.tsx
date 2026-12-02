@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/toast";
 import { ME_KEY } from "@/lib/auth";
 import ProfilePage from "./ProfilePage";
 
@@ -9,11 +10,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 function setup(displayName: string | null) {
   const client = new QueryClient();
-  const user = { id: "u1", email: "qa+a@example.com", displayName };
+  const user = { id: "u1", email: "qa+a@example.com", displayName, timezone: null };
   client.setQueryData(ME_KEY, user);
   render(
     <QueryClientProvider client={client}>
-      <ProfilePage user={user} />
+      <ToastProvider>
+        <ProfilePage user={user} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return client;
@@ -85,6 +88,8 @@ test("change password posts current and next, then confirms", async () => {
   await userEvent.type(screen.getByTestId("confirm-password"), "newpassword1");
   await userEvent.click(screen.getByTestId("password-save"));
   expect((await screen.findByTestId("password-changed")).textContent).toBe("Password changed");
+  // The design also confirms it with a success toast.
+  expect(screen.getAllByText("Password changed")).toHaveLength(2);
   expect(fetchMock).toHaveBeenCalledWith(
     "/api/auth/password",
     expect.objectContaining({ method: "POST", body: JSON.stringify({ current: "oldpassword", next: "newpassword1" }) }),

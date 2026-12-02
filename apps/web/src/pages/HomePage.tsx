@@ -31,7 +31,7 @@ import { useAnnotations } from "@/lib/useAnnotations";
 import { useSaveFailed } from "@/lib/use-save-failed";
 import { OpenTodoButton, TodoPanel } from "@/components/TodoPanel";
 import { useTodoPanel } from "@/lib/useTodoPanel";
-import { dueState } from "@/lib/due";
+import { dueState, OVERDUE_COUNT_KEY } from "@/lib/due";
 import { DueChip } from "@/components/DueChip";
 import { Tour } from "@/components/Tour";
 import { useShellList } from "@/components/shell/ShellContext";
@@ -81,6 +81,7 @@ export default function HomePage() {
     queryKey: [...TODOS_KEY, selectedList, f.filters],
     queryFn: () => api.listTodos({ ...f.filters, listId: selectedList ?? undefined }),
   });
+  const allTodos = useQuery({ queryKey: OVERDUE_COUNT_KEY, queryFn: () => api.listTodos({}) });
   const tagsQuery = useQuery({ queryKey: TAGS_KEY, queryFn: api.listTags });
   const allTags = Array.isArray(tagsQuery.data) ? tagsQuery.data : [];
 
@@ -202,14 +203,17 @@ export default function HomePage() {
       !hiddenIds.includes(t.id) &&
       (f.stageIds.length === 0 || f.stageIds.includes(stageIdOf(t) ?? "")) &&
       (f.due === null ||
-        (f.due === "overdue" ? !isDoneTodo(t) && !!t.dueDate && t.dueDate < today : t.dueDate === today)),
+        (f.due === "overdue"
+          ? !isDoneTodo(t) && !!t.dueDate && t.dueDate < today
+          : t.dueDate === today && !isDoneTodo(t))),
   );
   // Done todos are hidden here, not in CSS: the pager counts only what is shown. Asking for a Done stage shows them.
   const hideDone = prefs.hideDone && !filtersDone(f.stageIds, f.stageCategory, stages);
   const items = hideDone ? listed.filter((t) => !isDoneTodo(t) || t.id === justId) : listed;
   const doneCount = listed.filter(isDoneTodo).length;
   const doneHidden = listed.length - items.length;
-  const overdueCount = listed.filter((t) => dueState(t).kind === "overdue").length;
+  // Overdue (n) counts every live todo, whatever the list, search or filters show (the band reads the same query).
+  const overdueCount = (allTodos.data ?? []).filter((t) => !hiddenIds.includes(t.id) && dueState(t).kind === "overdue").length;
   const win = pageWindow(items.length, pageSize, page);
   const pageItems = items.slice(win.start, win.end);
 
@@ -386,7 +390,7 @@ export default function HomePage() {
           />
         )}
       </div>
-      {newTodoOpen && <NewTodoModal onClose={() => setNewTodoOpen(false)} />}
+      {newTodoOpen && <NewTodoModal listId={selectedList} onClose={() => setNewTodoOpen(false)} />}
       {deleteDialog}
       <TodoPanel />
       <Tour />
