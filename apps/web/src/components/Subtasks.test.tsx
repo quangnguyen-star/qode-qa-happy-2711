@@ -93,11 +93,12 @@ test("undo brings a deleted subtask back without a server call", async () => {
   expect(mocks.deleteSubtask).not.toHaveBeenCalled();
 });
 
-test("shows one empty state with a single primary action when there are no subtasks", async () => {
+test("with no subtasks, the add row is the only prompt: no 0 of 0 count and no second call to action", async () => {
   mocks.listSubtasks.mockResolvedValue([]);
   setup();
-  expect(await screen.findByText("No subtasks yet")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Add a subtask" })).toBeTruthy();
+  expect(await screen.findByPlaceholderText("Break it into a first step")).toBeTruthy();
+  expect(screen.queryByTestId("subtasks-progress-t1")).toBeNull();
+  expect(screen.queryByText("No subtasks yet")).toBeNull();
 });
 
 test("ticking the last open subtask never completes the todo", async () => {

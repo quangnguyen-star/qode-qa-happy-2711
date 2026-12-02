@@ -967,6 +967,17 @@
           }
         },
         {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Description editor (a saved description shows formatted until Edit)",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Edit description for \"QA RUN {{run_id}} claude todo\" in details",
+            "exact": true
+          }
+        },
+        {
           "kind": "assert",
           "op": "assert",
           "intent": "the Description holds the appended note",

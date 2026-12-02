@@ -161,18 +161,24 @@ export const tools: ToolDef[] = [
   ),
   def(
     "update_todo",
-    "Update a todo's title, stage, priority or planning fields; a stage change obeys the workflow",
-    { id: str("Todo id"), title: str("1 to 200 characters"), stage, priority, ...planning },
+    "Update a todo's title, description, stage, priority or planning fields; note replaces the whole description (empty or null clears it); a stage change obeys the workflow",
+    { id: str("Todo id"), title: str("1 to 200 characters"), note: { type: ["string", "null"], description: "New description, replacing the old one; up to 2000 characters" }, stage, priority, ...planning },
     ["id"],
     async ({ store, userId }, args) => {
       const id = requiredId(args.id);
       if (!id) return invalid("id is required", "id");
-      const { title, ...rest } = args;
+      const { title, note, ...rest } = args;
       let newTitle: string | undefined;
       if (title !== undefined) {
         const parsedTitle = CreateTodoSchema.safeParse({ title });
         if (!parsedTitle.success) return invalid("title must be between 1 and 200 characters", "title");
         newTitle = parsedTitle.data.title;
+      }
+      let newNote: string | null | undefined;
+      if (note !== undefined) {
+        const parsedNote = UpdateTodoSchema.safeParse({ note });
+        if (!parsedNote.success) return invalid("note must be at most 2000 characters", "note");
+        newNote = typeof parsedNote.data.note === "string" && parsedNote.data.note.trim() !== "" ? parsedNote.data.note : null;
       }
       const fields = { dueDate: rest.dueDate, startDate: rest.startDate, effortHours: rest.effortHours };
       const hasField = Object.values(fields).some((v) => v !== undefined);
@@ -182,7 +188,7 @@ export const tools: ToolDef[] = [
         if (!parsedPriority.success) return invalid("priority must be one of urgent, high, medium, low, none", "priority");
         newPriority = parsedPriority.data;
       }
-      if (!hasField && newTitle === undefined && rest.stage === undefined && newPriority === undefined) return invalid("Provide title, stage, priority, dueDate, startDate and/or effortHours");
+      if (!hasField && newTitle === undefined && newNote === undefined && rest.stage === undefined && newPriority === undefined) return invalid("Provide title, note, stage, priority, dueDate, startDate and/or effortHours");
       const picked = rest.stage === undefined ? undefined : await pickStage(store, userId, rest.stage);
       if (picked && "error" in picked) return picked.error;
       const patch: Json = {};
@@ -191,7 +197,7 @@ export const tools: ToolDef[] = [
         if (!parsed.success) return invalidParse(parsed.error);
         Object.assign(patch, { dueDate: parsed.data.dueDate, startDate: parsed.data.startDate, effortHours: parsed.data.effortHours });
       }
-      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, stageId: picked?.stage.id, priority: newPriority } as UpdatePatch, CLAUDE);
+      const result = await store.updateTodo(userId, id, { ...patch, title: newTitle, note: newNote, stageId: picked?.stage.id, priority: newPriority } as UpdatePatch, CLAUDE);
       if (result === "start_after_due") return invalid(START_AFTER_DUE, "startDate");
       if (isRefused(result)) return toolError(409, result.refused, "stage");
       return result ? ok(result) : notFound();

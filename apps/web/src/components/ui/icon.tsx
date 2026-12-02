@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Bell,
+  Bold,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -15,6 +16,9 @@ import {
   Flag,
   Image as ImageGlyph,
   Info,
+  Italic,
+  Link,
+  List,
   ListChecks,
   Lock,
   LogOut,
@@ -88,6 +92,10 @@ const GLYPHS = {
   check_circle: CheckCircle2,
   error: AlertCircle,
   info: Info,
+  format_bold: Bold,
+  format_italic: Italic,
+  link: Link,
+  format_list_bulleted: List,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

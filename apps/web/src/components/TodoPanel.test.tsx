@@ -144,6 +144,7 @@ test("a title edit auto-saves after 800ms idle, showing Saving then Saved", asyn
   });
   renderApp();
   const input = await screen.findByLabelText("Title in details");
+  expect(screen.getByTestId("todo-panel-save-status").textContent).toBe("Changes save automatically");
   fireEvent.change(input, { target: { value: "Idle saved" } });
   expect(fetchFn.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   await waitFor(() => expect(screen.getByTestId("todo-panel-save-status").textContent).toBe("Saving…"), { timeout: 2000 });
@@ -219,16 +220,37 @@ test("a description saves on blur and the detail refreshes", async () => {
     return ok(detail({ note }));
   });
   renderApp();
-  const area = await screen.findByLabelText('Description for "Write report" in details');
+  // A saved description reads as formatted text; Edit opens the Markdown source.
+  expect((await screen.findByTestId("todo-note-view-details")).textContent).toBe("old text");
+  await userEvent.click(screen.getByRole("button", { name: 'Edit description for "Write report" in details' }));
+  const area = screen.getByLabelText('Description for "Write report" in details');
+  expect(area).toHaveFocus();
   await userEvent.clear(area);
-  await userEvent.type(area, "new text");
+  await userEvent.type(area, "new **text**");
   await userEvent.tab();
-  await waitFor(() => expect(note).toBe("new text"));
-  await waitFor(() =>
-    expect(
-      (screen.getByLabelText('Description for "Write report" in details') as HTMLTextAreaElement).value,
-    ).toBe("new text"),
-  );
+  await waitFor(() => expect(note).toBe("new **text**"));
+  await waitFor(() => expect(screen.getByTestId("todo-note-view-details").querySelector("strong")?.textContent).toBe("text"));
+  expect(screen.queryByLabelText('Description for "Write report" in details')).toBeNull();
+});
+
+test("the description toolbar formats the selection and Escape leaves the editor without closing the panel", async () => {
+  window.history.replaceState(null, "", "/?todo=t1");
+  let note: string | null = null;
+  stubFetch((p, init) => {
+    if (p === "/api/stages") return ok(stages);
+    if (init?.method === "PATCH") note = JSON.parse(init.body as string).note;
+    return ok(detail({ note }));
+  });
+  renderApp();
+  const area = (await screen.findByLabelText('Description for "Write report" in details')) as HTMLTextAreaElement;
+  await userEvent.type(area, "ship it");
+  area.setSelectionRange(5, 7);
+  await userEvent.click(screen.getByRole("button", { name: "Bold" }));
+  expect(area.value).toBe("ship **it**");
+  expect(area).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(note).toBe("ship **it**"));
+  expect(screen.getByTestId("todo-panel")).toBeTruthy();
 });
 
 // Controls inside the read-only fieldset are disabled through the fieldset, so the element's own
@@ -244,7 +266,7 @@ test("a shared todo opens read-only: every field is disabled", async () => {
   await waitFor(() => expect(screen.getByLabelText("Stage in details")).toBeTruthy());
   const fields = [
     screen.getByLabelText("Title in details"),
-    screen.getByLabelText(`Description for ${t}`),
+    screen.getByRole("button", { name: `Edit description for ${t}` }),
     screen.getByLabelText("Stage in details"),
     screen.getByRole("button", { name: `Priority of "Write report" in details: None` }),
     screen.getByLabelText(`Add tag to ${t}`),
@@ -263,7 +285,7 @@ test("an owner's fields are enabled", async () => {
   renderApp();
   const title = await screen.findByLabelText("Title in details");
   expect(inert(title)).toBe(false);
-  expect(inert(screen.getByLabelText('Description for "Write report" in details'))).toBe(false);
+  expect(inert(screen.getByRole("button", { name: 'Edit description for "Write report" in details' }))).toBe(false);
   expect(screen.queryByTestId("todo-panel-readonly")).toBeNull();
 });
 

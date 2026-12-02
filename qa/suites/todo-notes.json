@@ -245,6 +245,17 @@
         },
         {
           "kind": "action",
+          "op": "click",
+          "intent": "open the Description editor (a saved description shows formatted until Edit)",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Edit description for \"QA RUN {{run_id}} todo\" in details",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
           "op": "fill",
           "intent": "replace the note in the Description field",
           "target": {
@@ -292,6 +303,17 @@
             "by": "role",
             "role": "button",
             "name": "Open details for \"QA RUN {{run_id}} todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Description editor (a saved description shows formatted until Edit)",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Edit description for \"QA RUN {{run_id}} todo\" in details",
             "exact": true
           }
         },
