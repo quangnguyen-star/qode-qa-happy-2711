@@ -287,6 +287,8 @@ export default function TimelinePage() {
     const cur = dragRef.current;
     if (!cur) return;
     const delta = Math.round((e.clientX - cur.startX) / dayWidth);
+    // A move with no readable position must not poison the span: fromDay throws on a non-finite day during render.
+    if (!Number.isFinite(delta)) return;
     const next = moveHandle(cur.origin, cur.handle, delta);
     if (next.start === cur.next.start && next.end === cur.next.end) return;
     markDragged();

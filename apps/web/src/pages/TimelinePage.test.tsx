@@ -46,6 +46,12 @@ function setup(todos: DueTodo[]) {
   );
 }
 
+// jsdom has no PointerEvent, so fireEvent.pointerDown/pointerMove build a plain Event and drop clientX.
+// A MouseEvent of the same type carries the position the drag maths reads.
+function firePointer(target: Element, type: "pointerdown" | "pointermove" | "pointerup", clientX: number) {
+  fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
 });
@@ -131,12 +137,22 @@ test("dragging the end zone two days patches dueDate once, on release", async ()
   mocks.setTodoDates.mockResolvedValue(todo({}));
   setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
   const handle = await screen.findByTestId("timeline-handle-end");
-  fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100 });
-  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 180 });
+  firePointer(handle, "pointerdown", 100);
+  firePointer(handle, "pointermove", 180);
   expect(mocks.setTodoDates).not.toHaveBeenCalled();
-  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 180 });
+  firePointer(handle, "pointerup", 180);
   await waitFor(() => expect(mocks.setTodoDates).toHaveBeenCalledTimes(1));
   expect(mocks.setTodoDates).toHaveBeenCalledWith("a", { dueDate: "2026-12-02" });
+});
+
+test("a pointer move with no readable position leaves the bar alone and saves nothing", async () => {
+  setup([todo({ startDate: "2026-11-20", dueDate: "2026-11-30" })]);
+  const handle = await screen.findByTestId("timeline-handle-end");
+  firePointer(handle, "pointerdown", 100);
+  fireEvent(handle, new Event("pointermove", { bubbles: true }));
+  firePointer(handle, "pointerup", 100);
+  expect(screen.getByTestId("timeline-bar")).toBeTruthy();
+  expect(mocks.setTodoDates).not.toHaveBeenCalled();
 });
 
 test("scheduling an undated todo sends its date", async () => {
