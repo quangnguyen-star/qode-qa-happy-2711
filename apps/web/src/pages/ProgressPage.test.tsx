@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
   listAnnotations: vi.fn(),
   getTodoDetail: vi.fn(),
 }));
-vi.mock("@/lib/api", () => ({ api: mocks }));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  api: mocks,
+}));
 
 const STAGES: Record<StageCategory, { id: string; name: string; color: string; category: StageCategory }> = {
   backlog: { id: "sb", name: "Ideas", color: "#9ca3af", category: "backlog" },
@@ -120,9 +123,11 @@ test("shows the four tiles worked out from the todo list", async () => {
 
 test("names the 14-day range and the two series in the head", async () => {
   setup();
-  expect(await screen.findByText("Nov 16 – Nov 29")).toBeTruthy();
+  // The range is in the head from the first render; the legend names the chart's series, so it appears with the chart once the todos load.
+  expect(await screen.findByText("7-day average")).toBeTruthy();
+  expect(screen.getByText("Nov 16 – Nov 29")).toBeTruthy();
   expect(screen.getByRole("heading", { level: 1, name: "Progress" })).toBeTruthy();
-  expect(screen.getByText("7-day average")).toBeTruthy();
+  expect(screen.getByText("Completed", { selector: ".pg-legend span" })).toBeTruthy();
 });
 
 test("draws 14 bars with the average line, and lists the days for a screen reader", async () => {
