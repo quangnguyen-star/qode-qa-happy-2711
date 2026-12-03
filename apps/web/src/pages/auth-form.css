@@ -75,13 +75,15 @@
     justify-content: space-between;
     gap: 8px;
   }
-  .auth-forgot {
+  /* Doubled with .link: both sit in the components layer, and blocks.css (font: inherit, underline) loads after this
+     file, so the single class lost and the link rendered as a bold underlined label. */
+  .link.auth-forgot {
     font-size: 12.5px;
     font-weight: 400;
     color: var(--muted-foreground);
     text-decoration: none;
   }
-  .auth-forgot:hover {
+  .link.auth-forgot:hover {
     color: var(--foreground);
     text-decoration: underline;
   }
@@ -189,6 +191,17 @@
     .auth-back,
     .auth-swap .link {
       min-height: 44px;
+    }
+    /* The touch floor makes this link 44px tall; the negative margin keeps that hit area without pushing the
+       password field 20px further from its label than the email field sits from its own. */
+    .auth-lbl {
+      align-items: center;
+    }
+    .link.auth-forgot {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      margin-block: -12px;
     }
   }
 }

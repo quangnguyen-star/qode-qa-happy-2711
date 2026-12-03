@@ -26,6 +26,25 @@ const SCOPE = "details";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const TITLE_REQUIRED = "Title is required";
+// Full screen is a reading preference, so it is remembered per browser rather than per todo.
+const FULL_KEY = "todo-panel:full";
+
+function readFull(): boolean {
+  try {
+    return localStorage.getItem(FULL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeFull(on: boolean) {
+  try {
+    if (on) localStorage.setItem(FULL_KEY, "1");
+    else localStorage.removeItem(FULL_KEY);
+  } catch {
+    // private mode or blocked storage: the choice lasts for this page only
+  }
+}
 
 export const todoDetailKey = (id: string) => ["todo", id] as const;
 export const todoThreadKey = (id: string) => ["todo", id, "thread"] as const;
@@ -154,10 +173,14 @@ function PanelBody({
   todo,
   onClose,
   flushRef,
+  full,
+  onToggleFull,
 }: {
   todo: TodoDetail;
   onClose: () => void;
   flushRef: MutableRefObject<() => Promise<boolean>>;
+  full: boolean;
+  onToggleFull: () => void;
 }) {
   const queryClient = useQueryClient();
   const readOnly = todo.access === "shared";
@@ -191,6 +214,73 @@ function PanelBody({
     }
   }
 
+  const title = <TitleField todo={todo} onSave={(t) => saving("title", () => api.setTodoTitle(todo.id, t))()} />;
+  const note = (
+    <NoteEditor
+      key={`${todo.id}:${todo.note ?? ""}`}
+      todo={todo}
+      scope={SCOPE}
+      onSave={(n) => saving("note", () => api.setTodoNote(todo.id, n))()}
+    />
+  );
+  const stage = <StageField todo={todo} onSave={(stageId) => saving("stage", () => api.setTodoStage(todo.id, stageId))()} />;
+  const priority = (
+    <Section label="Priority">
+      <PriorityIcon todoId={todo.id} title={todo.title} priority={todo.priority} scope={SCOPE} showLabel />
+    </Section>
+  );
+  const tags = (
+    <Section label="Tags">
+      <TagEditor title={todo.title} tags={todo.tags ?? []} scope={SCOPE} onChange={(next) => void saveTags(next)} />
+    </Section>
+  );
+  const schedule = (
+    <Section label="Schedule and effort">
+      <PlanningFields
+        todo={todo}
+        scope={SCOPE}
+        quietSaveErrors
+        onSave={(patch: PlanningPatch) => saving("planning", () => api.setTodoDates(todo.id, patch))()}
+      />
+    </Section>
+  );
+  const subtasks = (
+    <Section label="Subtasks">
+      {readOnly ? (
+        <ul data-testid={`todo-panel-subtasks-${todo.id}`} className="m-0 flex list-none flex-col gap-1 break-words p-0 text-sm">
+          {(todo.subtasks ?? []).map((st) => (
+            <li key={st.id} className={st.done ? DONE_CLASS : ""}>
+              {st.title}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Subtasks todoId={todo.id} todoTitle={`${todo.title} in ${SCOPE}`} />
+      )}
+    </Section>
+  );
+  const attachments = (
+    <Section label="Attachments">
+      <Attachments todoId={todo.id} attachments={todo.attachments ?? []} scope={SCOPE} onChange={() => void refresh()} />
+    </Section>
+  );
+  const progress = (
+    <Section label="Progress">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <DueChip todo={todo} />
+        <span data-testid={`todo-panel-actual-end-${todo.id}`}>
+          Actual end: {formatDate(todo.endDate) || "Not finished"}
+        </span>
+        <span data-testid={`todo-panel-annotations-${todo.id}`}>Annotations: {todo.annotationCount}</span>
+      </div>
+    </Section>
+  );
+  const thread = (
+    <section data-testid={THREAD_MOUNT_TESTID} aria-label="Thread" className="tp-thread">
+      <TodoThread todoId={todo.id} access={todo.access} />
+    </section>
+  );
+
   return (
     <PanelSaveProvider value={register}>
       <header className="tp-head">
@@ -200,9 +290,27 @@ function PanelBody({
             {readOnly && status === "idle" ? "" : STATUS_TEXT[status]}
           </span>
         </div>
-        <Button type="button" variant="ghost" size="icon" data-testid="todo-panel-close" aria-label="Close details" title="Close" onClick={onClose}>
-          <Icon name="close" size={16} />
-        </Button>
+        <div className="tp-head-actions">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            data-testid="todo-panel-full"
+            className="tp-full-toggle"
+            aria-label="Full screen"
+            aria-pressed={full}
+            title={full ? "Exit full screen" : "Full screen"}
+            onClick={async () => {
+              // The layouts mount the fields afresh, so a draft in progress is saved first.
+              if (await flushAll()) onToggleFull();
+            }}
+          >
+            <Icon name={full ? "close_fullscreen" : "open_in_full"} size={16} />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" data-testid="todo-panel-close" aria-label="Close details" title="Close" onClick={onClose}>
+            <Icon name="close" size={16} />
+          </Button>
+        </div>
       </header>
       {status === "error" && (
         <div role="alert" data-testid="todo-panel-save-error" className="flex items-center justify-between gap-2 text-sm text-[var(--color-destructive)]">
@@ -217,58 +325,43 @@ function PanelBody({
           Shared with you. Read-only.
         </p>
       )}
-      <fieldset disabled={readOnly} className="tp-fields">
-        <TitleField todo={todo} onSave={(title) => saving("title", () => api.setTodoTitle(todo.id, title))()} />
-        <NoteEditor
-          key={`${todo.id}:${todo.note ?? ""}`}
-          todo={todo}
-          scope={SCOPE}
-          onSave={(note) => saving("note", () => api.setTodoNote(todo.id, note))()}
-        />
-        <StageField todo={todo} onSave={(stageId) => saving("stage", () => api.setTodoStage(todo.id, stageId))()} />
-        <Section label="Priority">
-          <PriorityIcon todoId={todo.id} title={todo.title} priority={todo.priority} scope={SCOPE} showLabel />
-        </Section>
-        <Section label="Tags">
-          <TagEditor title={todo.title} tags={todo.tags ?? []} scope={SCOPE} onChange={(tags) => void saveTags(tags)} />
-        </Section>
-        <Section label="Schedule and effort">
-          <PlanningFields
-            todo={todo}
-            scope={SCOPE}
-            quietSaveErrors
-            onSave={(patch: PlanningPatch) => saving("planning", () => api.setTodoDates(todo.id, patch))()}
-          />
-        </Section>
-        <Section label="Subtasks">
-          {readOnly ? (
-            <ul data-testid={`todo-panel-subtasks-${todo.id}`} className="m-0 flex list-none flex-col gap-1 break-words p-0 text-sm">
-              {(todo.subtasks ?? []).map((s) => (
-                <li key={s.id} className={s.done ? DONE_CLASS : ""}>
-                  {s.title}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Subtasks todoId={todo.id} todoTitle={`${todo.title} in ${SCOPE}`} />
-          )}
-        </Section>
-        <Section label="Attachments">
-          <Attachments todoId={todo.id} attachments={todo.attachments ?? []} scope={SCOPE} onChange={() => void refresh()} />
-        </Section>
-      </fieldset>
-      <Section label="Progress">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <DueChip todo={todo} />
-          <span data-testid={`todo-panel-actual-end-${todo.id}`}>
-            Actual end: {formatDate(todo.endDate) || "Not finished"}
-          </span>
-          <span data-testid={`todo-panel-annotations-${todo.id}`}>Annotations: {todo.annotationCount}</span>
+      {full ? (
+        <div className="tp-full">
+          <div className="tp-col">
+            <fieldset disabled={readOnly} className="tp-fields">
+              {title}
+              {note}
+              {subtasks}
+              {attachments}
+            </fieldset>
+            {thread}
+          </div>
+          <div className="tp-col tp-col-side">
+            <fieldset disabled={readOnly} className="tp-fields">
+              {stage}
+              {priority}
+              {tags}
+              {schedule}
+            </fieldset>
+            {progress}
+          </div>
         </div>
-      </Section>
-      <section data-testid={THREAD_MOUNT_TESTID} aria-label="Thread" className="tp-thread">
-        <TodoThread todoId={todo.id} access={todo.access} />
-      </section>
+      ) : (
+        <>
+          <fieldset disabled={readOnly} className="tp-fields">
+            {title}
+            {note}
+            {stage}
+            {priority}
+            {tags}
+            {schedule}
+            {subtasks}
+            {attachments}
+          </fieldset>
+          {progress}
+          {thread}
+        </>
+      )}
     </PanelSaveProvider>
   );
 }
@@ -311,6 +404,13 @@ export function TodoPanel() {
 
   const panelRef = useRef<HTMLElement>(null);
   const flushRef = useRef<() => Promise<boolean>>(async () => true);
+  const [full, setFull] = useState(readFull);
+  const toggleFull = useCallback(() => {
+    setFull((on) => {
+      writeFull(!on);
+      return !on;
+    });
+  }, []);
 
   // Close only once pending edits are saved; a failed save keeps the panel open with its error and Retry.
   const requestClose = useCallback(async () => {
@@ -370,7 +470,7 @@ export function TodoPanel() {
       tabIndex={-1}
       data-testid="todo-panel"
       onKeyDown={trapFocus}
-      className="todo-panel"
+      className={full ? "todo-panel is-full" : "todo-panel"}
     >
       {detail.isLoading ? (
         <div role="status" aria-busy="true" aria-label="Loading todo details" className="space-y-4">
@@ -396,7 +496,13 @@ export function TodoPanel() {
           </Button>
         </div>
       ) : (
-        <PanelBody todo={detail.data} onClose={() => void requestClose()} flushRef={flushRef} />
+        <PanelBody
+          todo={detail.data}
+          onClose={() => void requestClose()}
+          flushRef={flushRef}
+          full={full}
+          onToggleFull={toggleFull}
+        />
       )}
     </aside>
   );
