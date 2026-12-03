@@ -18,10 +18,14 @@
   z-index: 1;
 }
 
+/* Both cards share the taller one's height (stretch), and the pair sits centred in the screen. Without
+   align-content the wrapped flex line filled the whole screen height, so on a tall window both cards stretched to
+   it and left large empty bands above and below their content. */
 .auth-wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+  align-content: center;
   justify-content: center;
   gap: 20px;
   box-sizing: border-box;

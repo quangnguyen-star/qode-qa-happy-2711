@@ -333,6 +333,35 @@ test("the panel follows the design: icon-only close, the section headings in ord
   expect(row).toContainElement(screen.getByTestId("todo-panel-annotations-t1"));
 });
 
+test("full screen splits content and settings into two columns, keeps an edit, and is remembered", async () => {
+  window.localStorage.removeItem("todo-panel:full");
+  window.history.replaceState(null, "", "/?todo=t1");
+  stubFetch((p) => (p === "/api/stages" ? ok(stages) : ok(detail())));
+  const first = renderApp();
+  await screen.findByDisplayValue("Write report");
+  const toggle = screen.getByRole("button", { name: "Full screen" });
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(toggle);
+  const panel = screen.getByTestId("todo-panel");
+  expect(panel).toHaveClass("is-full");
+  expect(toggle).toHaveAttribute("aria-pressed", "true");
+  const [content, settings] = Array.from(panel.querySelectorAll(".tp-col"));
+  const headings = (el: Element) => Array.from(el.querySelectorAll("h3")).map((h) => h.textContent);
+  expect(headings(content)).toEqual(["Subtasks", "Attachments", "Thread"]);
+  expect(headings(settings)).toEqual(["Priority", "Tags", "Schedule and effort", "Progress"]);
+  expect(content).toContainElement(screen.getByLabelText("Title in details"));
+  expect(settings).toContainElement(screen.getByLabelText("Stage in details"));
+  expect(window.localStorage.getItem("todo-panel:full")).toBe("1");
+  first.unmount();
+
+  renderApp();
+  await screen.findByDisplayValue("Write report");
+  expect(screen.getByTestId("todo-panel")).toHaveClass("is-full");
+  await userEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  expect(screen.getByTestId("todo-panel")).not.toHaveClass("is-full");
+  expect(window.localStorage.getItem("todo-panel:full")).toBeNull();
+});
+
 test("deleting a comment asks first; Escape answers the dialog and leaves the panel open", async () => {
   window.history.replaceState(null, "", "/?todo=t1");
   const comment = {

@@ -22,7 +22,9 @@ import {
   ListChecks,
   Lock,
   LogOut,
+  Maximize2,
   Menu,
+  Minimize2,
   MoreHorizontal,
   Network,
   Palette,
@@ -96,6 +98,8 @@ const GLYPHS = {
   format_italic: Italic,
   link: Link,
   format_list_bulleted: List,
+  open_in_full: Maximize2,
+  close_fullscreen: Minimize2,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof GLYPHS;

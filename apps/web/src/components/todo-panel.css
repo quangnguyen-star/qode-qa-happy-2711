@@ -38,6 +38,12 @@
   justify-content: space-between;
   gap: 8px;
 }
+.tp-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
 .tp-title {
   margin: 0;
   font-size: 16px;
@@ -209,6 +215,74 @@
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+}
+
+/* Full screen: the same sheet across the whole window, the todo's content on the left and its settings on the right,
+   so a long description and thread read at a comfortable measure. The sheet keeps the panel's surface; only its
+   footprint and the column split change. */
+.todo-panel.is-full {
+  left: 0;
+  width: auto;
+  max-width: none;
+  padding: 20px clamp(16px, 4vw, 48px) 32px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.todo-panel.is-full > * {
+  width: 100%;
+  max-width: 1040px;
+  margin-inline: auto;
+}
+.todo-panel.is-full .tp-title {
+  font-size: 18px;
+}
+.tp-full {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+  gap: 40px;
+}
+.tp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.tp-col > * {
+  flex: none;
+}
+/* The settings column stays in view while the content column scrolls. */
+.tp-col-side {
+  position: sticky;
+  top: 0;
+  padding: 16px;
+  border-radius: var(--R);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+.tp-full .tp-col:first-child .note-view-body {
+  min-height: 96px;
+}
+
+@media (max-width: 899px) {
+  .tp-full-toggle {
+    display: none;
+  }
+  .todo-panel.is-full {
+    top: auto;
+    left: 0;
+    max-height: 80%;
+    padding: 16px;
+    border-radius: 16px 16px 0 0;
+  }
+  .tp-full {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .tp-col-side {
+    position: static;
+    padding: 0;
+    background: none;
+  }
 }
 
 @media (max-width: 899px) {
