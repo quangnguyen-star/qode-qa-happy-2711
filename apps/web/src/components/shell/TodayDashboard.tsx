@@ -226,56 +226,58 @@ export function TodayDashboard({ todos, group = "todos", scrolled = false, under
   const stats = todayStats(todos, now);
 
   return (
-    <section ref={bandRef} className={under ? "band under" : "band"} aria-label="Today" data-testid="today-dashboard">
-      <div className="band-head" data-open={open}>
-        <div className="band-title">
-          <h2 className="h band-h">Today</h2>
-          <Clock now={now} />
+    <div className={under ? "band-frame under" : "band-frame"}>
+      <section ref={bandRef} className={under ? "band under" : "band"} aria-label="Today" data-testid="today-dashboard">
+        <div className="band-head" data-open={open}>
+          <div className="band-title">
+            <h2 className="h band-h">Today</h2>
+            <Clock now={now} />
+          </div>
+          <Button variant="ghost" size="sm" data-testid="today-collapse" aria-expanded={open} aria-controls={open ? "today-body" : undefined} onClick={toggle}>
+            <Icon name={open ? "keyboard_arrow_up" : "keyboard_arrow_down"} size={16} />
+            {open ? "Collapse" : "Expand"}
+          </Button>
         </div>
-        <Button variant="ghost" size="sm" data-testid="today-collapse" aria-expanded={open} aria-controls={open ? "today-body" : undefined} onClick={toggle}>
-          <Icon name={open ? "keyboard_arrow_up" : "keyboard_arrow_down"} size={16} />
-          {open ? "Collapse" : "Expand"}
-        </Button>
-      </div>
-      {open && (
-        <div id="today-body" className="band-body">
-          <Calendar todos={todos} now={now} />
-          <div className="dbox band-stats">
-            <Ring stats={stats} />
-            <div className="band-figures">
-              <div className="band-tiles">
-                <div className="band-tile">
-                  <div className="band-tile-l" data-tone="over">
-                    Overdue
+        {open && (
+          <div id="today-body" className="band-body">
+            <Calendar todos={todos} now={now} />
+            <div className="dbox band-stats">
+              <Ring stats={stats} />
+              <div className="band-figures">
+                <div className="band-tiles">
+                  <div className="band-tile">
+                    <div className="band-tile-l" data-tone="over">
+                      Overdue
+                    </div>
+                    <div className="band-tile-v" data-testid="stat-overdue">
+                      {stats.overdue}
+                    </div>
                   </div>
-                  <div className="band-tile-v" data-testid="stat-overdue">
-                    {stats.overdue}
+                  <div className="band-tile">
+                    <div className="band-tile-l" data-tone="today">
+                      Due today
+                    </div>
+                    <div className="band-tile-v" data-testid="stat-today">
+                      {stats.dueToday}
+                    </div>
+                  </div>
+                  <div className="band-tile" title="Sum of Planned effort (h) on todos that are not done">
+                    <div className="band-tile-l">Effort left</div>
+                    <div className="band-tile-v">
+                      <span data-testid="stat-effort">
+                        {stats.effortLeft}
+                        <span className="band-unit">h</span>
+                      </span>
+                    </div>
+                    <div className="band-tile-s">of {stats.planned} h planned</div>
                   </div>
                 </div>
-                <div className="band-tile">
-                  <div className="band-tile-l" data-tone="today">
-                    Due today
-                  </div>
-                  <div className="band-tile-v" data-testid="stat-today">
-                    {stats.dueToday}
-                  </div>
-                </div>
-                <div className="band-tile" title="Sum of Planned effort (h) on todos that are not done">
-                  <div className="band-tile-l">Effort left</div>
-                  <div className="band-tile-v">
-                    <span data-testid="stat-effort">
-                      {stats.effortLeft}
-                      <span className="band-unit">h</span>
-                    </span>
-                  </div>
-                  <div className="band-tile-s">of {stats.planned} h planned</div>
-                </div>
+                <StageBar segments={stageSegments(todos)} />
               </div>
-              <StageBar segments={stageSegments(todos)} />
             </div>
           </div>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </div>
   );
 }

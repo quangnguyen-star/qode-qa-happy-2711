@@ -1,43 +1,53 @@
 /* Today band of the whole-app design: a head row, then the calendar and the stats card. Ported from
-   docs/design/whole-app/Main.dc.html (.today, .today.under, .dbox, .cal, the band markup at 434-480). It is the first
-   child of AppShell's scrolling `.main`, sticky at its top, so the page scrolls under it; this file owns everything
-   inside and around it. .dbox itself is ui/blocks.css. */
+   docs/design/whole-app/Main.dc.html (.today, .today.under, .dbox, .cal, the band markup at 434-480). Its frame is the
+   first child of AppShell's scrolling `.main`, sticky at its top, so the page scrolls under it; this file owns
+   everything inside and around it. .dbox itself is ui/blocks.css. */
 
-.band {
+/* The frame is the sticky box: as wide as the band plus a --R strip on each side, so the two concave corners sit inside
+   its box instead of hanging outside the band's (an overflowing corner made the band scroll wider than it is). The
+   negative left margin keeps the band itself centred on the page column. It only carries the corners: clicks go to
+   the band, and pass through the strips to the page under it. */
+.band-frame {
   position: sticky;
   top: 0;
   z-index: 4;
   box-sizing: border-box;
-  width: min(880px, 100%);
-  margin: 0 auto 16px;
+  width: calc(min(880px, 100%) + 2 * var(--R));
+  margin: 0 0 16px calc((100% - min(880px, 100%)) / 2 - var(--R));
+  padding: 0 var(--R);
+  pointer-events: none;
+}
+.band {
+  box-sizing: border-box;
   padding: 10px 14px 14px;
   border-radius: 0 0 var(--R) var(--R);
   background: var(--background);
+  pointer-events: auto;
 }
 /* Concave corners: the band hangs from the top edge with a quarter-circle cut out beside each lower corner. */
-.band::before,
-.band::after {
+.band-frame::before,
+.band-frame::after {
   content: "";
   position: absolute;
   top: 0;
   width: var(--R);
   height: var(--R);
 }
-.band::before {
-  left: calc(var(--R) * -1);
+.band-frame::before {
+  left: 0;
   background: radial-gradient(circle at 0 100%, transparent calc(var(--R) - 0.5px), var(--background) var(--R));
 }
-.band::after {
-  right: calc(var(--R) * -1);
+.band-frame::after {
+  right: 0;
   background: radial-gradient(circle at 100% 100%, transparent calc(var(--R) - 0.5px), var(--background) var(--R));
 }
-:root[data-style="terminal"] .band::before,
-:root[data-style="terminal"] .band::after {
+:root[data-style="terminal"] .band-frame::before,
+:root[data-style="terminal"] .band-frame::after {
   display: none;
 }
 .band,
-.band::before,
-.band::after {
+.band-frame::before,
+.band-frame::after {
   transition: background 0.2s ease;
 }
 
@@ -84,7 +94,7 @@
   backdrop-filter: blur(18px) saturate(150%);
   filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.26)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.16));
 }
-.band.under::before {
+.band-frame.under::before {
   background: radial-gradient(
       circle at 0 100%,
       transparent calc(var(--R) - 1px),
@@ -96,7 +106,7 @@
   -webkit-mask: radial-gradient(circle at 0 100%, transparent calc(var(--R) - 1.5px), #000 calc(var(--R) - 1px));
   mask: radial-gradient(circle at 0 100%, transparent calc(var(--R) - 1.5px), #000 calc(var(--R) - 1px));
 }
-.band.under::after {
+.band-frame.under::after {
   background: radial-gradient(
       circle at 100% 100%,
       transparent calc(var(--R) - 1px),
@@ -108,15 +118,15 @@
   -webkit-mask: radial-gradient(circle at 100% 100%, transparent calc(var(--R) - 1.5px), #000 calc(var(--R) - 1px));
   mask: radial-gradient(circle at 100% 100%, transparent calc(var(--R) - 1.5px), #000 calc(var(--R) - 1px));
 }
-.band.under::before,
-.band.under::after {
+.band-frame.under::before,
+.band-frame.under::after {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 /* Terminal stays solid under the page: no gradient, blur, hairline or shadow. */
 :root[data-style="terminal"] .band.under,
-:root[data-style="terminal"] .band.under::before,
-:root[data-style="terminal"] .band.under::after {
+:root[data-style="terminal"] .band-frame.under::before,
+:root[data-style="terminal"] .band-frame.under::after {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background: var(--background);
@@ -128,7 +138,7 @@
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: 2px;
 }
-:root[data-focus] .band {
+:root[data-focus] .band-frame {
   display: none;
 }
 
@@ -342,12 +352,16 @@
    window there, so the sticky band pins to the top of the window. The ring and the figures stack so three tiles
    still fit a 390px screen. */
 @media (max-width: 899px) {
-  .band {
+  .band-frame {
     width: 100%;
+    margin-left: 0;
+    padding: 0;
+  }
+  .band {
     padding: 8px 12px;
   }
-  .band::before,
-  .band::after {
+  .band-frame::before,
+  .band-frame::after {
     display: none;
   }
   .band-stats {
