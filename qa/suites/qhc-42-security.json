@@ -1,0 +1,116 @@
+{
+  "_about": "Epic QHC-42 (Security): the code scan's fix tickets. QHC-50 made the tag list sort with a compare function (String.localeCompare) instead of the default code-unit order, so a tag that starts with an accented letter is listed among its alphabetical neighbours, not after every plain-ASCII tag. The list is what the Filters popover offers and what GET /api/tags returns.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-42-security",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-42-security",
+    "email": "qa+qhc-42-security@gomu.ai",
+    "tag": "QA RUN qhc-42-security"
+  },
+  "scenarios": [
+    {
+      "name": "The tag filter lists a user's tags in alphabetical order, accented ones included",
+      "tags": ["QHC-50", "AC-1", "happy-path", "tags", "sort"],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "tag a todo with zebra and apple, so the tags are stored out of order",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} tags one", "tags": ["ord-zebra", "ord-apple"] }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "tag a todo with an accented tag that the default code-unit order would put last",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} tags two", "tags": ["ord-éclair"] }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "tag a third todo with mango",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} tags three", "tags": ["ord-mango"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo list",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Filters control is shown, so the list has loaded",
+          "expected": { "kind": "visible", "target": { "by": "testid", "name": "filters-popover-toggle" } }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover, which offers a chip per tag",
+          "target": { "by": "testid", "name": "filters-popover-toggle" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the apple tag is offered as a filter chip",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "ord-apple", "exact": true } }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the accented tag is offered as a filter chip",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "ord-éclair", "exact": true } }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the mango tag is offered as a filter chip",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "ord-mango", "exact": true } }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the zebra tag is offered as a filter chip",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "ord-zebra", "exact": true } }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the tags the server lists for the signed-in user",
+          "method": "GET",
+          "api_path": "/api/tags",
+          "status": 200,
+          "capture": { "tags": "$" }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "keep this scenario's tags, in the order the server returned them, as one string",
+          "from_capture": "tags",
+          "expr": "[ .[] | select(startswith(\"ord-\")) ] | join(\",\")",
+          "capture": { "ordered_tags": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server lists the tags alphabetically, the accented one between apple and mango",
+          "expected": { "kind": "capture_equals", "capture_name": "ordered_tags", "value": "ord-apple,ord-éclair,ord-mango,ord-zebra" }
+        }
+      ]
+    }
+  ]
+}
