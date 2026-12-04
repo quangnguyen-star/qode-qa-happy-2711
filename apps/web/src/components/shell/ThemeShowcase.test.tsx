@@ -29,7 +29,13 @@ const shell = () => (
     <p>Fields</p>
   </AuthShell>
 );
-const caption = () => screen.queryByTestId("showcase-caption")?.textContent ?? null;
+/** While the tour runs, the dock marks its wallpaper and mode ("Dusk ridge, Dark"); null once it is stopped. */
+const caption = () => {
+  if (!screen.queryByRole("button", { name: "Stop the theme tour" })) return null;
+  const checked = (group: string) =>
+    screen.getByRole("radiogroup", { name: group }).querySelector('[aria-checked="true"]')?.getAttribute("aria-label");
+  return `${checked("Wallpaper")}, ${checked("Mode")}`;
+};
 const visibleLayer = () => document.querySelector(".sc-wp.on");
 
 beforeEach(resetRoot);
@@ -43,7 +49,7 @@ afterEach(() => {
 describe("theme tour", () => {
   it("starts on the first theme and paints it without saving it", () => {
     render(shell());
-    expect(caption()).toBe("Theme preview: Dusk, dark");
+    expect(caption()).toBe("Dusk ridge, Dark");
     expect(root).toHaveClass(SHOWCASE_CLASS, "wp-dusk", "dark");
     expect(visibleLayer()).toHaveClass("wp-dusk");
     expect(window.localStorage.getItem(CACHE_KEY)).toBeNull();
@@ -55,13 +61,13 @@ describe("theme tour", () => {
     act(() => {
       vi.advanceTimersByTime(SHOWCASE_INTERVAL_MS);
     });
-    expect(caption()).toBe("Theme preview: Autumn Glass, dark");
+    expect(caption()).toBe("Larch valley, Dark");
     expect(visibleLayer()).toHaveClass("wp-larch");
     expect(root).toHaveClass("wp-larch");
     act(() => {
       vi.advanceTimersByTime(SHOWCASE_INTERVAL_MS * 4);
     });
-    expect(caption()).toBe("Theme preview: Blush, light");
+    expect(caption()).toBe("Blush peaks, Light");
     expect(root).not.toHaveClass("dark");
     expect(window.localStorage.getItem(CACHE_KEY)).toBeNull();
   });
@@ -73,13 +79,14 @@ describe("theme tour", () => {
     act(() => {
       vi.advanceTimersByTime(SHOWCASE_INTERVAL_MS * 3);
     });
-    expect(caption()).toBe("Theme preview: Dusk, dark");
+    expect(caption()).toBe("Dusk ridge, Dark");
   });
 
-  it("does not run under reduced motion", () => {
+  it("does not run under reduced motion, and the dock offers no play button", () => {
     reducedMotion();
     render(shell());
     expect(caption()).toBeNull();
+    expect(screen.queryByRole("button", { name: "Play the theme tour" })).toBeNull();
     expect(document.querySelector(".sc-wp")).toBeNull();
     expect(root).not.toHaveClass(SHOWCASE_CLASS);
   });
@@ -101,19 +108,15 @@ describe("theme tour", () => {
   });
 });
 
-describe("Make it yours", () => {
-  it("offers the eight wallpapers, the modes, the styles and three demo todos", () => {
+describe("the lock screen's dock", () => {
+  it("offers the eight wallpapers, the modes, the styles and the tour's pause", () => {
     render(shell());
     expect(screen.getAllByRole("radio", { name: /./ }).length).toBeGreaterThanOrEqual(8 + 3 + 4);
     expect(screen.getByRole("radiogroup", { name: "Wallpaper" }).children).toHaveLength(8);
     expect(screen.getByRole("radiogroup", { name: "Mode" }).children).toHaveLength(3);
     expect(screen.getByRole("radiogroup", { name: "Style" }).children).toHaveLength(4);
-    const todos = screen.getAllByRole("checkbox");
-    expect(todos).toHaveLength(3);
-    expect(todos[2]).toBeChecked();
-    fireEvent.click(todos[0]);
-    expect(todos[0]).toBeChecked();
-    expect(screen.queryByRole("button", { name: "Go back to the theme tour" })).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "Appearance" })).toContainElement(screen.getByRole("button", { name: "Stop the theme tour" }));
+    expect(screen.queryByRole("button", { name: "Play the theme tour" })).toBeNull();
   });
 
   it("a pick stops the tour, applies the look on top of the toured theme and keeps it on this device only", () => {
@@ -132,12 +135,22 @@ describe("Make it yours", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("Go back to the theme tour resumes it", () => {
+  it("pause stops the tour without saving anything, and play resumes it", () => {
+    render(shell());
+    fireEvent.click(screen.getByRole("button", { name: "Stop the theme tour" }));
+    expect(caption()).toBeNull();
+    expect(root).not.toHaveClass(SHOWCASE_CLASS);
+    expect(window.localStorage.getItem(CACHE_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Play the theme tour" }));
+    expect(caption()).toBe("Dusk ridge, Dark");
+  });
+
+  it("play resumes the tour after a pick, and the pick stays saved", () => {
     render(shell());
     fireEvent.click(screen.getByRole("radio", { name: "Glass" }));
     expect(caption()).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Go back to the theme tour" }));
-    expect(caption()).toMatch(/^Theme preview: /);
+    fireEvent.click(screen.getByRole("button", { name: "Play the theme tour" }));
+    expect(caption()).not.toBeNull();
     expect(root).toHaveClass(SHOWCASE_CLASS);
     expect(readCache()?.style).toBe("glass");
   });

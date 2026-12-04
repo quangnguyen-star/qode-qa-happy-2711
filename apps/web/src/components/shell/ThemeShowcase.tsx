@@ -15,8 +15,8 @@ import { THEMES, type ThemeEntry, type WallpaperKey } from "@/lib/wallpapers";
  * The signed-out look (Main.dc.html 1362-1406, 1611-1612). While nobody is signed in and the visitor has not picked
  * anything, the screen tours the eight themes: one every 9 seconds, skipped while the tab is hidden, the wallpaper
  * crossfading between two layers over 1.4s. The tour only paints; it never writes the cache, so it is never the
- * visitor's saved look. A pick in "Make it yours" stops the tour and is kept on this device only: there is no session,
- * so nothing is sent to the server.
+ * visitor's saved look. A pick in the lock screen's dock stops the tour and is kept on this device only: there is no
+ * session, so nothing is sent to the server. The dock's play button stops and restarts the tour.
  */
 
 export const SHOWCASE_INTERVAL_MS = 9_000;
@@ -56,11 +56,6 @@ function tourLook(look: Appearance, theme: ThemeEntry): Appearance {
   return { ...look, wallpaper: theme.wall, seed: PRESET_SEEDS[theme.wall], mode: theme.mode, theme: theme.key };
 }
 
-/** "Theme preview: Blush, light". */
-export function showcaseCaption(theme: ThemeEntry): string {
-  return `Theme preview: ${theme.name.replace(" (light)", "")}, ${theme.mode}`;
-}
-
 function useReducedMotion(): boolean {
   const [calm, setCalm] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
   useEffect(() => {
@@ -80,7 +75,10 @@ export interface SignedOutLook {
   touring: ThemeEntry | null;
   tour: Tour;
   paused: boolean;
+  /** False under reduced motion: the tour never runs, so the dock offers no play button. */
+  canTour: boolean;
   pick(patch: LookPatch): void;
+  stop(): void;
   resume(): void;
 }
 
@@ -142,9 +140,10 @@ export function useSignedOutLook(): SignedOutLook {
     [look, touring],
   );
 
+  const stop = useCallback(() => setPaused(true), []);
   const resume = useCallback(() => setPaused(false), []);
 
-  return { look, touring, tour, paused, pick, resume };
+  return { look, touring, tour, paused, canTour: !calm, pick, stop, resume };
 }
 
 /** The two wallpaper layers the tour crossfades between; the visible one carries `on`. */

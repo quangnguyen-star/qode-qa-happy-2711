@@ -74,19 +74,23 @@ test("switching modes swaps the copy and resets errors", async () => {
   expect(screen.getByTestId("email").getAttribute("aria-invalid")).toBeNull();
 });
 
-test("the form is the content of the shell's card, capped at 400px, with no card of its own", () => {
+test("the form is the content of the shell's card, with no card of its own and no line under the heading", () => {
   setup("login");
   const card = screen.getByTestId("auth-card");
   expect(card.classList.contains("card")).toBe(false);
   expect(card.closest(".card")).toBeNull();
   expect(card.classList.contains("auth-form")).toBe(true);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome back");
-  expect(screen.getByText("Log in to pick up where you left off.")).toBeTruthy();
+  expect(screen.queryByText("Log in to pick up where you left off.")).toBeNull();
   expect(screen.getByTestId("submit").textContent).toBe("Log in");
 });
 
-test("both fields carry a persistent visible label and the right autocomplete", () => {
+test("both fields carry a screen-reader label, a placeholder naming the field, and the right autocomplete", () => {
   setup("login");
+  expect(screen.getByText("Email", { selector: "label" }).classList.contains("sr-only")).toBe(true);
+  expect(screen.getByText("Password", { selector: "label" }).classList.contains("sr-only")).toBe(true);
+  expect(screen.getByTestId("email").getAttribute("placeholder")).toBe("Email");
+  expect(screen.getByTestId("password").getAttribute("placeholder")).toBe("Password");
   expect(screen.getByLabelText("Email")).toBe(screen.getByTestId("email"));
   expect(screen.getByLabelText("Password")).toBe(screen.getByTestId("password"));
   expect(screen.getByTestId("email").getAttribute("autocomplete")).toBe("email");
@@ -99,14 +103,17 @@ test("sign up keeps the new-password autocomplete", () => {
   expect(screen.getByTestId("password").getAttribute("autocomplete")).toBe("new-password");
 });
 
-test("login offers Forgot password on the password label row and a footer link to Sign up", () => {
+test("login submits with the arrow inside the password field, and offers Forgot password and Sign up under the form", () => {
   setup("login");
+  const submit = screen.getByTestId("submit");
+  expect(submit.closest(".af-pw")).toContainElement(screen.getByTestId("password"));
+  expect(submit.getAttribute("type")).toBe("submit");
   const forgot = screen.getByRole("link", { name: "Forgot password?" });
   expect(forgot.getAttribute("href")).toBe("/login?forgot=1");
-  expect(forgot.closest(".auth-lbl")?.querySelector("label")?.textContent).toBe("Password");
+  expect(forgot.closest(".af-links")).toBeTruthy();
   const link = screen.getByRole("link", { name: "Sign up" });
   expect(link.getAttribute("href")).toBe("/signup");
-  expect(link.closest("p")?.textContent).toBe("No account yet? Sign up");
+  expect(link.closest(".af-swap")?.textContent).toBe("No account yet?Sign up");
   expect(screen.getByTestId("submit").textContent).toBe("Log in");
   expect(screen.queryByTestId("confirm-password")).toBeNull();
 });
@@ -120,12 +127,12 @@ test("the Forgot password link carries the internal destination through", () => 
 test("sign up has no Forgot password and its footer links to Log in", () => {
   setup("signup");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Create your account");
-  expect(screen.getByText("Your todos, lists and theme, in one place.")).toBeTruthy();
+  expect(screen.getByTestId("password").getAttribute("placeholder")).toBe("Password, 8+ characters");
   expect(screen.getByTestId("submit").textContent).toBe("Create account");
   expect(screen.queryByRole("link", { name: "Forgot password?" })).toBeNull();
   const link = screen.getByRole("link", { name: "Log in" });
   expect(link.getAttribute("href")).toBe("/login");
-  expect(link.closest("p")?.textContent).toBe("Already have an account? Log in");
+  expect(link.closest(".af-swap")?.textContent).toBe("Already have an account?Log in");
 });
 
 test("sign up asks to confirm the password, with the new-password autocomplete and the shared eye", async () => {
@@ -163,7 +170,8 @@ test("Forgot password swaps in the reset form and Back to log in returns to the 
   setup("login");
   await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Reset your password");
-  expect(screen.getByText("Enter your email and we'll send you a link to set a new one.")).toBeTruthy();
+  expect(screen.getByTestId("email").getAttribute("placeholder")).toBe("Your account email");
+  expect(screen.getByRole("button", { name: "Send reset link" }).closest(".af-pw")).toContainElement(screen.getByTestId("email"));
   expect(document.title).toBe("Reset your password - qa-happy-2711");
   await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
   expect(screen.getByText("Email is required")).toBeTruthy();
@@ -173,11 +181,12 @@ test("Forgot password swaps in the reset form and Back to log in returns to the 
   expect(screen.getByTestId("password")).toBeTruthy();
 });
 
-test("the stylesheet keeps the eye button a 44px hit area on coarse pointers and moves the form out of account.css", () => {
+test("the stylesheet keeps the eye and the arrow 44px hit areas on coarse pointers and moves the form out of account.css", () => {
   const dir = dirname(fileURLToPath(import.meta.url));
   const form = readFileSync(resolve(dir, "auth-form.css"), "utf8");
   const account = readFileSync(resolve(dir, "account.css"), "utf8");
   expect(form).toMatch(/@media \(pointer: coarse\)[^{]*\{[\s\S]*?\.af-eye\s*\{[^}]*width: 44px[^}]*min-height: 44px/);
-  expect(form).toMatch(/\.auth-form\s*\{[^}]*max-width: 400px/);
+  expect(form).toMatch(/@media \(pointer: coarse\)[^{]*\{[\s\S]*?\.af-go\s*\{[^}]*width: 44px[^}]*height: 44px/);
+  expect(form).toMatch(/\.auth-form \.inp\s*\{[^}]*border-radius: 999px/);
   expect(account).not.toMatch(/\.auth-form|\.pw-row/);
 });

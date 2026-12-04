@@ -30,18 +30,19 @@ afterEach(() => {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 describe("AuthShell form", () => {
-  it("is the default state and puts the children in the card, after the brand row", () => {
+  it("is the default state: a lock screen with the children in the card, under the app's mark", () => {
     render(
       <AuthShell>
         <form aria-label="Log in" />
       </AuthShell>,
     );
     const card = screen.getByTestId("auth-form-region");
-    expect(card).toHaveClass("auth-card");
+    expect(card).toHaveClass("lk-card");
     expect(card).toContainElement(screen.getByRole("form", { name: "Log in" }));
-    expect(card.firstElementChild).toHaveClass("auth-brand");
-    expect(card.firstElementChild).toHaveTextContent("qa-happy-2711");
-    expect(screen.getByRole("main")).toHaveClass("main");
+    expect(card.firstElementChild).toHaveClass("lk-avatar");
+    expect(card.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("main")).toHaveClass("main", "lock");
+    expect(screen.getByRole("main")).toContainElement(screen.getByTestId("lock-dock"));
     expect(screen.getByTestId("auth-shell")).toHaveAttribute("data-state", "form");
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -55,7 +56,7 @@ describe("AuthShell form", () => {
     expect(screen.getByTestId("auth-form-region")).toHaveTextContent("Fields");
   });
 
-  it("keeps the frame: a rail with only the logo and the clock, and the wallpaper screen", () => {
+  it("keeps the frame: a rail with only the logo, its clock moved to the lock screen, and the wallpaper screen", () => {
     render(
       <AuthShell>
         <p>Fields</p>
@@ -65,11 +66,12 @@ describe("AuthShell form", () => {
     expect(rail).toHaveClass("rail");
     expect(rail.querySelectorAll("a, button")).toHaveLength(0);
     expect(screen.queryByRole("navigation")).toBeNull();
+    expect(rail).not.toContainElement(screen.getByTestId("auth-clock"));
     expect(screen.getByTestId("auth-backdrop")).toHaveClass("screen");
     expect(screen.getByTestId("auth-shell")).toHaveClass("desk");
   });
 
-  it("shows the hours and minutes in the rail, outside every live region", () => {
+  it("shows the hours and minutes large on the lock screen, and the date, outside every live region", () => {
     vi.useFakeTimers({ now: new Date(2026, 10, 30, 9, 41, 30) });
     render(
       <AuthShell>
@@ -77,8 +79,10 @@ describe("AuthShell form", () => {
       </AuthShell>,
     );
     const clock = screen.getByTestId("auth-clock");
+    expect(clock).toHaveClass("lk-time");
     expect(clock).toHaveAttribute("aria-label", "09:41");
-    expect(clock).toHaveTextContent("0941");
+    expect(clock).toHaveTextContent("09:41");
+    expect(screen.getByTestId("lock-date")).toHaveTextContent("Monday, November 30");
     expect(clock.closest(LIVE)).toBeNull();
     expect(clock.querySelector(LIVE)).toBeNull();
   });
@@ -114,10 +118,10 @@ describe("AuthShell opening", () => {
     expect(screen.getByTestId("auth-shell")).toHaveAttribute("data-state", "opening");
   });
 
-  it("shows no form region, playground, retry or other sign-in content while the check is pending", () => {
+  it("shows no form region, dock, retry or other sign-in content while the check is pending", () => {
     render(<AuthShell state="opening" />);
     expect(screen.queryByTestId("auth-form-region")).toBeNull();
-    expect(screen.queryByTestId("auth-playground")).toBeNull();
+    expect(screen.queryByTestId("lock-dock")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -150,10 +154,11 @@ describe("AuthShell connection", () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it("shows no form region and no playground", () => {
+  it("shows no form region and no dock, and keeps the clock in the rail", () => {
     render(<AuthShell state="connection" onRetry={() => {}} />);
     expect(screen.queryByTestId("auth-form-region")).toBeNull();
-    expect(screen.queryByTestId("auth-playground")).toBeNull();
+    expect(screen.queryByTestId("lock-dock")).toBeNull();
+    expect(screen.getByTestId("auth-rail")).toContainElement(screen.getByTestId("auth-clock"));
   });
 });
 
@@ -200,10 +205,10 @@ describe("auth.css", () => {
     expect(card).toMatch(/box-shadow: 0 18px 40px -16px/);
   });
 
-  it("lays the card and the playground side by side, the playground below under 900px", () => {
-    expect(css).toMatch(/\.auth-wrap\s*{[^}]*flex-wrap: wrap;[^}]*align-items: stretch;[^}]*gap: 20px;[^}]*padding: 32px 0;/);
-    expect(css).toMatch(/\.pg-play\s*{[^}]*width: min\(360px, 100%\);[^}]*color-mix\(in srgb, var\(--background\) 82%, transparent\);[^}]*blur\(18px\)/);
-    expect(css).toMatch(/@media \(max-width: 899px\)\s*{\s*\.pg-play\s*{\s*order: 2;/);
+  it("gives the lock card and the dock the design's frosted surface, the dock at the bottom of the screen", () => {
+    expect(css).toMatch(/\.lk-card\s*{[^}]*width: min\(372px, 100%\);[^}]*border-radius: 30px;[^}]*color-mix\(in srgb, var\(--background\) 86%, transparent\);[^}]*blur\(22px\)/);
+    expect(css).toMatch(/\.lk-dock\s*{[^}]*position: absolute;[^}]*bottom: 24px;[^}]*blur\(22px\)/);
+    expect(css).toMatch(/@media \(max-width: 899px\)\s*{\s*\.lk-hide-sm\s*{\s*display: none;/);
   });
 
   it("crossfades the tour layers over 1.4s and eases the colour tokens while the tour runs", () => {

@@ -132,13 +132,13 @@ test("signing out lands on the sign-in screen with Signed out and nothing of the
   await expect(page.locator("#main")).toHaveCount(1);
 });
 
-test("signed out, the card sits in the frame beside Make it yours, with the design's copy", async ({ page }) => {
+test("signed out, the card sits on the lock screen under the clock, above the dock, with the design's copy", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back");
-  await expect(page.getByText("Log in to pick up where you left off.")).toBeVisible();
   await expect(page.getByTestId("submit")).toHaveText("Log in");
   await expect(page.getByTestId("auth-rail")).toBeVisible();
-  await expect(page.getByTestId("auth-playground")).toBeVisible();
+  await expect(page.getByTestId("auth-clock")).toBeVisible();
+  await expect(page.getByTestId("lock-dock")).toBeVisible();
   await page.getByRole("link", { name: "Sign up" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your account");
   await expect(page.getByTestId("confirm-password")).toBeVisible();
@@ -173,10 +173,11 @@ test.describe("at 360px", () => {
         expect(size?.width).toBeGreaterThanOrEqual(43.5);
       }
 
-      // Under 900px the rail is a top row without the clock, and Make it yours goes below the card.
-      await expect(page.getByTestId("auth-clock")).toBeHidden();
-      const playground = await page.getByTestId("auth-playground").boundingBox();
-      expect(playground?.y ?? 0).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
+      // The lock screen's clock sits above the card, and the dock below it.
+      const clock = await page.getByTestId("auth-clock").boundingBox();
+      expect((clock?.y ?? 0) + (clock?.height ?? 0)).toBeLessThan(box?.y ?? 0);
+      const dock = await page.getByTestId("lock-dock").boundingBox();
+      expect(dock?.y ?? 0).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0));
     });
   }
 });

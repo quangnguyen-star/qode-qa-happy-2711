@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { AuthPlayground } from "./AuthPlayground";
-import { ShowcaseLayers, showcaseCaption, useSignedOutLook } from "./ThemeShowcase";
+import { LockDock } from "./LockDock";
+import { ShowcaseLayers, useSignedOutLook } from "./ThemeShowcase";
 import "./shell.css";
 import "./rail.css";
 import "./auth.css";
 
 /**
- * The signed-out views in the workspace's own frame (Main.dc.html 403-431, 929-966): a rail with only the logo and the
- * clock, and the wallpaper screen holding the sign-in card. Signed out, the card sits beside "Make it yours" and the
- * screen tours the themes (ThemeShowcase). A cached custom wallpaper is account data and is not requested here
- * (auth.css); the workspace restores it once /api/me confirms the session.
+ * The signed-out views in the workspace's own frame (Main.dc.html 445-473, 968-1014): a rail with only the logo, and the
+ * wallpaper screen. Signed out, the screen is a lock screen: a large clock and the date, the sign-in card under them,
+ * and a dock at the bottom to pick the look, while the screen tours the themes (ThemeShowcase). While the session check
+ * is pending or failed, the rail keeps its small clock and the screen holds a status card. A cached custom wallpaper is
+ * account data and is not requested here (auth.css); the workspace restores it once /api/me confirms the session.
  */
 export type AuthShellProps =
   /** The session check is pending. */
@@ -53,11 +54,8 @@ export function LogoMark({ size = 22 }: { size?: number }) {
   );
 }
 
-/** The rail with nobody signed in: the logo, the vertical name and the clock, and none of the account's controls. */
-function SignedOutRail() {
-  const now = useMinute();
-  const hours = pad(now.getHours());
-  const minutes = pad(now.getMinutes());
+/** The rail with nobody signed in: the logo, the vertical name and, unless the lock screen shows its own, the clock. */
+function SignedOutRail({ clock }: { clock: boolean }) {
   return (
     <aside className="rail auth-rail" aria-label="Rail" data-testid="auth-rail">
       <span className="rail-home auth-logo" aria-hidden="true">
@@ -68,11 +66,44 @@ function SignedOutRail() {
           {APP_NAME}
         </span>
       </div>
-      <div className="rail-clock" role="img" aria-label={`${hours}:${minutes}`} data-testid="auth-clock">
-        <span>{hours}</span>
-        <span className="rail-clock-min">{minutes}</span>
-      </div>
+      {clock && <RailClock />}
     </aside>
+  );
+}
+
+function RailClock() {
+  const now = useMinute();
+  const hours = pad(now.getHours());
+  const minutes = pad(now.getMinutes());
+  return (
+    <div className="rail-clock" role="img" aria-label={`${hours}:${minutes}`} data-testid="auth-clock">
+      <span>{hours}</span>
+      <span className="rail-clock-min">{minutes}</span>
+    </div>
+  );
+}
+
+/** The lock screen's clock and date ("Thursday, December 4"), outside every live region. */
+function LockClock() {
+  const now = useMinute();
+  const hours = pad(now.getHours());
+  const minutes = pad(now.getMinutes());
+  const date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  return (
+    <>
+      <div className="lk-time" role="img" aria-label={`${hours}:${minutes}`} data-testid="auth-clock">
+        <span aria-hidden="true">{hours}</span>
+        <span className="lk-colon" aria-hidden="true">
+          :
+        </span>
+        <span className="lk-mm" aria-hidden="true">
+          {minutes}
+        </span>
+      </div>
+      <p className="lk-date" data-testid="lock-date">
+        {date}
+      </p>
+    </>
   );
 }
 
@@ -87,25 +118,21 @@ function Brand() {
   );
 }
 
-/** Signed out: the theme tour behind, then "Make it yours" and the card. */
+/** Signed out: the theme tour behind, then the lock screen: clock, date, the card under the app's mark, the dock. */
 function SignedOutStage({ children }: { children: ReactNode }) {
-  const { look, touring, tour, paused, pick, resume } = useSignedOutLook();
+  const { look, touring, tour, canTour, pick, stop, resume } = useSignedOutLook();
   return (
     <>
       {touring && <ShowcaseLayers tour={tour} />}
-      <main id="main" tabIndex={-1} className="main auth-main focus:outline-none">
-        <div className="auth-wrap">
-          <AuthPlayground look={look} paused={paused} onPick={pick} onResume={resume} />
-          <div className="auth-card" data-testid="auth-form-region">
-            <Brand />
-            {children}
-            {touring && (
-              <p className="sc-name" aria-live="off" data-testid="showcase-caption">
-                {showcaseCaption(touring)}
-              </p>
-            )}
-          </div>
+      <main id="main" tabIndex={-1} className="main auth-main lock focus:outline-none">
+        <LockClock />
+        <div className="lk-card" data-testid="auth-form-region">
+          <span className="lk-avatar" aria-hidden="true">
+            <LogoMark size={30} />
+          </span>
+          {children}
         </div>
+        <LockDock look={look} touring={touring} canTour={canTour} onPick={pick} onStop={stop} onResume={resume} />
       </main>
     </>
   );
@@ -115,7 +142,7 @@ export function AuthShell(props: AuthShellProps) {
   const state = props.state ?? "form";
   return (
     <div className="desk auth-desk" data-testid="auth-shell" data-state={state}>
-      <SignedOutRail />
+      <SignedOutRail clock={state !== "form"} />
       <div className="screen auth-screen" data-testid="auth-backdrop">
         {props.state === "opening" ? (
           <main id="main" tabIndex={-1} className="main auth-main focus:outline-none">
