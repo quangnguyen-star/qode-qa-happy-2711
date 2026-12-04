@@ -112,7 +112,7 @@ function AccountForm({ user }: { user: ProfileUser }) {
           <Icon name="lock" size={14} />
           <span data-testid="profile-email">{user.email}</span>
         </div>
-        <p className="hint">Used to sign in. Contact support to change it.</p>
+        <p className="hint">This email identifies your account. Contact support to change it.</p>
       </div>
       {error && <ErrorNotice title="Could not save" message={error} />}
       <div className="pf-act">
