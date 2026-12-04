@@ -73,7 +73,7 @@ export function fakeStore() {
       return userId === "user-a" && listId === "l-b" ? todos.filter((t) => t.listId === "l-b") : null;
     },
     async listTags(userId: string) {
-      return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort();
+      return [...new Set(todos.filter((t) => t.userId === userId).flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b));
     },
     async getTodoDetail(userId: string, id: string) {
       const t = todos.find((x) => x.id === id && x.userId === userId);

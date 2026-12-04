@@ -705,7 +705,7 @@ export function createDbStore(): Store {
         .selectDistinct({ tag: sql<string>`unnest(${todos.tags})` })
         .from(todos)
         .where(eq(todos.userId, userId));
-      return rows.map((r) => r.tag).sort();
+      return rows.map((r) => r.tag).sort((a, b) => a.localeCompare(b));
     },
     async createTodo(userId, title, dueDate, listId, note, tags, stageId, startDate, effortHours, priority, opts) {
       if (listId && !(await ownsList(userId, listId))) return null;
