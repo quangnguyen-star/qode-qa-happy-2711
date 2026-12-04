@@ -1,0 +1,217 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qhc-58-fix-ui-ux-last-content",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-58-fix-ui-ux-last-content",
+    "email": "qa+qhc-58-fix-ui-ux-last-content@gomu.ai",
+    "tag": "QA RUN qhc-58-fix-ui-ux-last-content"
+  },
+  "scenarios": [
+    {
+      "name": "The closed tool list on Settings opens to the tools and parameters the server lists",
+      "tags": [
+        "QHC-59",
+        "AC-1",
+        "happy-path",
+        "settings"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings, signed in by QA_LOGIN_CMD",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the closed tool list shows no tool, so it leaves no content below the end of the page",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-list_todos"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the tool list at the foot of the page",
+          "target": {
+            "by": "text",
+            "name": "Tools Claude can use",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the first tool, list_todos, is shown once the list is open",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-list_todos"
+            },
+            "timeout_ms": 15000
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Parameters of the first tool",
+          "target": {
+            "by": "text",
+            "name": "Parameters",
+            "exact": true,
+            "nth": 0
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the first tool shows its first parameter, listId",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-param-list_todos-listId"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the tool list back from the server as the session user",
+          "method": "GET",
+          "api_path": "/api/mcp-tools",
+          "capture": {
+            "tools": "$",
+            "first_tool": "$[0].name"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the first parameter the server lists for its first tool",
+          "from_capture": "tools",
+          "expr": ".[0].parameters.properties | keys_unsorted | .[0]",
+          "capture": {
+            "first_param": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first tool the server lists is the one the screen showed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_tool",
+            "value": "list_todos"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first parameter the server lists for it is the one the screen showed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_param",
+            "value": "listId"
+          }
+        }
+      ]
+    },
+    {
+      "name": "The last link of Settings opens the workflow editor on the account's stages",
+      "tags": [
+        "QHC-59",
+        "AC-1",
+        "happy-path",
+        "settings"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings, signed in by QA_LOGIN_CMD",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the link at the end of the page is there to use",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "workflow-link"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "use the last link of the page",
+          "target": {
+            "by": "testid",
+            "name": "workflow-link"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the link took us to the workflow editor",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/workflow"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the account's stages from the server",
+          "method": "GET",
+          "api_path": "/api/stages",
+          "capture": {
+            "first_stage_id": "$[0].id",
+            "first_stage_name": "$[0].name"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "select the first stage the server listed",
+          "target": {
+            "by": "testid",
+            "name": "stage-row-{{first_stage_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the editor holds the name the server stored for that stage",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "stage-name-{{first_stage_id}}"
+            },
+            "value": "{{first_stage_name}}"
+          }
+        }
+      ]
+    }
+  ]
+}
