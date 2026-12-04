@@ -49,6 +49,7 @@ describe("shell stylesheets", () => {
     expect(shell).toMatch(/\.screen\s*{[^}]*display: flex;[^}]*flex-direction: column;[^}]*margin: 10px 10px 10px 0;/);
     expect(shell).toMatch(/\.main\s*{[^}]*overflow-y: auto;[^}]*overscroll-behavior: none;[^}]*padding: 0 max\(20px, calc\(\(100% - 1024px\) \/ 2\)\) 32px;/);
     expect(shell).not.toMatch(/mask-image/);
+    expect(shell).toMatch(/\.main\s*{\s*position: relative;/);
     expect(sheets["./band.css"]).toMatch(/\.band\s*{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 4;[^}]*width: min\(880px, 100%\);[^}]*margin: 0 auto 16px;/);
   });
 
