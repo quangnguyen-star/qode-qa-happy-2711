@@ -236,6 +236,23 @@
 .lh-item {
   cursor: pointer;
 }
+/* Annotate is a hover action: on a hover-capable wide screen it rests as quiet muted text and takes the secondary fill
+   with the row's hover or focus, and keeps it once the row has a note. It is never faded out: a control drawn at
+   opacity 0 has no readable text, and it stays in the DOM and in the tab order either way. */
+.lh-note {
+  display: inline-flex;
+}
+.lh-note .btn {
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+@media (hover: hover) and (min-width: 640px) {
+  .lh-item:not(:hover):not(:focus-within) .lh-note:not([data-annotated]) .btn {
+    background: transparent;
+    color: var(--muted-foreground);
+  }
+}
 .rowx {
   display: flex;
   align-items: center;

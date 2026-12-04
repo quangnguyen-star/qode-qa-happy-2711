@@ -41,11 +41,6 @@ import "./launcher.css";
 const TODOS_KEY = ["todos"] as const;
 const TAGS_KEY = ["tags"] as const;
 
-// Annotate is a hover action: on a hover-capable wide screen it fades in with the row's hover or focus and stays drawn
-// once the row has a note. It stays in the DOM and in the tab order either way, so a locator resolves it unrevealed.
-const NOTE_REVEAL =
-  "inline-flex transition-opacity [@media(hover:hover)_and_(min-width:640px)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-[annotated]:opacity-100";
-
 /** A just-ticked todo stays on screen this long, settling, before Hide done takes it out of the list. */
 const SETTLE_MS = 900;
 
@@ -341,7 +336,7 @@ export default function HomePage() {
                         </span>
                       )}
                     </div>
-                    <span className={NOTE_REVEAL} data-no-panel="" data-annotated={annotationFor(t.id) ? "" : undefined}>
+                    <span className="lh-note" data-no-panel="" data-annotated={annotationFor(t.id) ? "" : undefined}>
                       <AnnotateControl todoId={t.id} todoTitle={t.title} view="list" />
                     </span>
                     <select

@@ -142,15 +142,21 @@
     display: inline-flex;
   }
 
-  /* Annotate is a hover action: on a hover-capable wide screen it fades in with the card's hover or focus, and stays
-     drawn once the card has a note. It stays in the DOM and in the tab order either way. */
+  /* Annotate is a hover action: on a hover-capable wide screen it rests as quiet muted text and takes the secondary
+     fill with the card's hover or focus, and keeps it once the card has a note. It is never faded out: a control drawn
+     at opacity 0 has no readable text, and it stays in the DOM and in the tab order either way. */
   .board .bcard-note {
     display: inline-flex;
-    transition: opacity 0.12s;
+  }
+  .board .bcard-note .btn {
+    transition:
+      background-color 0.12s,
+      color 0.12s;
   }
   @media (hover: hover) and (min-width: 640px) {
-    .board .bcard:not(:hover):not(:focus-within) .bcard-note:not([data-annotated]) {
-      opacity: 0;
+    .board .bcard:not(:hover):not(:focus-within) .bcard-note:not([data-annotated]) .btn {
+      background: transparent;
+      color: var(--muted-foreground);
     }
   }
 
