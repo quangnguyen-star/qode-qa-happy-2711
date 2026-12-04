@@ -1,0 +1,666 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "qhc-52-fix-4-ui-ux-problems",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-52-fix-4-ui-ux-problems",
+    "email": "qa+qhc-52-fix-4-ui-ux-problems@gomu.ai",
+    "tag": "QA RUN qhc-52-fix-4-ui-ux-problems"
+  },
+  "scenarios": [
+    {
+      "name": "The Today band still folds, unfolds and reports the live figures after the overflow fix",
+      "tags": [
+        "QHC-53",
+        "AC-1",
+        "happy-path",
+        "today-band"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the signed-in account, the one the todo below is created for",
+          "method": "GET",
+          "api_path": "/api/auth/me",
+          "capture": {
+            "me": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "work out a day two days back, so the todo below is overdue in any time zone",
+          "expr": "now - 172800 | strftime(\"%Y-%m-%d\")",
+          "capture": {
+            "overdue_day": "$"
+          },
+          "from_capture": "me"
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create an overdue todo the band must count",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": {
+            "title": "QA RUN {{run_id}} band overdue todo",
+            "dueDate": "{{overdue_day}}"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "fold the band with its Collapse button, which the frame must leave clickable",
+          "target": {
+            "by": "testid",
+            "name": "today-collapse"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the calendar is gone once the band is folded",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "today-calendar"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the list to read the remembered choice",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the band is back on the page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "today-collapse"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the band is still folded after the reload",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "today-calendar"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "unfold the band with its Expand button",
+          "target": {
+            "by": "testid",
+            "name": "today-collapse"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read every todo the server holds for the account",
+          "method": "GET",
+          "api_path": "/api/todos",
+          "capture": {
+            "todos": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "work out the ring label the band must show for those todos",
+          "expr": "[.[] | select(.stage.category != \"cancelled\")] as $live | ($live | length) as $total | ([$live[] | select(.stage.category == \"done\")] | length) as $done | (if $total == 0 then 0 else (($done / $total * 100) | round) end) as $pct | \"\\($pct)% done, \\($done) of \\($total) todos\"",
+          "capture": {
+            "ring_label": "$"
+          },
+          "from_capture": "todos"
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count this run's todos the server holds as overdue and still open",
+          "from_capture": "todos",
+          "expr": "[.[] | select((.title | contains(\"QA RUN {{run_id}} band overdue todo\")) and .dueDate != null and (.dueDate[0:10] < (now | strftime(\"%Y-%m-%d\"))) and .stage.category != \"done\" and .stage.category != \"cancelled\")] | length",
+          "capture": {
+            "overdue_for_run": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the band's progress ring reports the figures the server holds, our overdue todo included",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "img",
+              "name": "{{ring_label}}",
+              "exact": true
+            },
+            "timeout_ms": 15000
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server holds exactly the one overdue todo the band's overdue tile counts",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "overdue_for_run",
+            "value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Annotating a todo on the list with the quiet Annotate control saves the note",
+      "tags": [
+        "QHC-54",
+        "AC-1",
+        "happy-path",
+        "annotations",
+        "list"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create the todo the list will show",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": {
+            "title": "QA RUN {{run_id}} contrast list todo"
+          },
+          "capture": {
+            "todo_id": "$.id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is on the list",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} contrast list todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press Annotate on the todo, the control the contrast fix restyled",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} contrast list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "Annotation text for \"QA RUN {{run_id}} contrast list todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} list contrast note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save annotation for \"QA RUN {{run_id}} contrast list todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note marker appears on the todo",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} contrast list todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the list annotations the server stored",
+          "method": "GET",
+          "api_path": "/api/annotations?view=list",
+          "capture": {
+            "annotations": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the note stored for this todo",
+          "from_capture": "annotations",
+          "expr": "[.[] | select(.todoId == $id) | .body] | first",
+          "capture": {
+            "stored_note": "$"
+          },
+          "vars": {
+            "id": "todo_id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the list note we typed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_note",
+            "value": "QA RUN {{run_id}} list contrast note"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Annotating a todo on the board with the quiet Annotate control saves the note",
+      "tags": [
+        "QHC-54",
+        "AC-1",
+        "happy-path",
+        "annotations",
+        "board"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create the todo the board will show",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": {
+            "title": "QA RUN {{run_id}} contrast board todo"
+          },
+          "capture": {
+            "todo_id": "$.id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the board, signed in by QA_LOGIN_CMD",
+          "url": "/board"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo is on the board",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} contrast board todo"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press Annotate on the todo, the control the contrast fix restyled",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Annotate \"QA RUN {{run_id}} contrast board todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the note",
+          "target": {
+            "by": "role",
+            "role": "textbox",
+            "name": "Annotation text for \"QA RUN {{run_id}} contrast board todo\"",
+            "exact": true
+          },
+          "value": "QA RUN {{run_id}} board contrast note"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the note",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Save annotation for \"QA RUN {{run_id}} contrast board todo\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the note marker appears on the todo",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Annotation for \"QA RUN {{run_id}} contrast board todo\"",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the board annotations the server stored",
+          "method": "GET",
+          "api_path": "/api/annotations?view=board",
+          "capture": {
+            "annotations": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the note stored for this todo",
+          "from_capture": "annotations",
+          "expr": "[.[] | select(.todoId == $id) | .body] | first",
+          "capture": {
+            "stored_note": "$"
+          },
+          "vars": {
+            "id": "todo_id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the board note we typed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_note",
+            "value": "QA RUN {{run_id}} board contrast note"
+          }
+        }
+      ]
+    },
+    {
+      "name": "The last content of Settings can be reached and used",
+      "tags": [
+        "QHC-55",
+        "AC-1",
+        "happy-path",
+        "settings"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the tools Claude can use from the server",
+          "method": "GET",
+          "api_path": "/api/mcp-tools",
+          "capture": {
+            "first_tool": "$[0].name"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Settings, signed in by QA_LOGIN_CMD",
+          "url": "/settings"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the session landed on Settings",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/settings"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the tools list at the foot of the page",
+          "target": {
+            "by": "text",
+            "name": "Tools Claude can use",
+            "exact": true
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first tool the server listed is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "mcp-tool-{{first_tool}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "use the last link of the page",
+          "target": {
+            "by": "testid",
+            "name": "workflow-link"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the link took us to the workflow editor",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/workflow"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the account's stages from the server",
+          "method": "GET",
+          "api_path": "/api/stages",
+          "capture": {
+            "first_stage_id": "$[0].id",
+            "first_stage_name": "$[0].name"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "select the first stage the server listed",
+          "target": {
+            "by": "testid",
+            "name": "stage-row-{{first_stage_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the editor holds the name the server stored for that stage",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "stage-name-{{first_stage_id}}"
+            },
+            "value": "{{first_stage_name}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "The Profile page shows the signed-in account and saves a new display name",
+      "tags": [
+        "QHC-56",
+        "AC-1",
+        "happy-path",
+        "profile"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open Profile, signed in by QA_LOGIN_CMD",
+          "url": "/profile"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the session landed on Profile, not on sign in",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/profile"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the account's email is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "profile-email"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the email hint no longer talks about signing in",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "This email identifies your account.",
+              "exact": false
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the signed-in account from the server",
+          "method": "GET",
+          "api_path": "/api/auth/me",
+          "capture": {
+            "me_email": "$.email"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server says the session user is the QA account",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "me_email",
+            "value": "{{secret:QA_LOGIN_EMAIL}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a new display name tagged with our run",
+          "target": {
+            "by": "testid",
+            "name": "profile-display-name"
+          },
+          "value": "QA RUN {{run_id}} profile"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the display name",
+          "target": {
+            "by": "testid",
+            "name": "profile-save"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the form confirms the save",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "profile-saved"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the account back from the server",
+          "method": "GET",
+          "api_path": "/api/auth/me",
+          "capture": {
+            "me_name": "$.displayName"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the new display name",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "me_name",
+            "value": "QA RUN {{run_id}} profile"
+          }
+        }
+      ]
+    }
+  ]
+}
