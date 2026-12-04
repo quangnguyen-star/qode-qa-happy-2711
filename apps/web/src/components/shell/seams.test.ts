@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const paths = [...readdirSync(here).filter((f) => f.endsWith(".css")).map((f) => `./${f}`), "../../pages/launcher.css", "../../appearance.css"];
 const sheets: Record<string, string> = Object.fromEntries(paths.map((path) => [path, readFileSync(resolve(here, path), "utf8")]));
 const files = Object.entries(sheets);
+const indexCss = readFileSync(resolve(here, "../../index.css"), "utf8");
 
 describe("shell stylesheets", () => {
   it("covers the shell, auth, rail, band, column, launcher and appearance files", () => {
@@ -76,5 +77,9 @@ describe("shell stylesheets", () => {
 
   it("leave Hide done to the list, which hides done todos in script from the shell preferences", () => {
     for (const name of ["./shell.css", "./rail.css", "./band.css", "./column.css"]) expect(sheets[name], name).not.toMatch(/data-hide-done/);
+  });
+
+  it("take a closed <details> out of layout so its hidden content has no box below the end of the page", () => {
+    expect(indexCss).toMatch(/\ndetails:not\(\[open\]\) > :not\(summary\)\s*{\s*display: none;\s*}/);
   });
 });

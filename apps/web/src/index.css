@@ -183,3 +183,10 @@
   color: var(--done-foreground);
   text-decoration-line: line-through;
 }
+
+/* A closed <details> keeps its content out of layout. Chrome hides it with content-visibility, which still gives every
+   hidden element a real box: the closed tool list on Settings measured as empty items hundreds of pixels below the end
+   of a page that cannot scroll that far. Unlayered so it also beats a display utility on the content (grid, flex). */
+details:not([open]) > :not(summary) {
+  display: none;
+}
