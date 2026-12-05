@@ -74,8 +74,9 @@ describe("Rail", () => {
     const mark = within(home).getByTestId("rail-mark");
     expect(mark.tagName.toLowerCase()).toBe("svg");
     expect(mark).toHaveAttribute("aria-hidden", "true");
-    expect(mark.querySelectorAll("path")).toHaveLength(2);
-    expect(mark.querySelectorAll("circle")).toHaveLength(1);
+    expect(mark.querySelectorAll("path")).toHaveLength(8);
+    expect(mark.querySelectorAll("circle")).toHaveLength(2);
+    expect(mark.querySelectorAll("rect")).toHaveLength(2);
     expect(home.textContent).toBe("");
   });
 
@@ -267,7 +268,7 @@ describe("rail.css", () => {
     expect(railCss).toMatch(/\.rail \.rail-pill-btn\s*{\s*width: 34px;\s*height: 34px;/);
     expect(railCss).toMatch(/\.rail \.rail-ctl\s*{\s*width: 44px;\s*height: 44px;/);
     expect(railCss).toMatch(/\.rail \.rail-home\s*{[^}]*width: 36px;[^}]*height: 36px;[^}]*border-radius: 12px;/);
-    expect(railCss).toMatch(/\.rail \.rail-home\s*{[^}]*box-shadow: inset 0 -2px 0 color-mix\(in srgb, var\(--primary-foreground\) 18%, transparent\);/);
+    expect(railCss).toMatch(/\.rail \.rail-home\s*{[^}]*background: linear-gradient\(\s*160deg,[^}]*inset 0 -2px 0 color-mix\(in srgb, black 12%, transparent\);/);
   });
 
   it("scrolls the rail only on a desktop window shorter than 560px", () => {

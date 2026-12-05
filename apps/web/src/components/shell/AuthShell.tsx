@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { LockDock } from "./LockDock";
+import { LogoMark } from "./LogoMark";
 import { ShowcaseLayers, useSignedOutLook } from "./ThemeShowcase";
 import "./shell.css";
 import "./rail.css";
@@ -43,22 +44,11 @@ function useMinute(): Date {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The app's mark (Main.dc.html 405): a ring with a tick and a dot. */
-export function LogoMark({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <path d="M20.5 9.2A9 9 0 1 1 14.8 3.4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M7.6 12.2l3.1 3.1 6.6-7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="18.6" cy="4.9" r="2" fill="currentColor" />
-    </svg>
-  );
-}
-
 /** The rail with nobody signed in: the logo, the vertical name and, unless the lock screen shows its own, the clock. */
 function SignedOutRail({ clock }: { clock: boolean }) {
   return (
     <aside className="rail auth-rail" aria-label="Rail" data-testid="auth-rail">
-      <span className="rail-home auth-logo" aria-hidden="true">
+      <span className="rail-home" aria-hidden="true">
         <LogoMark />
       </span>
       <div className="rail-vt">
@@ -111,7 +101,7 @@ function Brand() {
   return (
     <div className="auth-brand">
       <span className="auth-mark" aria-hidden="true">
-        <LogoMark />
+        <LogoMark size={26} />
       </span>
       <span>{APP_NAME}</span>
     </div>
@@ -128,7 +118,7 @@ function SignedOutStage({ children }: { children: ReactNode }) {
         <LockClock />
         <div className="lk-card" data-testid="auth-form-region">
           <span className="lk-avatar" aria-hidden="true">
-            <LogoMark size={30} />
+            <LogoMark size={50} />
           </span>
           {children}
         </div>
