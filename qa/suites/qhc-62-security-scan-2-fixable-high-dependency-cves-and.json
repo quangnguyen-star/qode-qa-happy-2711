@@ -1,0 +1,213 @@
+{
+  "_about": "Epic QHC-62 (Security scan: 2 fixable HIGH dependency CVEs and 2 gitleaks findings). QHC-62 moved body-parser to 2.4.0 (with qs 6.16.1) and drizzle-orm to 0.45.2 and changed no screen, so the only behaviour a browser can check is that the app still works on top of them: express.json (body-parser) must still parse what the New todo dialog posts, the query string parser (qs) must still hand /api/todos its tags and q, and the database layer (drizzle-orm) must still write and read the rows. AC numbers follow the ticket's bullets: AC-1 lockfile pins and the app still works, AC-2 the two gitleaks findings removed, AC-3 no real credential printed or committed. AC-2 and AC-3 are properties of the repository tree, not of any screen or API.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-62-security-scan-2-fixable-high-dependency-cves-and",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-62-security-scan-2-fixable-high-dependency-cves-and",
+    "email": "qa+qhc-62-security-scan-2-fixable-high-dependency-cves-and@gomu.ai",
+    "tag": "QA RUN qhc-62-security-scan-2-fixable-high-dependency-cves-and"
+  },
+  "_untested": {
+    "AC-2": "The two gitleaks curl-auth-header findings are the deliberate fake wrong-key curl lines in qa/scripts/mcp_probe.sh and qa/scripts/mcp_parity_probe.sh, tracked files the deploy workflow's secret scan reads, so no screen or API of the app reaches a secret-scan finding.",
+    "AC-3": "That no real credential is printed or committed is a property of the repository and of what the worker reports; the running app exposes nothing a suite could read it from."
+  },
+  "scenarios": [
+    {
+      "name": "A todo created in the New todo dialog is parsed and stored with its title, note and tag intact",
+      "tags": ["QHC-62", "AC-1", "happy-path", "body-parser", "drizzle-orm"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the list has loaded and offers the New todo button",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "New todo", "exact": true } }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the New todo dialog",
+          "target": { "by": "role", "role": "button", "name": "New todo", "exact": true }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "write a description with accented letters, quotes and an ampersand, which the JSON body parser has to carry through",
+          "target": { "by": "testid", "name": "new-todo-note" },
+          "value": "Ünïcode \"quoted\" & {{run_id}}"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type a tag, which is added to the todo when the form is submitted",
+          "target": { "by": "testid", "name": "new-todo-tags" },
+          "value": "qa-parser"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type the title, tagged with our run so it is owned data",
+          "target": { "by": "testid", "name": "todo-input" },
+          "value": "QA RUN {{run_id}} parser"
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "submit the dialog from the title field",
+          "key": "Enter"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new todo appears in the list",
+          "expected": { "kind": "text_present", "text": "QA RUN {{run_id}} parser", "timeout_ms": 15000 }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read back the todo the server stored",
+          "method": "GET",
+          "api_path": "/api/todos?q=QA%20RUN%20{{run_id}}%20parser",
+          "status": 200,
+          "capture": { "stored_title": "$[0].title", "stored_note": "$[0].note", "stored_tag": "$[0].tags[0]" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the title the dialog sent",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_title", "value": "QA RUN {{run_id}} parser" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the description byte for byte, accents and quotes included",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_note", "value": "Ünïcode \"quoted\" & {{run_id}}" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the tag the dialog sent",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_tag", "value": "qa-parser" }
+        }
+      ]
+    },
+    {
+      "name": "Filtering the list by tag and searching by title returns exactly the matching todo",
+      "tags": ["QHC-62", "AC-1", "happy-path", "qs", "drizzle-orm"],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create the alpha todo with the qa-orm and qa-alpha tags",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} orm alpha", "tags": ["qa-orm", "qa-alpha"] },
+          "status": 201
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create the beta todo with the qa-orm tag only",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} orm beta", "tags": ["qa-orm"] },
+          "status": 201
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the list has loaded and offers the Filters control",
+          "expected": { "kind": "visible", "target": { "by": "testid", "name": "filters-popover-toggle" } }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "search by the title text our two todos share",
+          "target": { "by": "testid", "name": "todo-search" },
+          "value": "QA RUN {{run_id}} orm"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the search lists the alpha todo",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "Open details for \"QA RUN {{run_id}} orm alpha\"", "exact": true } }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the search lists the beta todo too",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "Open details for \"QA RUN {{run_id}} orm beta\"", "exact": true } }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the Filters popover, which offers a chip per tag",
+          "target": { "by": "testid", "name": "filters-popover-toggle" }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "filter by the qa-alpha tag, which only the alpha todo carries",
+          "target": { "by": "role", "role": "button", "name": "qa-alpha", "exact": true }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the beta todo drops out of the list once the tag filter applies",
+          "expected": { "kind": "hidden", "target": { "by": "role", "role": "button", "name": "Open details for \"QA RUN {{run_id}} orm beta\"", "exact": true } }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the alpha todo stays in the list under the tag filter",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "Open details for \"QA RUN {{run_id}} orm alpha\"", "exact": true } }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "ask the server for the same tag and search filter the screen sent",
+          "method": "GET",
+          "api_path": "/api/todos?tags=qa-alpha&q=QA%20RUN%20{{run_id}}%20orm",
+          "status": 200,
+          "capture": { "matches": "$" }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "list the titles the server returned, in one string",
+          "from_capture": "matches",
+          "expr": "[ .[].title ] | join(\",\")",
+          "capture": { "matched_titles": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server returned the alpha todo and nothing else",
+          "expected": { "kind": "capture_equals", "capture_name": "matched_titles", "value": "QA RUN {{run_id}} orm alpha" }
+        }
+      ]
+    }
+  ]
+}
