@@ -179,6 +179,14 @@
   }
 }
 
+/* A look change (wallpaper, mode, style, accent) crossfades the whole page instead of jumping (smoothly() in
+   lib/appearance.ts). The browser's default root crossfade, slowed down and eased. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 .todo-done {
   color: var(--done-foreground);
   text-decoration-line: line-through;

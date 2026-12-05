@@ -375,6 +375,23 @@ export function applyAppearance(input: ApplyInput): Vars {
   return vars;
 }
 
+/**
+ * Runs a look change as one crossfade of the whole page (View Transitions): the wallpaper, the colours and the style
+ * blend from the old look to the new one instead of jumping. The update runs synchronously, as before, where the
+ * browser has no View Transitions, under reduced motion, or while the tab is hidden. Only a person's own pick goes
+ * through here; the theme tour crossfades with its own layers.
+ */
+export function smoothly(update: () => void): void {
+  // Typed as always there, but older browsers lack it.
+  const doc = document as Document & { startViewTransition?: Document["startViewTransition"] };
+  const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  if (typeof doc.startViewTransition !== "function" || calm || doc.hidden) {
+    update();
+    return;
+  }
+  doc.startViewTransition(update);
+}
+
 export function readCache(): AppearanceCache | null {
   try {
     const raw = window.localStorage.getItem(CACHE_KEY);
