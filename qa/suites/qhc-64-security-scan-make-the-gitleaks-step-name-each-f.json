@@ -1,0 +1,90 @@
+{
+  "_about": "Epic QHC-64 (Security scan: make the gitleaks step name each finding). QHC-64 changed only the 'Secrets (gitleaks)' step of .github/workflows/deploy.yml: it now writes a redacted JSON report and prints RuleID, file and start line for each finding. No screen or API of the app reaches that step, so all three acceptance criteria are under _untested. AC numbers follow the ticket's bullets: AC-1 a run on a tree with a known finding prints RuleID file:line and no secret text, AC-2 the Verdict step and the advisory-only behaviour are unchanged, AC-3 no real credential is printed or committed. The one scenario below covers none of them and is tagged with no AC: the validator refuses a suite with no scenarios, so it checks only that the app on this epic's tree still answers, signs the session user in and stores a todo.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-64-security-scan-make-the-gitleaks-step-name-each-f",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-64-security-scan-make-the-gitleaks-step-name-each-f",
+    "email": "qa+qhc-64-security-scan-make-the-gitleaks-step-name-each-f@gomu.ai",
+    "tag": "QA RUN qhc-64-security-scan-make-the-gitleaks-step-name-each-f"
+  },
+  "_untested": {
+    "AC-1": "What the deploy workflow's gitleaks step prints (RuleID, file and start line, never the matched value) is written to a GitHub Actions job log by .github/workflows/deploy.yml; no screen or API of the app reaches it, and the scanner image cannot be run from a QA session.",
+    "AC-2": "That the Verdict step, the step's continue-on-error and the security-scan job name and markers are unchanged is a property of .github/workflows/deploy.yml; the running app exposes nothing a suite could read it from.",
+    "AC-3": "That no real credential is printed or committed is a property of the repository and of the CI log; the running app exposes nothing a suite could read it from."
+  },
+  "scenarios": [
+    {
+      "name": "The app on this epic's tree still answers its health check and stores and lists a todo for the signed-in user",
+      "tags": ["QHC-64", "smoke", "happy-path"],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create a todo owned by this run, through the app's API",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} gitleaks smoke" },
+          "status": 201,
+          "capture": { "todo_id": "$.id" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the app's health check",
+          "method": "GET",
+          "api_path": "/api/health",
+          "status": 200,
+          "capture": { "health": "$.status" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the app reports itself healthy",
+          "expected": { "kind": "capture_equals", "capture_name": "health", "value": "ok" }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the todo list, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Filters control is shown, so the list has loaded",
+          "expected": { "kind": "visible", "target": { "by": "testid", "name": "filters-popover-toggle" } }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the todo this run created is listed",
+          "expected": { "kind": "visible", "target": { "by": "role", "role": "button", "name": "Open details for \"QA RUN {{run_id}} gitleaks smoke\"", "exact": true } }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the todo back from the server",
+          "method": "GET",
+          "api_path": "/api/todos/{{todo_id}}",
+          "status": 200,
+          "capture": { "stored_title": "$.title" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the todo under the title the run gave it",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_title", "value": "QA RUN {{run_id}} gitleaks smoke" }
+        }
+      ]
+    }
+  ]
+}
