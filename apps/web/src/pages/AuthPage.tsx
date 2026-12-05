@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, EyeOff, MailCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, MailCheck, Send, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -94,6 +94,8 @@ export function PasswordInput({
   value,
   onChange,
   testId,
+  placeholder,
+  action,
   shown: shownProp,
   onShownChange,
   "aria-describedby": describedBy,
@@ -105,6 +107,9 @@ export function PasswordInput({
   value: string;
   onChange: (value: string) => void;
   testId?: string;
+  placeholder?: string;
+  /** A button inside the field's right edge, after the eye (the login form's arrow). */
+  action?: ReactNode;
   /** Set with onShownChange when another field (Confirm password) follows the same eye button. */
   shown?: boolean;
   onShownChange?: (shown: boolean) => void;
@@ -116,13 +121,14 @@ export function PasswordInput({
   const setShown = onShownChange ?? setOwnShown;
   const Glyph = shown ? EyeOff : Eye;
   return (
-    <div className="af-pw">
+    <div className={`af-pw${action ? " go" : ""}`}>
       <Input
         id={id}
         name={name}
         data-testid={testId}
         type={shown ? "text" : "password"}
         autoComplete={autoComplete}
+        placeholder={placeholder}
         aria-describedby={describedBy}
         aria-invalid={invalid}
         value={value}
@@ -137,18 +143,16 @@ export function PasswordInput({
       >
         <Glyph aria-hidden="true" focusable="false" size={18} />
       </button>
+      {action}
     </div>
   );
 }
 
-/** The one compact column every signed-out form sits in: heading and its line, then whatever the form needs. */
-export function AuthCard({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+/** The one compact column every signed-out form sits in, inside the lock screen's card: the heading, then the form. */
+export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div data-testid="auth-card" className="auth-form">
-      <div>
-        <h1 className="h h1">{title}</h1>
-        {sub && <p className="af-sub">{sub}</p>}
-      </div>
+      <h1 className="h h1">{title}</h1>
       {children}
     </div>
   );
@@ -157,7 +161,7 @@ export function AuthCard({ title, sub, children }: { title: string; sub?: string
 /** "Back to log in" under a form that is not the login form. */
 export function BackToLogin({ href }: { href: string }) {
   return (
-    <Link href={href} className="link auth-back">
+    <Link href={href} className="af-link auth-back">
       <ArrowLeft size={16} aria-hidden="true" focusable="false" />
       Back to log in
     </Link>
@@ -186,6 +190,21 @@ export function SubmitButton({ pending, label, pendingLabel }: { pending: boolea
         {pending && <span className="af-spin" aria-hidden="true" />}
         {pending ? pendingLabel : label}
       </Button>
+      <p role="status" className="sr-only">
+        {pending ? pendingLabel : ""}
+      </p>
+    </>
+  );
+}
+
+/** The round arrow inside the last field (log in, reset request). It submits; its label is for screen readers. */
+function GoButton({ pending, label, pendingLabel, icon: Glyph }: { pending: boolean; label: string; pendingLabel: string; icon: LucideIcon }) {
+  return (
+    <>
+      <button type="submit" className="af-go" data-testid="submit" title={label} disabled={pending}>
+        {pending ? <span className="af-spin" aria-hidden="true" /> : <Glyph size={20} aria-hidden="true" focusable="false" />}
+        <span className="sr-only">{pending ? pendingLabel : label}</span>
+      </button>
       <p role="status" className="sr-only">
         {pending ? pendingLabel : ""}
       </p>
@@ -265,23 +284,21 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const passwordError = fieldErrors.password ? "password-error" : undefined;
 
   return (
-    <AuthCard
-      title={isLogin ? "Welcome back" : "Create your account"}
-      sub={isLogin ? "Log in to pick up where you left off." : "Your todos, lists and theme, in one place."}
-    >
+    <AuthCard title={isLogin ? "Welcome back" : "Create your account"}>
       {expired && !failure && (
         <p role="status" className="af-note" data-testid="session-expired">
           Session expired. Log in again.
         </p>
       )}
       <form onSubmit={onSubmit} noValidate aria-busy={auth.isPending}>
-        <Field id="email" label="Email" error={fieldErrors.email}>
+        <Field id="email" label="Email" error={fieldErrors.email} hideLabel>
           <Input
             data-testid="email"
             name="email"
             type="email"
             autoComplete="email"
             inputMode="email"
+            placeholder="Email"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -292,19 +309,18 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
           />
         </Field>
         <div className="fld">
-          <span className="auth-lbl">
-            <label htmlFor="password">Password</label>
-            {isLogin && (
-              <Link href={loginHref(next, true)} className="link auth-forgot">
-                Forgot password?
-              </Link>
-            )}
-          </span>
+          <label htmlFor="password" className="sr-only">
+            Password
+          </label>
           <PasswordInput
             id="password"
             name="password"
             testId="password"
             autoComplete={isLogin ? "current-password" : "new-password"}
+            placeholder={isLogin ? "Password" : "Password, 8+ characters"}
+            action={
+              isLogin ? <GoButton pending={auth.isPending} label="Log in" pendingLabel="Logging in…" icon={ArrowRight} /> : undefined
+            }
             shown={shown}
             onShownChange={setShown}
             aria-describedby={[passwordHint, passwordError].filter(Boolean).join(" ") || undefined}
@@ -318,7 +334,7 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
             }}
           />
           {passwordHint && (
-            <p id={passwordHint} className="hint">
+            <p id={passwordHint} className="sr-only">
               {PASSWORD_MIN}
             </p>
           )}
@@ -329,12 +345,13 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
           )}
         </div>
         {!isLogin && (
-          <Field id="confirm-password" label="Confirm password" error={fieldErrors.confirm}>
+          <Field id="confirm-password" label="Confirm password" error={fieldErrors.confirm} hideLabel>
             <Input
               data-testid="confirm-password"
               name="confirm-password"
               type={shown ? "text" : "password"}
               autoComplete="new-password"
+              placeholder="Confirm password"
               value={confirm}
               onChange={(e) => {
                 setConfirm(e.target.value);
@@ -346,17 +363,20 @@ function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </Field>
         )}
         {failure && <FormNotice failure={failure} onRetry={failure.retryable ? submit : undefined} />}
-        <SubmitButton
-          pending={auth.isPending}
-          label={isLogin ? "Log in" : "Create account"}
-          pendingLabel={isLogin ? "Logging in…" : "Creating account…"}
-        />
-        <p className="auth-swap">
-          {isLogin ? "No account yet?" : "Already have an account?"}{" "}
-          <Link href={isLogin ? "/signup" : "/login"} className="link">
-            {isLogin ? "Sign up" : "Log in"}
-          </Link>
-        </p>
+        {!isLogin && <SubmitButton pending={auth.isPending} label="Create account" pendingLabel="Creating account…" />}
+        <div className="af-links">
+          {isLogin && (
+            <Link href={loginHref(next, true)} className="af-link">
+              Forgot password?
+            </Link>
+          )}
+          <span className="af-swap">
+            <span>{isLogin ? "No account yet?" : "Already have an account?"}</span>
+            <Link href={isLogin ? "/signup" : "/login"} className="af-link strong">
+              {isLogin ? "Sign up" : "Log in"}
+            </Link>
+          </span>
+        </div>
       </form>
     </AuthCard>
   );
@@ -386,7 +406,7 @@ function ForgotForm({ backHref }: { backHref: string }) {
   }
 
   return (
-    <AuthCard title="Reset your password" sub="Enter your email and we'll send you a link to set a new one.">
+    <AuthCard title="Reset your password">
       {sent ? (
         <p role="status" className="auth-sent" data-testid="forgot-sent">
           <MailCheck size={20} aria-hidden="true" focusable="false" />
@@ -394,20 +414,36 @@ function ForgotForm({ backHref }: { backHref: string }) {
         </p>
       ) : (
         <form onSubmit={onSubmit} noValidate aria-busy={forgot.isPending}>
-          <Field id="email" label="Email" error={emailError}>
-            <Input
-              data-testid="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          <SubmitButton pending={forgot.isPending} label="Send reset link" pendingLabel="Sending…" />
+          <div className="fld">
+            <label htmlFor="email" className="sr-only">
+              Email
+            </label>
+            <div className="af-pw go-only">
+              <Input
+                id="email"
+                data-testid="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="Your account email"
+                aria-describedby={emailError ? "email-error" : undefined}
+                aria-invalid={emailError ? true : undefined}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <GoButton pending={forgot.isPending} label="Send reset link" pendingLabel="Sending…" icon={Send} />
+            </div>
+            {emailError && (
+              <p id="email-error" className="err">
+                {emailError}
+              </p>
+            )}
+          </div>
         </form>
       )}
-      <BackToLogin href={backHref} />
+      <div className="af-links">
+        <BackToLogin href={backHref} />
+      </div>
     </AuthCard>
   );
 }

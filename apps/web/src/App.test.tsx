@@ -142,12 +142,13 @@ it("an expired session ends back on the page it was on once signed in again", as
   expect(screen.queryByTestId("auth-card")).toBeNull();
 });
 
-it("signed out, the login card sits in the frame beside Make it yours, under a rail with only the logo and clock", async () => {
+it("signed out, the login card sits on the lock screen with the clock and the dock, under a rail with only the logo", async () => {
   boot("/login", { me: null });
   expect(await screen.findByLabelText("Email")).toBeInTheDocument();
   expect(screen.getByRole("main")).toHaveClass("main");
   expect(screen.getByTestId("auth-form-region")).toContainElement(screen.getByTestId("auth-card"));
-  expect(screen.getByRole("main")).toContainElement(screen.getByTestId("auth-playground"));
+  expect(screen.getByRole("main")).toContainElement(screen.getByTestId("lock-dock"));
+  expect(screen.getByRole("main")).toContainElement(screen.getByTestId("auth-clock"));
   expect(screen.getByTestId("auth-shell")).toHaveAttribute("data-state", "form");
   expect(screen.getByTestId("auth-clock")).toBeInTheDocument();
   expect(document.querySelectorAll("#main")).toHaveLength(1);

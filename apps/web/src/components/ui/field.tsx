@@ -5,10 +5,12 @@ export interface FieldProps {
   label: string;
   error?: string;
   hint?: string;
+  /** The label is read by screen readers only; the input's placeholder shows it (the lock screen's pill fields). */
+  hideLabel?: boolean;
   children: ReactNode;
 }
 
-export function Field({ id, label, error, hint, children }: FieldProps) {
+export function Field({ id, label, error, hint, hideLabel, children }: FieldProps) {
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
@@ -25,7 +27,9 @@ export function Field({ id, label, error, hint, children }: FieldProps) {
 
   return (
     <div className="fld">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? "sr-only" : undefined}>
+        {label}
+      </label>
       {control}
       {hint && (
         <p id={hintId} className="hint">

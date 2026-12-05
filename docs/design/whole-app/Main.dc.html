@@ -72,7 +72,7 @@ a{color:inherit}
 .vseg button{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .vseg button.on{background:var(--primary);color:var(--primary-foreground);font-weight:600}
 .s-terminal .vseg,.s-terminal .vseg button{border-radius:2px}
-.logo.mark{width:36px;height:36px;border-radius:12px;background:var(--primary);color:var(--primary-foreground);box-shadow:inset 0 -2px 0 color-mix(in srgb, var(--primary-foreground) 18%, transparent)}
+.logo.mark{width:36px;height:36px;border-radius:12px;background:linear-gradient(160deg,color-mix(in srgb, var(--primary) 86%, #fff),color-mix(in srgb, var(--primary) 88%, #000));color:var(--primary-foreground);box-shadow:inset 0 1px 0 rgb(255 255 255 / .35),inset 0 -2px 0 rgb(0 0 0 / .12)}
 .avatar{width:34px;height:34px;border-radius:999px;border:0;padding:0;cursor:pointer;background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .avatar.on,.avatar:hover{box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--primary)}
 .s-terminal .avatar{border-radius:3px}
@@ -189,6 +189,7 @@ a{color:inherit}
 .ms{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-smoothing:antialiased;font-feature-settings:'liga';font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 20;user-select:none;flex:none;overflow:hidden;width:1em;height:1em}
 .ms[data-fill="currentColor"],.rbtn.on .ms,.logo .ms,.pnum.on .ms{font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 20}
 .today-head.open{padding-bottom:10px!important;border-bottom:1px solid var(--border)}
+.showcase .rclock,.app:has(.lock) .rclock{display:none}
 .app :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .app .inp:focus,.app .inp:focus-visible{outline:none;border-color:var(--primary)}
 .sh-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;border-radius:calc(var(--R) - 4px);background:var(--muted);color:var(--foreground);font:inherit;text-align:left;cursor:pointer}.sh-t{flex:1;display:flex;flex-direction:column;gap:2px}.sh-t b{font-size:14px;font-weight:600}
@@ -315,6 +316,46 @@ label.swatch:focus-within{outline:2px solid var(--ring);outline-offset:2px}
 .pg-demo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.pg-demo .item{padding:8px 12px}.pg-demo .item.just{animation:none}
 .pg-resume{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:12.5px;text-decoration:none;color:var(--muted-foreground)}
 @media (max-width:820px){.pg-play{order:2}}
+.sc-wp{filter:blur(10px) brightness(.92);transform:scale(1.06)}
+.light .sc-wp{filter:blur(10px) brightness(1.02)}
+.lock{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 0 120px;box-sizing:border-box;text-align:center}
+.lk-time{display:flex;align-items:baseline;font-size:clamp(72px,11vw,136px);font-weight:600;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums;text-shadow:0 2px 24px rgb(0 0 0 / .25)}
+.lk-colon{opacity:.55;margin:0 .02em}.lk-mm{color:var(--primary)}
+.lk-date{margin:10px 0 40px;font-size:17px;font-weight:500;text-shadow:0 1px 12px rgb(0 0 0 / .3)}
+.lk-card{position:relative;width:min(372px,100%);box-sizing:border-box;padding:54px 22px 16px;border-radius:30px;background:color-mix(in srgb, var(--background) 86%, transparent);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);box-shadow:0 24px 48px -20px rgb(0 0 0 / .55);text-align:left}
+.logo.mark.lk-avatar{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:999px;box-shadow:0 0 0 5px color-mix(in srgb, var(--background) 86%, transparent);cursor:default}
+.lk-form{display:flex;flex-direction:column;gap:10px}
+.lk-title{margin:0 0 6px;text-align:center;font-size:17px;font-weight:600}
+.lk-field{position:relative;display:flex}
+.lk-in{flex:1;min-width:0;height:48px;box-sizing:border-box;padding:0 20px;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb, var(--foreground) 8%, transparent);color:var(--foreground);font:inherit;font-size:15px;outline:none}
+.lk-in::placeholder{color:var(--muted-foreground)}
+.lk-in:focus{border-color:var(--primary);background:color-mix(in srgb, var(--foreground) 10%, transparent)}
+.lk-pw .lk-in{padding-right:52px}.lk-pw.go .lk-in{padding-right:96px}
+.lk-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:999px;background:transparent;color:var(--muted-foreground);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.lk-pw.go .lk-eye{right:50px}
+.lk-eye:hover{color:var(--foreground)}
+.lk-go{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:999px;background:var(--primary);color:var(--primary-foreground);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s}
+.lk-go:hover{transform:translateY(-50%) translateX(2px)}
+.lk-btn{height:46px;border:0;border-radius:999px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-size:15px;font-weight:600;cursor:pointer;margin-top:4px}
+.lk-err{margin:-4px 0 2px 20px;font-size:12px;color:var(--due-over)}
+.lk-links{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px}
+.lk-muted{color:var(--muted-foreground)}
+.lk-link{display:inline-flex;align-items:center;gap:4px;border:0;padding:6px 4px;background:none;color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer;border-radius:8px}
+.lk-link:hover{color:var(--foreground)}.lk-link.strong{color:var(--primary);font-weight:600}
+.lk-sent{display:flex;align-items:flex-start;gap:10px;margin:0;padding:12px 16px;border-radius:18px;background:color-mix(in srgb, var(--foreground) 8%, transparent);font-size:13.5px;line-height:1.45;text-align:left}.lk-sent .ms{color:var(--primary)}
+.lk-dock{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px;background:color-mix(in srgb, var(--background) 86%, transparent);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);box-shadow:0 16px 32px -16px rgb(0 0 0 / .5);max-width:calc(100% - 24px);box-sizing:border-box}
+.lk-walls,.lk-grp{display:flex;align-items:center;gap:4px}
+.lk-w{width:28px;height:28px;flex:none;padding:0;border:0;border-radius:999px;background-size:cover;background-position:center;cursor:pointer;transition:transform .15s}
+.lk-w:hover{transform:scale(1.1)}
+.lk-w.on{box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--primary)}
+.lk-sep{width:1px;height:20px;background:color-mix(in srgb, var(--foreground) 18%, transparent);margin:0 2px}
+.lk-ic{width:32px;height:32px;flex:none;border:0;border-radius:999px;background:transparent;color:var(--muted-foreground);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.lk-ic:hover{color:var(--foreground)}
+.lk-ic.on{background:var(--primary);color:var(--primary-foreground)}
+.lk-st{height:30px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted-foreground);font:inherit;font-size:12.5px;cursor:pointer}
+.lk-st:hover{color:var(--foreground)}.lk-st.on{background:color-mix(in srgb, var(--foreground) 12%, transparent);color:var(--foreground);font-weight:600}
+@media (max-width:760px){.lk-hide-sm{display:none}.lk-walls .lk-w{width:24px;height:24px}}
+@media (max-height:700px){.lk-date{margin-bottom:28px}.lk-time{font-size:64px}}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500}
@@ -402,7 +443,7 @@ select.inp option{color:#111}
 <div class="frame {{drawerOn}}">
 
   <aside class="rail" aria-label="Rail">
-    <button class="logo mark" aria-label="qa-happy-2711 home" title="Home" onClick="{{goHome}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 9.2A9 9 0 1 1 14.8 3.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.6 12.2l3.1 3.1 6.6-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.6" cy="4.9" r="2" fill="currentColor"/></svg></button>
+    <button class="logo mark" aria-label="qa-happy-2711 home" title="Home" onClick="{{goHome}}"><svg width="30" height="30" viewBox="2.25 2.4 39 39" fill="none" aria-hidden="true"><defs><filter id="ls1" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="1.8" stdDeviation="1.6" flood-color="#000" flood-opacity=".35"/></filter><linearGradient id="lh1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="lk1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient><linearGradient id="lt1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--primary) 45%,#fff)" stop-opacity=".95"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--primary-foreground) 30%,var(--primary))" stop-opacity=".85"/></linearGradient><linearGradient id="lu1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--primary) 70%,#fff)" stop-opacity=".45"/></linearGradient></defs><path d="M17.5 19H28.5a5 5 0 0 1 5 5V29a5 5 0 0 1 -5 5H17.5a5 5 0 0 1 -5 -5V24a5 5 0 0 1 5 -5Z" transform="translate(0 1.2)" style="fill:color-mix(in srgb,var(--primary-foreground) 35%,var(--primary))"/><path d="M17.5 19H28.5a5 5 0 0 1 5 5V29a5 5 0 0 1 -5 5H17.5a5 5 0 0 1 -5 -5V24a5 5 0 0 1 5 -5Z" fill="url(#lu1)" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/><path d="M15.5 15H30.5a5.5 5.5 0 0 1 5.5 5.5V25.5a5.5 5.5 0 0 1 -5.5 5.5H15.5a5.5 5.5 0 0 1 -5.5 -5.5V20.5a5.5 5.5 0 0 1 5.5 -5.5Z" transform="translate(0 1.2)" style="fill:color-mix(in srgb,var(--primary-foreground) 55%,var(--primary))"/><path d="M15.5 15H30.5a5.5 5.5 0 0 1 5.5 5.5V25.5a5.5 5.5 0 0 1 -5.5 5.5H15.5a5.5 5.5 0 0 1 -5.5 -5.5V20.5a5.5 5.5 0 0 1 5.5 -5.5Z" fill="url(#lt1)" stroke="#fff" stroke-opacity=".4" stroke-width=".6"/><g filter="url(#ls1)"><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" transform="translate(0 1.4)" style="fill:color-mix(in srgb,var(--primary-foreground) 70%,#000)"/><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" style="fill:var(--primary-foreground)" fill-opacity=".86"/><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" fill="url(#lh1)"/><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" stroke="url(#lk1)" stroke-width=".7"/></g><circle cx="13.2" cy="16.2" r="2.3" style="fill:var(--primary)"/><rect x="17.4" y="15" width="13.6" height="2.5" rx="1.25" style="fill:var(--primary)"/><circle cx="13.2" cy="23.2" r="2.3" style="fill:var(--primary)" opacity=".55"/><rect x="17.4" y="22" width="9.2" height="2.5" rx="1.25" style="fill:var(--primary)" opacity=".55"/></svg></button>
     <sc-if value="{{signedIn}}" hint-placeholder-val="{{ true }}">
       <button class="rbtn rmenu" aria-label="{{menuLabel}}" aria-expanded="{{menuOpen}}" onClick="{{toggleMenu}}"><span class="ms" aria-hidden="true" style="font-size: 20px">{{menuIcon}}</span></button>
       <nav class="rnav {{menuCls}} {{tour.nav}}" aria-label="Primary">
@@ -428,7 +469,7 @@ select.inp option{color:#111}
   </aside>
 
   <div class="content {{wallClass}}">
-    <sc-if value="{{scShow}}" hint-placeholder-val="{{ false }}"><div class="sc-wp wp-{{scA}} {{scACls}}" aria-hidden="true"></div><div class="sc-wp wp-{{scB}} {{scBCls}}" aria-hidden="true"></div></sc-if>
+    <sc-if value="{{lockStatic}}" hint-placeholder-val="{{ false }}"><div class="sc-wp wp-{{lockWall}} on" aria-hidden="true"></div></sc-if><sc-if value="{{scShow}}" hint-placeholder-val="{{ false }}"><div class="sc-wp wp-{{scA}} {{scACls}}" aria-hidden="true"></div><div class="sc-wp wp-{{scB}} {{scBCls}}" aria-hidden="true"></div></sc-if>
     <div class="main" onScroll="{{onMainScroll}}">
     <sc-if value="{{signedIn}}" hint-placeholder-val="{{ true }}">
     <section class="today {{todayScrollCls}}" aria-label="Today">
@@ -924,45 +965,50 @@ select.inp option{color:#111}
       </article>
       </sc-if>
 
-      <!-- AUTH -->
+      <!-- AUTH: lock-screen style, after Caelestia's lock -->
       <sc-if value="{{is.auth}}" hint-placeholder-val="{{ false }}">
-      <main class="auth-wrap">
-        <aside class="pg-play" aria-label="Try the look">
-          <div><h2 class="h" style="margin: 0; font-size: 16px; font-weight: 600">Make it yours</h2><p class="small" style="margin-top: 4px">Try a look now. It stays when you sign in.</p></div>
-          <div role="radiogroup" aria-label="Wallpaper" class="pg-walls"><sc-for list="{{walls}}" as="w" hint-placeholder-count="8"><button class="wall th-{{w.key}} {{w.cls}}" role="radio" aria-checked="{{w.on}}" aria-label="{{w.label}}" onClick="{{w.pick}}"></button></sc-for></div>
-          <div class="pg-row"><div role="radiogroup" aria-label="Mode" class="pg-seg"><sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><button class="radio {{m.cls}}" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for></div></div>
-          <div role="radiogroup" aria-label="Style" class="pg-seg"><sc-for list="{{styles}}" as="sy" hint-placeholder-count="4"><button class="radio {{sy.cls}}" role="radio" aria-checked="{{sy.on}}" onClick="{{sy.pick}}">{{sy.label}}</button></sc-for></div>
-          <ul class="pg-demo" aria-label="Preview">
-            <sc-for list="{{pgTodos}}" as="t" hint-placeholder-count="3"><li class="item {{t.doneCls}} {{t.justCls}}"><div class="rowx"><input type="checkbox" class="ck" checked="{{t.done}}" onChange="{{t.toggle}}" aria-label="Mark {{t.title}}"><span class="flag p-{{t.prio}}" aria-hidden="true"><span class="ms" aria-hidden="true" data-fill="currentColor" style="font-size: 16px">flag</span></span><span class="tt {{t.doneCls}}" style="flex: 1">{{t.title}}</span></div></li></sc-for>
-          </ul>
-          <sc-if value="{{pgPaused}}" hint-placeholder-val="{{ false }}"><button class="link pg-resume" type="button" onClick="{{pgResume}}"><span class="ms" aria-hidden="true" style="font-size: 16px">play_circle</span>Go back to the theme tour</button></sc-if>
-        </aside>
-        <div class="auth-card">
-          <div class="auth-brand"><span class="logo mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 9.2A9 9 0 1 1 14.8 3.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.6 12.2l3.1 3.1 6.6-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.6" cy="4.9" r="2" fill="currentColor"/></svg></span><span>qa-happy-2711</span></div>
+      <main class="lock">
+        <div class="lk-time" aria-label="{{lk.aria}}"><span>{{lk.hh}}</span><span class="lk-colon">:</span><span class="lk-mm">{{lk.mm}}</span></div>
+        <p class="lk-date">{{lk.date}}</p>
+        <div class="lk-card">
+          <span class="logo mark lk-avatar" aria-hidden="true"><svg width="50" height="50" viewBox="2.25 2.4 39 39" fill="none" aria-hidden="true"><defs><filter id="ls2" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="1.8" stdDeviation="1.6" flood-color="#000" flood-opacity=".35"/></filter><linearGradient id="lh2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="lk2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient><linearGradient id="lt2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:color-mix(in srgb,var(--primary) 45%,#fff)" stop-opacity=".95"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--primary-foreground) 30%,var(--primary))" stop-opacity=".85"/></linearGradient><linearGradient id="lu2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--primary) 70%,#fff)" stop-opacity=".45"/></linearGradient></defs><path d="M17.5 19H28.5a5 5 0 0 1 5 5V29a5 5 0 0 1 -5 5H17.5a5 5 0 0 1 -5 -5V24a5 5 0 0 1 5 -5Z" transform="translate(0 1.2)" style="fill:color-mix(in srgb,var(--primary-foreground) 35%,var(--primary))"/><path d="M17.5 19H28.5a5 5 0 0 1 5 5V29a5 5 0 0 1 -5 5H17.5a5 5 0 0 1 -5 -5V24a5 5 0 0 1 5 -5Z" fill="url(#lu2)" stroke="#fff" stroke-opacity=".35" stroke-width=".6"/><path d="M15.5 15H30.5a5.5 5.5 0 0 1 5.5 5.5V25.5a5.5 5.5 0 0 1 -5.5 5.5H15.5a5.5 5.5 0 0 1 -5.5 -5.5V20.5a5.5 5.5 0 0 1 5.5 -5.5Z" transform="translate(0 1.2)" style="fill:color-mix(in srgb,var(--primary-foreground) 55%,var(--primary))"/><path d="M15.5 15H30.5a5.5 5.5 0 0 1 5.5 5.5V25.5a5.5 5.5 0 0 1 -5.5 5.5H15.5a5.5 5.5 0 0 1 -5.5 -5.5V20.5a5.5 5.5 0 0 1 5.5 -5.5Z" fill="url(#lt2)" stroke="#fff" stroke-opacity=".4" stroke-width=".6"/><g filter="url(#ls2)"><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" transform="translate(0 1.4)" style="fill:color-mix(in srgb,var(--primary-foreground) 70%,#000)"/><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" style="fill:var(--primary-foreground)" fill-opacity=".86"/><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" fill="url(#lh2)"/><path d="M13.5 10H29.5a6 6 0 0 1 6 6V24.5a6 6 0 0 1 -6 6H13.5a6 6 0 0 1 -6 -6V16a6 6 0 0 1 6 -6Z" stroke="url(#lk2)" stroke-width=".7"/></g><circle cx="13.2" cy="16.2" r="2.3" style="fill:var(--primary)"/><rect x="17.4" y="15" width="13.6" height="2.5" rx="1.25" style="fill:var(--primary)"/><circle cx="13.2" cy="23.2" r="2.3" style="fill:var(--primary)" opacity=".55"/><rect x="17.4" y="22" width="9.2" height="2.5" rx="1.25" style="fill:var(--primary)" opacity=".55"/></svg></span>
           <sc-if value="{{auth.form}}" hint-placeholder-val="{{ true }}">
-            <form class="auth-form" onKeyDown="{{formEnter}}" novalidate><button type="button" class="sr" tabindex="-1" aria-hidden="true" data-submit="1" onClick="{{auth.submit}}"></button>
-              <div><h1 class="h h1">{{auth.title}}</h1><p class="small" style="margin-top: 4px">{{auth.sub}}</p></div>
-              <label class="fld">Email<input class="inp" type="email" autocomplete="email" inputmode="email" value="{{authEmail}}" onChange="{{onAuthEmail}}"><sc-if value="{{authErr.email}}" hint-placeholder-val="{{ false }}"><span class="err">{{authErr.email}}</span></sc-if></label>
-              <div class="fld">
-                <span class="auth-lbl"><label for="auth-pw">Password</label><sc-if value="{{auth.isLogin}}" hint-placeholder-val="{{ true }}"><button class="link auth-forgot" type="button" onClick="{{openForgot}}">Forgot password?</button></sc-if></span>
-                <span class="auth-pw"><input id="auth-pw" class="inp" type="{{auth.pwType}}" autocomplete="{{auth.pwAuto}}" value="{{authPw}}" onChange="{{onAuthPw}}"><button class="auth-eye" type="button" aria-label="{{auth.showAria}}" aria-pressed="{{showPw}}" title="{{auth.showAria}}" onClick="{{flipShowPw}}"><span class="ms" aria-hidden="true" style="font-size: 18px">{{auth.pwIcon}}</span></button></span>
-                <sc-if value="{{auth.isSignup}}" hint-placeholder-val="{{ false }}"><span class="hint">At least 8 characters</span></sc-if>
-                <sc-if value="{{authErr.pw}}" hint-placeholder-val="{{ false }}"><span class="err">{{authErr.pw}}</span></sc-if>
-              </div>
-              <sc-if value="{{auth.isSignup}}" hint-placeholder-val="{{ false }}"><label class="fld">Confirm password<input class="inp" type="{{auth.pwType}}" autocomplete="new-password" value="{{authPw2}}" onChange="{{onAuthPw2}}"><sc-if value="{{authErr.pw2}}" hint-placeholder-val="{{ false }}"><span class="err">{{authErr.pw2}}</span></sc-if></label></sc-if>
-              <button class="btn tall" type="button" onClick="{{auth.submit}}">{{auth.submitLabel}}</button>
-              <p class="auth-swap">{{auth.footer}}<button class="link" type="button" onClick="{{auth.swap}}">{{auth.swapLabel}}</button></p>
+            <form class="lk-form" onKeyDown="{{formEnter}}" novalidate><button type="button" class="sr" tabindex="-1" aria-hidden="true" data-submit="1" onClick="{{auth.submit}}"></button>
+              <h1 class="lk-title">{{auth.title}}</h1>
+              <label class="lk-field"><span class="sr">Email</span><input class="lk-in" type="email" autocomplete="email" inputmode="email" placeholder="Email" value="{{authEmail}}" onChange="{{onAuthEmail}}"></label>
+              <sc-if value="{{authErr.email}}" hint-placeholder-val="{{ false }}"><span class="lk-err">{{authErr.email}}</span></sc-if>
+              <sc-if value="{{auth.isLogin}}" hint-placeholder-val="{{ true }}">
+                <div class="lk-field lk-pw go"><label for="lk-pw" class="sr">Password</label><input id="lk-pw" class="lk-in" type="{{auth.pwType}}" autocomplete="current-password" placeholder="Password" value="{{authPw}}" onChange="{{onAuthPw}}"><button class="lk-eye" type="button" aria-label="{{auth.showAria}}" aria-pressed="{{showPw}}" title="{{auth.showAria}}" onClick="{{flipShowPw}}"><span class="ms" aria-hidden="true" style="font-size: 20px">{{auth.pwIcon}}</span></button><button class="lk-go" type="button" aria-label="Log in" title="Log in" onClick="{{auth.submit}}"><span class="ms" aria-hidden="true" style="font-size: 22px">arrow_forward</span></button></div>
+              </sc-if>
+              <sc-if value="{{auth.isSignup}}" hint-placeholder-val="{{ false }}">
+                <div class="lk-field lk-pw"><label for="lk-pw" class="sr">Password</label><input id="lk-pw" class="lk-in" type="{{auth.pwType}}" autocomplete="new-password" placeholder="Password, 8+ characters" value="{{authPw}}" onChange="{{onAuthPw}}"><button class="lk-eye" type="button" aria-label="{{auth.showAria}}" aria-pressed="{{showPw}}" title="{{auth.showAria}}" onClick="{{flipShowPw}}"><span class="ms" aria-hidden="true" style="font-size: 20px">{{auth.pwIcon}}</span></button></div>
+              </sc-if>
+              <sc-if value="{{authErr.pw}}" hint-placeholder-val="{{ false }}"><span class="lk-err">{{authErr.pw}}</span></sc-if>
+              <sc-if value="{{auth.isSignup}}" hint-placeholder-val="{{ false }}">
+                <label class="lk-field"><span class="sr">Confirm password</span><input class="lk-in" type="{{auth.pwType}}" autocomplete="new-password" placeholder="Confirm password" value="{{authPw2}}" onChange="{{onAuthPw2}}"></label>
+                <sc-if value="{{authErr.pw2}}" hint-placeholder-val="{{ false }}"><span class="lk-err">{{authErr.pw2}}</span></sc-if>
+                <button class="lk-btn" type="button" onClick="{{auth.submit}}">Create account</button>
+              </sc-if>
+              <div class="lk-links"><sc-if value="{{auth.isLogin}}" hint-placeholder-val="{{ true }}"><button class="lk-link" type="button" onClick="{{openForgot}}">Forgot password?</button></sc-if><span style="flex: 1"></span><span class="lk-muted">{{auth.footer}}</span><button class="lk-link strong" type="button" onClick="{{auth.swap}}">{{auth.swapLabel}}</button></div>
             </form>
           </sc-if>
           <sc-if value="{{forgot}}" hint-placeholder-val="{{ false }}">
-            <div class="auth-form">
-              <div><h1 class="h h1">Reset your password</h1><p class="small" style="margin-top: 4px">Enter your email and we'll send you a link to set a new one.</p></div>
-              <sc-if value="{{forgotForm}}" hint-placeholder-val="{{ true }}"><form class="auth-form" onKeyDown="{{formEnter}}" novalidate><button type="button" class="sr" tabindex="-1" aria-hidden="true" data-submit="1" onClick="{{sendReset}}"></button><label class="fld">Email<input class="inp" type="email" autocomplete="email" value="{{authEmail}}" onChange="{{onAuthEmail}}"><sc-if value="{{authErr.email}}" hint-placeholder-val="{{ false }}"><span class="err">{{authErr.email}}</span></sc-if></label><button class="btn tall" type="button" onClick="{{sendReset}}">Send reset link</button></form></sc-if>
-              <sc-if value="{{forgotSent}}" hint-placeholder-val="{{ false }}"><p class="auth-sent" role="status"><span class="ms" aria-hidden="true" style="font-size: 20px">mark_email_read</span><span>If that email has an account, a reset link is on its way.</span></p></sc-if>
-              <button class="link auth-back" type="button" onClick="{{closeForgot}}"><span class="ms" aria-hidden="true" style="font-size: 16px">arrow_back</span>Back to log in</button>
+            <div class="lk-form">
+              <h1 class="lk-title">Reset your password</h1>
+              <sc-if value="{{forgotForm}}" hint-placeholder-val="{{ true }}"><form class="lk-form" onKeyDown="{{formEnter}}" novalidate><button type="button" class="sr" tabindex="-1" aria-hidden="true" data-submit="1" onClick="{{sendReset}}"></button><div class="lk-field lk-pw go"><label class="sr" for="lk-reset">Email</label><input id="lk-reset" class="lk-in" type="email" autocomplete="email" placeholder="Your account email" value="{{authEmail}}" onChange="{{onAuthEmail}}"><button class="lk-go" type="button" aria-label="Send reset link" title="Send reset link" onClick="{{sendReset}}"><span class="ms" aria-hidden="true" style="font-size: 20px">send</span></button></div><sc-if value="{{authErr.email}}" hint-placeholder-val="{{ false }}"><span class="lk-err">{{authErr.email}}</span></sc-if></form></sc-if>
+              <sc-if value="{{forgotSent}}" hint-placeholder-val="{{ false }}"><p class="lk-sent" role="status"><span class="ms" aria-hidden="true" style="font-size: 20px">mark_email_read</span><span>If that email has an account, a reset link is on its way.</span></p></sc-if>
+              <div class="lk-links"><button class="lk-link" type="button" onClick="{{closeForgot}}"><span class="ms" aria-hidden="true" style="font-size: 16px">arrow_back</span>Back to log in</button></div>
             </div>
           </sc-if>
-          <sc-if value="{{scShow}}" hint-placeholder-val="{{ false }}"><p class="sc-name" aria-live="off">Theme preview: {{scName}}</p></sc-if>
+        </div>
+        <div class="lk-dock" role="toolbar" aria-label="Appearance">
+          <div class="lk-walls" role="radiogroup" aria-label="Wallpaper"><sc-for list="{{lk.walls}}" as="w" hint-placeholder-count="8"><button class="lk-w th-{{w.key}} {{w.cls}}" role="radio" aria-checked="{{w.on}}" aria-label="{{w.label}}" title="{{w.label}}" onClick="{{w.pick}}"></button></sc-for></div>
+          <i class="lk-sep" aria-hidden="true"></i>
+          <div class="lk-grp" role="radiogroup" aria-label="Mode"><sc-for list="{{lk.modes}}" as="m" hint-placeholder-count="3"><button class="lk-ic {{m.cls}}" role="radio" aria-checked="{{m.on}}" aria-label="{{m.label}}" title="{{m.label}}" onClick="{{m.pick}}"><span class="ms" aria-hidden="true" style="font-size: 18px">{{m.icon}}</span></button></sc-for></div>
+          <i class="lk-sep lk-hide-sm" aria-hidden="true"></i>
+          <div class="lk-grp lk-hide-sm" role="radiogroup" aria-label="Style"><sc-for list="{{lk.styles}}" as="y" hint-placeholder-count="4"><button class="lk-st {{y.cls}}" role="radio" aria-checked="{{y.on}}" onClick="{{y.pick}}">{{y.label}}</button></sc-for></div>
+          <i class="lk-sep" aria-hidden="true"></i>
+          <button class="lk-ic" type="button" aria-label="{{lk.tourLabel}}" title="{{lk.tourLabel}}" onClick="{{lk.tour}}"><span class="ms" aria-hidden="true" style="font-size: 18px">{{lk.tourIcon}}</span></button>
         </div>
       </main>
       </sc-if>
@@ -1144,6 +1190,7 @@ const WALLS = [
   { key: 'neon', label: 'Neon city', seed: '#066d7c', by: 'Irina Iriser', page: U + 'high-rise-buildings-at-nighttime-rhRlzHJcv5w' },
   { key: 'alpine', label: 'Alpine snow', seed: '#7a8ea5', by: 'Tino Rischawy', page: U + 'a-mountain-range-covered-in-snow-under-a-blue-sky-tf9hUaGGzMQ' }
 ];
+const TOUR_FROM = () => WALLS.map((w) => THEMES.find((t) => t.wall === w.key) || { key: w.key, name: w.label, wall: w.key, style: 'solid', mode: 'dark' });
 const THEMES = [
   { key: 'dusk-solid', name: 'Dusk', wall: 'dusk', style: 'solid', mode: 'dark' },
   { key: 'autumn-glass', name: 'Autumn Glass', wall: 'larch', style: 'glass', mode: 'dark' },
@@ -1154,6 +1201,7 @@ const THEMES = [
   { key: 'dunes-light', name: 'Dunes (light)', wall: 'dunes', style: 'solid', mode: 'light' },
   { key: 'alpine-light', name: 'Alpine (light)', wall: 'alpine', style: 'glass', mode: 'light' }
 ];
+const THEME_TOUR = TOUR_FROM();
 const STYLES = [['solid', 'Solid'], ['glass', 'Glass'], ['material', 'Material'], ['terminal', 'Terminal']];
 const MODES = [['dark', 'Dark'], ['light', 'Light'], ['auto', 'Auto']];
 const NAV = [
@@ -1240,7 +1288,7 @@ class Component extends DCLogic {
     this.timers = {};
     this.nextId = 100;
     this.state = {
-      pgDone: { 2: true }, scPaused: false, signedIn: true, scIdx: 0, scOn: 'a', scA: 'dusk', scB: 'larch', view: '/', authMode: 'login', forgot: false, forgotSent: false, authEmail: '', authPw: '', authPw2: '', authErr: {}, showPw: false,
+      pgDone: { 2: true }, scPaused: false, signedIn: true, scIdx: 0, scOn: 'a', scA: 'larch', scB: 'dusk', view: '/', authMode: 'login', forgot: false, forgotSent: false, authEmail: '', authPw: '', authPw2: '', authErr: {}, showPw: false,
       menuOpen: false, drawer: false, addOpen: false, ask: null, dash: true, drawerTab: 'notes', dashPrefs: {}, pwShow: false, boardOpen: {}, dashAuto: false, dashPin: false, hideDone: false, focus: false, blur: true, compact: false,
       style: 'solid', wallpaper: 'dusk', mode: 'auto', theme: null, apBlur: true,
       todos: SEED_TODOS, stages: SEED_STAGES, lists: [{ id: 'l1', name: 'Work', shares: [] }, { id: 'l2', name: 'Personal', shares: [] }, { id: 'l3', name: 'Release 1.2', shares: [] }],
@@ -1359,7 +1407,7 @@ class Component extends DCLogic {
     this.setState((s) => ({ todos: s.todos.concat([t]) }));
   }
   setAp(patch, keepTheme) {
-    const cur = this.state, t0 = !cur.signedIn && !cur.scPaused ? THEMES[(cur.scIdx || 0) % THEMES.length] : null;
+    const cur = this.state, t0 = !cur.signedIn && !cur.scPaused ? THEME_TOUR[(cur.scIdx || 0) % THEME_TOUR.length] : null;
     const next = Object.assign({}, cur, t0 ? { wallpaper: t0.wall, mode: t0.mode } : {}, patch);
     if (!keepTheme) { const m = THEMES.find((x) => x.wall === next.wallpaper && x.style === next.style && x.mode === next.mode); next.theme = m ? m.key : null; }
     this.setState({ style: next.style, wallpaper: next.wallpaper, mode: next.mode, theme: next.theme, scPaused: !cur.signedIn ? true : cur.scPaused });
@@ -1395,13 +1443,15 @@ class Component extends DCLogic {
     if (showcase && !this.scTimer) {
       this.scTimer = setInterval(() => {
         if (document.hidden) return;
-        const s0 = this.state, n = THEMES.length, i = (s0.scIdx || 0) + 1, on = s0.scOn === 'b' ? 'a' : 'b', idle = on === 'a' ? 'scB' : 'scA';
+        const s0 = this.state, n = THEME_TOUR.length, i = (s0.scIdx || 0) + 1, on = s0.scOn === 'b' ? 'a' : 'b', idle = on === 'a' ? 'scB' : 'scA';
         this.setState({ scIdx: i, scOn: on });
-        setTimeout(() => this.setState({ [idle]: THEMES[(i + 1) % n].wall }), 1700);
+        setTimeout(() => this.setState({ [idle]: THEME_TOUR[(i + 1) % n].wall }), 1700);
       }, 9000);
     }
     if (!showcase && this.scTimer) { clearInterval(this.scTimer); this.scTimer = null; }
-    const scTheme = showcase ? THEMES[(st.scIdx || 0) % THEMES.length] : null;
+    const scTheme = showcase ? THEME_TOUR[(st.scIdx || 0) % THEME_TOUR.length] : null;
+    if (!st.signedIn && !this.clkT) this.clkT = setInterval(() => { if (!document.hidden) this.setState({ now: Date.now() }); }, 15000);
+    if (st.signedIn && this.clkT) { clearInterval(this.clkT); this.clkT = null; }
     const mode = scTheme ? scTheme.mode : st.mode === 'auto' ? (systemDark() ? 'dark' : 'light') : st.mode;
     const wall = WALLS.find((w) => w.key === (scTheme ? scTheme.wall : st.wallpaper)) || WALLS[1];
     const v = derive(wall.seed, st.style, mode);
@@ -1608,13 +1658,20 @@ class Component extends DCLogic {
     return {
       style: st.style, modeClass: mode === 'light' ? 'light' : '', vars: Object.keys(v).map((k) => k + ':' + v[k]).join(';'),
       rootCls: (showcase ? 'showcase ' : '') + (st.focus ? 'focus ' : '') + (st.compact ? 'compact ' : '') + (st.style === 'glass' && st.apBlur ? 'glass-blur ' : ''),
-      drawerOn: st.drawer ? 'drawer-on' : '', wallClass: showcase ? '' : 'wp-' + wall.key, scShow: showcase, pgPaused: !!st.scPaused, pgResume: () => this.setState({ scPaused: false }),
+      drawerOn: st.drawer ? 'drawer-on' : '', wallClass: !st.signedIn ? '' : 'wp-' + wall.key, lockStatic: !st.signedIn && !showcase, lockWall: wall.key,
+      lk: (() => { const d = new Date(), hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+        return { hh: hh, mm: mm, date: d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), aria: hh + ':' + mm,
+          walls: WALLS.map((w) => ({ key: w.key, label: w.label, on: w.key === wall.key, cls: w.key === wall.key ? 'on' : '', pick: () => this.setAp({ wallpaper: w.key }) })),
+          modes: MODES.map((m) => { const on = showcase ? m[0] === mode : st.mode === m[0]; return { icon: { dark: 'dark_mode', light: 'light_mode', auto: 'brightness_auto' }[m[0]], label: m[1], on: on, cls: on ? 'on' : '', pick: () => this.setAp({ mode: m[0] }) }; }),
+          styles: STYLES.map((x) => ({ label: x[1], on: st.style === x[0], cls: st.style === x[0] ? 'on' : '', pick: () => this.setAp({ style: x[0] }) })),
+          touring: showcase, tourIcon: showcase ? 'pause' : 'play_arrow', tourLabel: showcase ? 'Stop the theme tour' : 'Play the theme tour',
+          tour: () => this.setState({ scPaused: showcase }), name: scTheme ? scTheme.name.replace(' (light)', '') : (WALLS.find((w) => w.key === wall.key) || {}).label || '' }; })(), scShow: showcase, pgPaused: !!st.scPaused, pgResume: () => this.setState({ scPaused: false }),
       pgTodos: [['Pick a wallpaper you like', 'urgent'], ['Try Light and Dark', 'high'], ['Tick this one off', 'medium']].map((x, i) => ({ title: x[0], prio: x[1], done: !!st.pgDone[i], doneCls: st.pgDone[i] ? 'done' : '', justCls: st.pgJust === i ? 'just' : '', toggle: () => { this.setState({ pgDone: Object.assign({}, st.pgDone, { [i]: !st.pgDone[i] }), pgJust: !st.pgDone[i] ? i : null }); clearTimeout(this.pgT); this.pgT = setTimeout(() => this.setState({ pgJust: null }), 600); } })), scA: st.scA, scB: st.scB, scACls: st.scOn !== 'b' ? 'on' : '', scBCls: st.scOn === 'b' ? 'on' : '', scName: scTheme ? scTheme.name.replace(' (light)', '') + (scTheme.mode === 'light' ? ', light' : ', dark') : '', seed: wall.seed, credit: wall, wallList: WALLS, stop: stop, noop: () => {},
       signedIn: st.signedIn, title: title, displayName: st.displayName,
       initial: (st.displayName || '?').trim().charAt(0).toUpperCase() || '?', goProfile: () => this.go('/profile'), profileOn: st.view === '/profile' ? 'on' : '', profileCurrent: st.view === '/profile' ? 'page' : null,
       is: { list: st.signedIn && st.view === '/', board: st.view === '/board', timeline: st.view === '/timeline', progress: st.view === '/progress', shared: st.view === '/shared', profile: st.view === '/profile', settings: st.view === '/settings', workflow: st.view === '/workflow', help: st.view === '/help', auth: !st.signedIn },
       nav: NAV.filter((n) => n.href !== '/board' && n.href !== '/timeline' && n.href !== '/profile').map((n) => { const isTodos = n.href === '/', on = isTodos ? TODO_VIEWS.indexOf(st.view) >= 0 : n.href === st.view, badge = isTodos && overdue > 0, label = isTodos ? 'Todos' : n.label; return { label: label, d: n.d, cls: on ? 'on' : '', current: on ? 'page' : null, badge: badge, aria: badge ? 'Todos, ' + overdue + ' overdue' : label, go: () => this.go(isTodos ? (st.todoView || '/') : n.href) }; }),
-      inTodos: TODO_VIEWS.indexOf(st.view) >= 0,
+      inTodos: st.signedIn && TODO_VIEWS.indexOf(st.view) >= 0,
       todoViews: [['/', 'List'], ['/board', 'Board'], ['/timeline', 'Timeline']].map((v) => { const n = NAV.find((x) => x.href === v[0]), on = st.view === v[0]; return { label: v[1], d: n.d, on: on, cls: on ? 'on' : '', go: () => this.go(v[0]) }; }),
       goHome: () => (st.signedIn ? this.go('/') : null), goList: () => this.go('/'), goHelp: () => this.go('/help'), goWorkflow: () => this.go('/workflow'),
       menuOpen: st.menuOpen, menuCls: st.menuOpen ? 'open' : '', menuLabel: st.menuOpen ? 'Close menu' : 'Open menu', menuIcon: st.menuOpen ? 'close' : 'menu', toggleMenu: () => this.setState({ menuOpen: !st.menuOpen }),

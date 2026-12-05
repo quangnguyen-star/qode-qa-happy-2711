@@ -189,7 +189,7 @@ test("pending submit shows a spinner and progress text, keeps one button, and ig
   expect(pending).toBe(submit);
   expect((pending as HTMLButtonElement).disabled).toBe(true);
   expect(pending.querySelector(".af-spin")?.getAttribute("aria-hidden")).toBe("true");
-  expect(pending.classList.contains("af-submit")).toBe(true);
+  expect(pending.classList.contains("af-go")).toBe(true);
   const form = pending.closest("form") as HTMLFormElement;
   expect(within(form).getByRole("status").textContent).toBe("Logging in…");
   fireEvent.submit(form);
