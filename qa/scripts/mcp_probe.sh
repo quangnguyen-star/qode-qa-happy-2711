@@ -48,7 +48,8 @@ note="$(jq -r --arg r "QA RUN ${QA_RUN_ID:-run} note via MCP" 'tostring | contai
 annotation_body="$(curl -fsS -b "$jar" "$base/api/annotations?view=board" | jq -r --arg i "$todo_id" '[.[] | select(.todoId == $i)][0].body // ""')"
 
 curl -fsS -b "$jar" -X DELETE "$base/api/keys/$key_id" >/dev/null
-wrong_status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/mcp" -H 'Authorization: Bearer tdk_wrong' \
+unknown_bearer='tdk_wrong'
+wrong_status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/mcp" -H "Authorization: Bearer $unknown_bearer" \
   -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
 revoked_body="$tmp/revoked"
 revoked_status="$(curl -sS -o "$revoked_body" -w '%{http_code}' -X POST "$base/mcp" -H "Authorization: Bearer $key" \

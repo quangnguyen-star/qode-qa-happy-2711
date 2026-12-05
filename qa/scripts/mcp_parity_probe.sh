@@ -146,7 +146,8 @@ errors)
   forbidden="$(jq -r '[.result.tools[].name | select(test("signin|signup|login|password|profile|api_key|apikey|share"))] | join(",") | if . == "" then "none" else . end' <<<"$tools")"
   missing="$(jq -r '["list_lists","create_list","rename_list","delete_list","move_todo_to_list","list_tags","add_tag","remove_tag","list_attachments","add_attachment","delete_attachment","get_progress","list_annotations","update_annotation","delete_annotation","create_stage","update_stage","delete_stage","set_allowed_moves","delete_todo"] - [.result.tools[].name] | join(",") | if . == "" then "none" else . end' <<<"$tools")"
   described="$(jq -r '[.result.tools[] | select((.description // "") == "" or (.inputSchema.type != "object"))] | length | tostring' <<<"$tools")"
-  bad_http="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/mcp" -H 'Authorization: Bearer tdk_qa-wrong-key' \
+  unknown_bearer='tdk_qa-wrong-key'
+  bad_http="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/mcp" -H "Authorization: Bearer $unknown_bearer" \
     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
   curl -fsS -b "$jar" -X DELETE "$base/api/keys/$key_id" >/dev/null
   revoked_http="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/mcp" -H "Authorization: Bearer $key" \
