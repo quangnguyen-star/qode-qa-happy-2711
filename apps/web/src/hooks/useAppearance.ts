@@ -8,6 +8,7 @@ import {
   normalizeWallpaper,
   readCache,
   resizeToWebP,
+  smoothly,
   STYLES,
   writeCache,
   type Appearance,
@@ -104,7 +105,7 @@ function setSaveState(next: SaveState) {
 function commit(next: Appearance) {
   state = next;
   publish();
-  writeCache(next, applyAppearance(next));
+  smoothly(() => writeCache(next, applyAppearance(next)));
 }
 
 /** Runs one server write after every earlier one has settled, so requests reach the server in the order they were made. */

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   applyAppearance,
   DEFAULT_APPEARANCE,
   PRESET_SEEDS,
   readCache,
+  smoothly,
   writeCache,
   type Appearance,
   type ModePref,
@@ -133,15 +135,20 @@ export function useSignedOutLook(): SignedOutLook {
         theme: matchTheme(merged),
       };
       lookRef.current = next;
-      setLook(next);
-      setPaused(true);
-      writeCache(next, applyAppearance(next));
+      // flushSync: the tour's layers and its look leave inside the crossfade, not after it.
+      smoothly(() =>
+        flushSync(() => {
+          setLook(next);
+          setPaused(true);
+          writeCache(next, applyAppearance(next));
+        }),
+      );
     },
     [look, touring],
   );
 
-  const stop = useCallback(() => setPaused(true), []);
-  const resume = useCallback(() => setPaused(false), []);
+  const stop = useCallback(() => smoothly(() => flushSync(() => setPaused(true))), []);
+  const resume = useCallback(() => smoothly(() => flushSync(() => setPaused(false))), []);
 
   return { look, touring, tour, paused, canTour: !calm, pick, stop, resume };
 }
