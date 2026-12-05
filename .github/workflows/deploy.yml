@@ -238,12 +238,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Without --verbose gitleaks logs only "leaks found: N", which nobody can act on. So the
+      # findings go to a redacted JSON report outside the scanned tree and only RuleID, file and
+      # start line are printed from it: never the match, the secret or the line around it.
+      # The container runs as the runner's own user so it can write the report.
       - name: Secrets (gitleaks)
         id: gitleaks
         continue-on-error: true
         run: |
-          docker run --rm -v "$PWD:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.21.2 \
-            dir /scan --redact --no-banner --exit-code 1
+          report="$RUNNER_TEMP/gitleaks-report"
+          mkdir -p "$report"
+          status=0
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/scan:ro" -v "$report:/report" \
+            ghcr.io/gitleaks/gitleaks:v8.21.2 \
+            dir /scan --redact --no-banner --exit-code 1 \
+            --report-format json --report-path /report/gitleaks.json || status=$?
+          if [ "$status" -ne 0 ] && [ -s "$report/gitleaks.json" ]; then
+            echo "gitleaks findings (RuleID file:line, values withheld):"
+            jq -r '.[] | "\(.RuleID) \(.File | ltrimstr("/scan/")):\(.StartLine)"' "$report/gitleaks.json"
+          fi
+          exit "$status"
 
       - name: Vulnerable dependencies (trivy)
         id: trivy
