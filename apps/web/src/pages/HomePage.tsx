@@ -20,6 +20,7 @@ import { NewTodoModal } from "@/components/NewTodoModal";
 import { PriorityIcon } from "@/components/PriorityIcon";
 import { SubtaskProgress } from "@/components/Subtasks";
 import { TodoPager } from "@/components/TodoPager";
+import { WordCounter } from "@/components/WordCounter";
 import { ListsPanel, LISTS_KEY } from "@/components/ListsPanel";
 import { api, type DueTodo as Todo } from "@/lib/api";
 import { isDoneTodo, stageIdOf } from "@/lib/stage";
@@ -384,6 +385,7 @@ export default function HomePage() {
             }}
           />
         )}
+        <WordCounter />
       </div>
       {newTodoOpen && <NewTodoModal listId={selectedList} onClose={() => setNewTodoOpen(false)} />}
       {deleteDialog}

@@ -284,6 +284,16 @@
   flex: 0 1 auto;
 }
 
+/* Word counter: a scratch field under the list, set off from it like the pager. */
+.lh-count {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 /* Pager: the range on the left, page buttons and the page size on the right. */
 .lh-pager {
   display: flex;
