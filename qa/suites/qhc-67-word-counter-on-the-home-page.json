@@ -1,0 +1,173 @@
+{
+  "_about": "Epic QHC-67 (Word counter on the home page), built by card QHC-71 in apps/web/ only (WordCounter on the home page): no API call and no server work, so there is nothing to read back with an api step and each scenario ends in a visible assert on the text its last action makes appear (by: text, exact: false, never a typed text or a test id). AC numbers follow the bullets of QHC-71: AC-1 typing 'hello big world' shows '3 words' and clearing the textarea shows '0 words', AC-2 typing 'hello' shows '1 word', AC-3 the page makes no request because of typing, AC-4 the page keeps its look and the design kit, adds no package and passes typecheck, lint and its unit tests. AC-3 and AC-4 are under _untested. Surface (frozen contract, read from QHC-71's code): the textarea has the label 'Text to count' (test id word-count-input) and the count line has the test id word-count with the text '<N> words', '1 word' for one. The textarea is checked with value_equals and the count line's presence by its test id; the number itself is read by its text, because a test id assert cannot read the text of an element and the gate does not accept a test id as a result. The home page is behind sign-in, so both scenarios start signed in through QA_LOGIN_CMD; the counter keeps nothing, so no seed data is needed.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-67-word-counter-on-the-home-page",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-67-word-counter-on-the-home-page",
+    "email": "qa+qhc-67-word-counter-on-the-home-page@gomu.ai",
+    "tag": "QA RUN qhc-67-word-counter-on-the-home-page"
+  },
+  "_untested": {
+    "AC-3": "That typing sends no request is a property of the browser's own traffic: a suite step acts on the page and reads the app's API, and no assert observes the requests the page's code sends, so QA cannot tell a keystroke that fetched from one that did not (qa/SUITES.md section 9: QA sees only the app's screens and API, not its traffic). The unit tests of the counting rule and the component cover it outside epic QA.",
+    "AC-4": "That the page keeps its existing look and the design kit components, adds no package, and passes typecheck, lint and the unit tests for the counting rule is a property of the source tree and of CI. No screen or API of the running app reaches it, and visual_match, style_match and style_audit are not available to an epic QA run."
+  },
+  "scenarios": [
+    {
+      "name": "Typing three words into the word counter shows '3 words' and clearing the textarea shows '0 words'",
+      "tags": ["QHC-71", "AC-1", "happy-path", "word-counter"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the word counter's textarea is on the home page",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "label", "name": "Text to count" }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the count line is on the home page",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "testid", "name": "word-count" }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type three words into the textarea",
+          "target": { "by": "label", "name": "Text to count" },
+          "value": "hello big world"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the textarea holds the three words that were typed",
+          "expected": {
+            "kind": "value_equals",
+            "target": { "by": "label", "name": "Text to count" },
+            "value": "hello big world"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the count line reads 3 words",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "text", "name": "3 words", "exact": false }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "clear the textarea",
+          "target": { "by": "label", "name": "Text to count" },
+          "value": ""
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the textarea is empty",
+          "expected": {
+            "kind": "value_equals",
+            "target": { "by": "label", "name": "Text to count" },
+            "value": ""
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the count line goes back to 0 words",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "text", "name": "0 words", "exact": false }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Typing a single word into the word counter shows the singular '1 word'",
+      "tags": ["QHC-71", "AC-2", "happy-path", "word-counter"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the word counter's textarea is on the home page",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "label", "name": "Text to count" }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the count line is on the home page and starts at 0 words",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "text", "name": "0 words", "exact": false }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "type one word into the textarea",
+          "target": { "by": "label", "name": "Text to count" },
+          "value": "hello"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the textarea holds the word that was typed",
+          "expected": {
+            "kind": "value_equals",
+            "target": { "by": "label", "name": "Text to count" },
+            "value": "hello"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the count line reads 1 word",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "text", "name": "1 word", "exact": false }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the count line is the singular, not '1 words'",
+          "expected": {
+            "kind": "hidden",
+            "target": { "by": "text", "name": "1 words", "exact": false }
+          }
+        }
+      ]
+    }
+  ]
+}
