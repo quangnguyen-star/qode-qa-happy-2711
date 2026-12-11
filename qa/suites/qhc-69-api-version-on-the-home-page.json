@@ -1,0 +1,103 @@
+{
+  "_about": "Epic QHC-69 (API version on the home page). QHC-72 built GET /api/version, which answers 200 with exactly {\"version\": \"1.0.0\"} and needs no sign-in, and the home page footer (data-testid api-version) that reads \"API version 1.0.0\" from it. The ticket lists no numbered acceptance criteria, so the one journey the contract describes is tagged AC-1. The failed-fetch footer is deliberately not covered: it depends on the API failing, which a run cannot cause.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-69-api-version-on-the-home-page",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-69-api-version-on-the-home-page",
+    "email": "qa+qhc-69-api-version-on-the-home-page@gomu.ai",
+    "tag": "QA RUN qhc-69-api-version-on-the-home-page"
+  },
+  "scenarios": [
+    {
+      "name": "The home page footer shows the API version the server reports",
+      "tags": [
+        "QHC-72",
+        "AC-1",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the footer is on the home page",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "api-version"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the footer reads the API version once the fetch has finished",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "API version 1.0.0",
+              "exact": false
+            }
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the version the server reports",
+          "method": "GET",
+          "api_path": "/api/version",
+          "status": 200,
+          "capture": {
+            "version": "$.version",
+            "version_body": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "list the fields of the response body",
+          "from_capture": "version_body",
+          "expr": "keys | join(\",\")",
+          "capture": {
+            "version_fields": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response carries exactly one field, version",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "version_fields",
+            "value": "version"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server reports version 1.0.0, the number the footer shows",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "version",
+            "value": "1.0.0"
+          }
+        }
+      ]
+    }
+  ]
+}
