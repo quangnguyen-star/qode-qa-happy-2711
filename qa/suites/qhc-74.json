@@ -1,0 +1,109 @@
+{
+  "_about": "Epic QHC-74 (UI/UX: Request failed). Its one card, QHC-75, changed packages/db/src/index.ts: the shared pg Pool now has an 'error' listener (createPool) so a dropped idle database connection is logged and discarded instead of ending the API process, which had left the ingress answering 503 on every page. The ticket lists no numbered acceptance criteria, so they are named here: AC-1 every database-backed request keeps being served through the pool (the pages the crawl saw failing load and their reads and writes reach the database), AC-2 an idle client error is survived and logged with only its type and code. AC-2 is under _untested. The one journey the app lets QA drive is AC-1: the session user creates a todo through the API, sees it on the home page, ticks it done there, and reads the stored result back. Surface (read from the code): POST /api/todos answers 201 with the todo, GET /api/todos/:id returns it with stage.category, the home page row's checkbox is named 'Mark \"<title>\" as done', and the toast 'Marked \"<title>\" done' appears only after the server accepted the change (HomePage onToggle). The home page is behind sign-in, so the scenario starts signed in through QA_LOGIN_CMD; it makes its own todo, so no seed data is needed.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-74",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-74",
+    "email": "qa+qhc-74@gomu.ai",
+    "tag": "QA RUN qhc-74"
+  },
+  "_untested": {
+    "AC-2": "That a dropped idle database connection is survived and logged with only its type and code happens inside the process when the database or a proxy closes a pooled connection. No route or screen can make the database drop a connection, and QA reads the app's screens and API, not its logs or its uptime across a database restart. The unit test apps/api/src/pool.test.ts covers it outside epic QA."
+  },
+  "scenarios": [
+    {
+      "name": "A todo made through the API shows on the home page, ticking it done is stored and read back",
+      "tags": ["QHC-75", "AC-1", "happy-path", "database-pool"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create a todo of our own through the API; the request is served from the database through the pool",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} pool" },
+          "status": 201,
+          "capture": {
+            "todo_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the home page lists the todo the API stored, so its list request was served",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} pool"
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick our todo done on its row",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} pool\" as done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page confirms the change, which it shows only once the server has accepted it",
+          "expected": {
+            "kind": "text_present",
+            "text": "Marked \"QA RUN {{run_id}} pool\" done"
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the todo back as the session user",
+          "method": "GET",
+          "api_path": "/api/todos/{{todo_id}}",
+          "status": 200,
+          "capture": {
+            "stored_title": "$.title",
+            "stored_stage": "$.stage.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored todo is the one we made",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_title",
+            "value": "QA RUN {{run_id}} pool"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the tick: the todo sits in a done stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_stage",
+            "value": "done"
+          }
+        }
+      ]
+    }
+  ]
+}
