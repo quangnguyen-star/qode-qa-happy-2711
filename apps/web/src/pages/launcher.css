@@ -353,3 +353,9 @@
     flex-basis: 8rem;
   }
 }
+
+/* API version footer: a quiet line under the page card. */
+.lh-version {
+  margin: 12px 0 0;
+  text-align: center;
+}

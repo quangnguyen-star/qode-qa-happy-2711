@@ -256,10 +256,14 @@ export type TodoStats = {
 
 export type ProfileUser = User & { displayName?: string | null };
 
+// Matches the frozen contract of GET /api/version; replace with a shared type once @scaffold/shared carries it.
+export type ApiVersion = { version: string };
+
 // Typed API client. Types come from @scaffold/shared, so a contract change
 // surfaces as a type error on both sides.
 export const api = {
   health: () => request<Health>("/api/health"),
+  version: () => request<ApiVersion>("/api/version"),
   signup: (c: Credentials) =>
     request<User | { user: User }>("/api/auth/signup", json("POST", c)).then(unwrapUser),
   login: (c: Credentials) =>

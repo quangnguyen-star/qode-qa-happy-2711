@@ -45,6 +45,7 @@ function stubFetch(todos: unknown[], lists: unknown[] = [], tags: string[] = [],
     if (path === "/api/stages") return new Response(JSON.stringify(STAGES), { status: 200 });
     if (path === "/api/tags") return new Response(JSON.stringify(tags), { status: 200 });
     if (path === "/api/saved-filters") return new Response("[]", { status: 200 });
+    if (path === "/api/version") return new Response(JSON.stringify({ version: "1.0.0" }), { status: 200 });
     const body = init?.method === "PATCH" ? todos[0] : init?.method === "POST" ? todo({}) : todos;
     return new Response(JSON.stringify(body), { status: 200 });
   });
@@ -740,4 +741,9 @@ test("search and filters are still set after leaving the list and coming back", 
   setup([todo({})]);
   expect(await screen.findByTestId("todo-search")).toHaveValue("rent");
   expect(screen.getByTestId("quick-overdue")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the home page ends with the API version footer", async () => {
+  setup([]);
+  expect((await screen.findByTestId("api-version")).textContent).toBe("API version 1.0.0");
 });

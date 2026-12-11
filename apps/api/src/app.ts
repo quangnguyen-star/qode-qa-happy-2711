@@ -20,6 +20,7 @@ import { stagesRouter } from "./stages";
 import { createDbStore, type Store } from "./store";
 import { subtasksRouter } from "./subtasks";
 import { sendAttachment, tagsRouter, todosRouter } from "./todos";
+import { API_VERSION } from "./version";
 
 // Headers can carry credentials, so the serializers below keep only what the Monitoring tab needs
 // and redact stays as a second line of defence. Query strings never reach the log.
@@ -72,6 +73,11 @@ export function createApp(store: Store = createDbStore(), authDeps: AuthDeps = {
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
+  });
+
+  // Public like /api/health: it carries no user data.
+  app.get("/api/version", (_req, res) => {
+    res.json({ version: API_VERSION });
   });
 
   app.use(
