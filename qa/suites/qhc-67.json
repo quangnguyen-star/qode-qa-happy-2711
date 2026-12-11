@@ -1,5 +1,5 @@
 {
-  "_about": "Epic QHC-67 (Word counter on the home page), built by card QHC-71 in apps/web/ only (WordCounter on the home page): no API call and no server work, so there is nothing to read back with an api step and each scenario ends in a visible assert on the text its last action makes appear (by: text, exact: false, never a typed text or a test id). AC numbers follow the bullets of QHC-71: AC-1 typing 'hello big world' shows '3 words' and clearing the textarea shows '0 words', AC-2 typing 'hello' shows '1 word', AC-3 the page makes no request because of typing, AC-4 the page keeps its look and the design kit, adds no package and passes typecheck, lint and its unit tests. AC-3 and AC-4 are under _untested. Surface (frozen contract, read from QHC-71's code): the textarea has the label 'Text to count' (test id word-count-input) and the count line has the test id word-count with the text '<N> words', '1 word' for one. The textarea is checked with value_equals and the count line's presence by its test id; the number itself is read by its text, because a test id assert cannot read the text of an element and the gate does not accept a test id as a result. The home page is behind sign-in, so both scenarios start signed in through QA_LOGIN_CMD; the counter keeps nothing, so no seed data is needed.",
+  "_about": "Epic QHC-67 (Word counter on the home page), built by card QHC-71 in apps/web/ only (WordCounter on the home page): no API call and no server work, so there is nothing to read back with an api step and each scenario ends in a visible assert on the text its last action makes appear (by: text, exact: false, never a typed text or a test id). AC numbers follow the bullets of QHC-71: AC-1 typing 'hello big world' shows '3 words' and clearing the textarea shows '0 words', AC-2 typing 'hello' shows '1 word', AC-3 the page makes no request because of typing, AC-4 the page keeps its look and the design kit, adds no package and passes typecheck, lint and its unit tests. AC-3 and AC-4 are under _untested. Surface (frozen contract, read from QHC-71's code): the textarea has the label 'Text to count' (test id word-count-input) and the count line has the test id word-count with the text '<N> words', '1 word' for one. The textarea is checked with value_equals and the count line's presence by its test id; the number itself is read by its text, because a test id assert cannot read the text of an element and the gate does not accept a test id as a result. The home page is behind sign-in, so both scenarios start signed in through QA_LOGIN_CMD; the counter keeps nothing, so no seed data is needed. The session user is new to the browser, so the first-run product tour (role dialog 'Product tour', button 'Skip') opens on the home page and its card takes focus about 600 ms after load; each scenario waits for it and skips it before typing, so the textarea keeps focus.",
   "schema_version": "1.1.0",
   "run_id": "qhc-67",
   "config": {
@@ -29,6 +29,22 @@
           "op": "navigate",
           "intent": "open the home page, signed in by QA_LOGIN_CMD",
           "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first-run product tour is up: its card takes focus about 600 ms after the page loads, so it is dismissed before anything is typed",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "role", "role": "dialog", "name": "Product tour" }
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "skip the product tour so the textarea keeps focus while typing",
+          "target": { "by": "role", "role": "button", "name": "Skip", "exact": true }
         },
         {
           "kind": "assert",
@@ -115,6 +131,22 @@
           "op": "navigate",
           "intent": "open the home page, signed in by QA_LOGIN_CMD",
           "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first-run product tour is up: its card takes focus about 600 ms after the page loads, so it is dismissed before anything is typed",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "role", "role": "dialog", "name": "Product tour" }
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "skip the product tour so the textarea keeps focus while typing",
+          "target": { "by": "role", "role": "button", "name": "Skip", "exact": true }
         },
         {
           "kind": "assert",
