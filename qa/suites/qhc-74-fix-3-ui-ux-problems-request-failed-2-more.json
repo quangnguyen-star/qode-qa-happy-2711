@@ -174,10 +174,15 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the timeline finishes drawing and lists our far-dated todo; the names column and the header render together, so a header that stalls the page keeps the title away",
+          "intent": "the timeline finishes drawing and shows our far-dated todo, through its own start handle, which is the one element on the page named for it; a header that stalls the page keeps the bar away",
           "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} far timeline"
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Start date of \"QA RUN {{run_id}} far timeline\"",
+              "exact": true
+            }
           },
           "timeout_ms": 15000
         },
@@ -207,10 +212,15 @@
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the reloaded timeline draws our far-dated todo again",
+          "intent": "the reloaded timeline draws our far-dated todo again, through its own start handle",
           "expected": {
-            "kind": "text_present",
-            "text": "QA RUN {{run_id}} far timeline"
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Start date of \"QA RUN {{run_id}} far timeline\"",
+              "exact": true
+            }
           },
           "timeout_ms": 15000
         },
