@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { DueTodo } from "@/lib/api";
-import TimelinePage, { agendaOrder, focusDay, fromDay, moveHandle, spanOf, toDay, todayIn, windowOf } from "./TimelinePage";
+import TimelinePage, { agendaOrder, focusDay, fromDay, moveHandle, spanOf, toDay, todayIn, viewFor, windowOf } from "./TimelinePage";
 
 const todo = (over: Partial<DueTodo>): DueTodo => {
   const category = over.done ? "done" : "not_started";
@@ -254,4 +254,24 @@ test("agendaOrder lists scheduled todos by start date and the agenda renders the
   await screen.findByTestId("timeline-agenda");
   expect(screen.getByTestId("timeline-agenda-a")).toBeTruthy();
   expect(screen.queryByTestId("timeline-agenda-c")).toBeNull();
+});
+
+test("viewFor draws the days around the viewport, moving only in whole quanta", () => {
+  expect(viewFor(0, 2400, 40)).toEqual({ from: -30, to: 90 });
+  expect(viewFor(4000, 1000, 40)).toEqual({ from: 60, to: 180 });
+  expect(viewFor(4040, 1000, 40)).toEqual({ from: 60, to: 180 });
+});
+
+test("a todo dated centuries out does not give the header a cell for every day, and scrolling moves the window", async () => {
+  setup([todo({ startDate: "2026-12-01", dueDate: "2999-12-31" })]);
+  const chart = await screen.findByTestId("timeline-chart");
+  const days = () => document.querySelectorAll(".tl-day").length;
+  const offset = () => (document.querySelector(".tl-hrow") as HTMLElement).style.paddingLeft;
+  expect(days()).toBeGreaterThan(0);
+  expect(days()).toBeLessThan(400);
+
+  chart.scrollLeft = 40 * 20_000;
+  fireEvent.scroll(chart);
+  expect(days()).toBeLessThan(400);
+  expect(parseInt(offset(), 10)).toBeGreaterThan(40 * 19_000);
 });

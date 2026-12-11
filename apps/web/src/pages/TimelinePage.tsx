@@ -124,25 +124,47 @@ function weekLabel(day: number, zoom: Zoom): string {
   return safeDateFormat({ month: "short", day: "numeric" }).format(new Date(2000, month - 1, d));
 }
 
-function Header({ range, dayWidth, zoom }: { range: Span; dayWidth: number; zoom: Zoom }) {
+// The header draws a cell per day and the API accepts any calendar date, so one todo dated years out would mean
+// hundreds of thousands of nodes and a page that takes seconds to paint. Only the days around the scrolled viewport
+// are drawn; the offsets are quantised so a scroll re-renders the page only when it crosses a boundary.
+const VIEW_QUANTUM_DAYS = 30;
+const VIEW_BUFFER_DAYS = 30;
+const VIEW_FALLBACK_PX = 2400;
+
+// Day offsets from the chart's first day: [from, to) is what the header draws.
+export type View = { from: number; to: number };
+
+export function viewFor(scrollLeft: number, width: number, dayWidth: number): View {
+  const q = VIEW_QUANTUM_DAYS;
+  const from = Math.floor((scrollLeft / dayWidth - VIEW_BUFFER_DAYS) / q) * q;
+  const to = Math.ceil(((scrollLeft + width) / dayWidth + VIEW_BUFFER_DAYS) / q) * q;
+  return { from, to };
+}
+
+function Header({ range, dayWidth, zoom, view }: { range: Span; dayWidth: number; zoom: Zoom; view: View }) {
+  // Weeks start on a Monday, so begin on one: a week cut off mid-way would be labelled by the wrong day.
+  const first = range.start + Math.max(0, view.from);
+  const from = Math.max(range.start, first - ((weekday(first) + 6) % 7));
+  const last = Math.min(range.end, range.start + view.to);
   const days: number[] = [];
-  for (let d = range.start; d <= range.end; d++) days.push(d);
+  for (let d = from; d <= last; d++) days.push(d);
   const weeks: { start: number; length: number }[] = [];
   for (const d of days) {
-    const last = weeks[weeks.length - 1];
-    if (last && weekday(d) !== 1) last.length += 1;
+    const prev = weeks[weeks.length - 1];
+    if (prev && weekday(d) !== 1) prev.length += 1;
     else weeks.push({ start: d, length: 1 });
   }
+  const offset = { paddingLeft: (from - range.start) * dayWidth };
   return (
     <div aria-hidden="true">
-      <div className="tl-hrow">
+      <div className="tl-hrow" style={offset}>
         {weeks.map((w) => (
           <div key={w.start} style={{ width: w.length * dayWidth }} className="tl-wk">
             {w.length * dayWidth >= (zoom === "day" ? 120 : 56) ? weekLabel(w.start, zoom) : ""}
           </div>
         ))}
       </div>
-      <div className="tl-hrow">
+      <div className="tl-hrow" style={offset}>
         {days.map((d) => (
           <div key={d} style={{ width: dayWidth }} className="tl-day">
             {fromDay(d).slice(8)}
@@ -203,6 +225,7 @@ export default function TimelinePage() {
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const [view, setView] = useState<View>(() => viewFor(0, VIEW_FALLBACK_PX, DAY_WIDTH.day));
 
   const todos = useQuery({ queryKey: TIMELINE_KEY, queryFn: () => api.listTodos() });
 
@@ -252,6 +275,22 @@ export default function TimelinePage() {
     else el.scrollLeft = left;
   }
 
+  // Re-reads which days the header should draw from the chart's scroll position and width.
+  function syncView() {
+    const el = chartRef.current;
+    if (!el) return;
+    const next = viewFor(el.scrollLeft, el.clientWidth || VIEW_FALLBACK_PX, dayWidth);
+    setView((prev) => (prev.from === next.from && prev.to === next.to ? prev : next));
+  }
+
+  const syncViewRef = useRef(syncView);
+  syncViewRef.current = syncView;
+  useEffect(() => {
+    const onResize = () => syncViewRef.current();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   const savedScroll = useRef(0);
   useEffect(() => {
     const root = document.documentElement;
@@ -264,9 +303,12 @@ export default function TimelinePage() {
   }, []);
 
   useLayoutEffect(() => {
-    if (opened.current || !todos.data) return;
-    opened.current = true;
-    scrollToDay(focusDay(all, todayDay), false);
+    if (!opened.current && todos.data) {
+      opened.current = true;
+      scrollToDay(focusDay(all, todayDay), false);
+    }
+    // After the opening scroll and after a zoom change, before paint, so the header is never drawn for the wrong days.
+    syncView();
   });
 
   function commit(todo: DueTodo, handle: Handle, origin: Span, next: Span) {
@@ -408,11 +450,12 @@ export default function TimelinePage() {
                 data-testid="timeline-chart"
                 onScroll={(e) => {
                   savedScroll.current = e.currentTarget.scrollLeft;
+                  syncView();
                 }}
                 className="tl-scroll"
               >
                 <div className="tl-canvas" style={{ width: chartWidth }}>
-                  <Header range={range} dayWidth={dayWidth} zoom={zoom} />
+                  <Header range={range} dayWidth={dayWidth} zoom={zoom} view={view} />
                   <div
                     data-testid="timeline-today"
                     role="presentation"
