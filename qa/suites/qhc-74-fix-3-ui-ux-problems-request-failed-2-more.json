@@ -1,0 +1,252 @@
+{
+  "_about": "Epic QHC-74 (Fix 3 UI/UX problems: Request failed, +2 more). Its feature cards are QHC-75 (packages/db/src/index.ts: the shared pg Pool has an 'error' listener, so a dropped idle database connection is logged and discarded instead of ending the API process, which had left the ingress answering 503 on every page) and QHC-77 (apps/web/src/pages/TimelinePage.tsx: the timeline header draws only the days around the scrolled viewport, so one todo dated centuries out no longer means hundreds of thousands of header cells and a page that takes seconds to paint); QHC-76 only wrote the earlier suite. The tickets list no numbered acceptance criteria, so they are named here: AC-1 (QHC-75) every database-backed request keeps being served through the pool, AC-2 (QHC-75) an idle client error is survived and logged with only its type and code, AC-3 (QHC-77) a todo dated centuries out is drawn on /timeline promptly and the page stays usable (its handle moves and the move is stored). AC-2 is under _untested; the bound on the number of header cells is covered by the unit tests apps/web/src/pages/TimelinePage.test.tsx, because the header is aria-hidden with no test id and no locator reads it. Surface (read from the code): POST /api/todos answers 201 with the todo (stage.category, startDate, dueDate), GET /api/todos/:id returns the same fields, the home page row's checkbox is named 'Mark \"<title>\" as done' and the toast 'Marked \"<title>\" done' appears only after the server accepted the change (HomePage onToggle); /timeline lists the title in its names column and gives each bar a start and an end handle, the buttons 'Start date of \"<title>\"' and 'End date of \"<title>\"', where ArrowLeft/ArrowRight moves that date one day and saves it. Both pages are behind sign-in, so each scenario starts signed in through QA_LOGIN_CMD; each makes its own todo, so no seed data is needed. The home page opens the first-run product tour (role dialog 'Product tour', button 'Skip') about 600 ms after load in a fresh browser, and its card takes focus, so the home page scenario waits for it and skips it before acting. A todo made without a stage starts in the default 'not_started' stage (store createTodo), which the first scenario checks before the tick so that the 'done' it reads back afterwards is a change the tick caused. The second scenario's todo runs from 2026-12-01 to 2999-12-31 so that it spans today, the day the chart opens on, and the far end that used to flood the header; it moves the start handle, which sits near today, one day later and reads the stored dates back.",
+  "schema_version": "1.1.0",
+  "run_id": "qhc-74-fix-3-ui-ux-problems-request-failed-2-more",
+  "config": {
+    "base_url": "http://localhost:5000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "qhc-74-fix-3-ui-ux-problems-request-failed-2-more",
+    "email": "qa+qhc-74-fix-3-ui-ux-problems-request-failed-2-more@gomu.ai",
+    "tag": "QA RUN qhc-74-fix-3-ui-ux-problems-request-failed-2-more"
+  },
+  "_untested": {
+    "AC-2": "That a dropped idle database connection is survived and logged with only its type and code happens inside the process when the database or a proxy closes a pooled connection. No route or screen can make the database drop a connection, and QA reads the app's screens and API, not its logs or its uptime across a database restart. The unit test apps/api/src/pool.test.ts covers it outside epic QA."
+  },
+  "scenarios": [
+    {
+      "name": "A todo made through the API shows on the home page, ticking it done is stored and read back",
+      "tags": ["QHC-75", "AC-1", "happy-path", "database-pool"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create a todo of our own through the API; the request is served from the database through the pool",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": { "title": "QA RUN {{run_id}} pool tick" },
+          "status": 201,
+          "capture": {
+            "todo_id": "$.id",
+            "created_stage": "$.stage.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new todo starts not done, so the tick below is a real change and a checkbox that does nothing fails the scenario",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "created_stage",
+            "value": "not_started"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the home page, signed in by QA_LOGIN_CMD",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first-run product tour is up: its card takes focus about 600 ms after the page loads, so it is dismissed before anything is clicked",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "role", "role": "dialog", "name": "Product tour" }
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "skip the product tour",
+          "target": { "by": "role", "role": "button", "name": "Skip", "exact": true }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the home page lists the todo the API stored, so its list request was served",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} pool tick"
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "tick our todo done on its row",
+          "target": {
+            "by": "role",
+            "role": "checkbox",
+            "name": "Mark \"QA RUN {{run_id}} pool tick\" as done"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page confirms the change, which it shows only once the server has accepted it",
+          "expected": {
+            "kind": "text_present",
+            "text": "Marked \"QA RUN {{run_id}} pool tick\" done"
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the todo back as the session user",
+          "method": "GET",
+          "api_path": "/api/todos/{{todo_id}}",
+          "status": 200,
+          "capture": {
+            "stored_title": "$.title",
+            "stored_stage": "$.stage.category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored todo is the one we made",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_title",
+            "value": "QA RUN {{run_id}} pool tick"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the tick: the todo sits in a done stage",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_stage",
+            "value": "done"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A todo dated centuries out is drawn on the timeline, its start handle moves one day and the move is stored",
+      "tags": ["QHC-77", "AC-3", "happy-path", "timeline"],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "create a todo of our own that starts this month and is due in the year 2999",
+          "method": "POST",
+          "api_path": "/api/todos",
+          "body": {
+            "title": "QA RUN {{run_id}} far timeline",
+            "startDate": "2026-12-01",
+            "dueDate": "2999-12-31"
+          },
+          "status": 201,
+          "capture": {
+            "todo_id": "$.id",
+            "created_due": "$.dueDate"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API kept the far due date, so the timeline has a very wide span to draw",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "created_due",
+            "value": "2999-12-31"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the timeline, signed in by QA_LOGIN_CMD",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the timeline finishes drawing and lists our far-dated todo; the names column and the header render together, so a header that stalls the page keeps the title away",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} far timeline"
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "focus the start handle of our todo",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Start date of \"QA RUN {{run_id}} far timeline\"",
+            "exact": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "press",
+          "intent": "move the start date one day later",
+          "key": "ArrowRight"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the timeline",
+          "url": "/timeline"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the reloaded timeline draws our far-dated todo again",
+          "expected": {
+            "kind": "text_present",
+            "text": "QA RUN {{run_id}} far timeline"
+          },
+          "timeout_ms": 15000
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the todo back as the session user",
+          "method": "GET",
+          "api_path": "/api/todos/{{todo_id}}",
+          "status": 200,
+          "capture": {
+            "stored_start": "$.startDate",
+            "stored_due": "$.dueDate"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the move: the start date is one day later",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_start",
+            "value": "2026-12-02"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the due date is untouched by the move",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_due",
+            "value": "2999-12-31"
+          }
+        }
+      ]
+    }
+  ]
+}
